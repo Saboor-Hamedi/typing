@@ -33,7 +33,7 @@ export function useGlobalShortcuts({
 }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // 0. Update Caps Lock
+      // Update Caps Lock state on any key interaction
       if (typeof e.getModifierState === 'function') {
         setIsCapsLockOn(e.getModifierState('CapsLock'))
       }
@@ -140,8 +140,18 @@ export function useGlobalShortcuts({
       }
     }
 
+    const handleKeyUp = (e) => {
+      if (typeof e.getModifierState === 'function') {
+        setIsCapsLockOn(e.getModifierState('CapsLock'))
+      }
+    }
+
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    window.addEventListener('keyup', handleKeyUp)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keyup', handleKeyUp)
+    }
   }, [
     isOverlayActive,
     isProfileMenuOpen,

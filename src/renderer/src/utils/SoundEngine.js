@@ -76,7 +76,9 @@ class SoundEngine {
 
   setMasterVolume(val) {
     if (!this.audioCtx || !this.volumeGain) return
-    const clamp = Math.max(0, Math.min(1, val))
+    let volume = parseFloat(val)
+    if (isNaN(volume) || !isFinite(volume)) volume = 0.6
+    const clamp = Math.max(0, Math.min(1, volume))
     const now = this.audioCtx.currentTime
     this.volumeGain.gain.cancelScheduledValues(now)
     this.volumeGain.gain.setValueAtTime(clamp, now)

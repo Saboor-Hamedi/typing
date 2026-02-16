@@ -1,48 +1,84 @@
-import { useEffect, useState, memo, useMemo } from 'react'
+import { useEffect, useState, memo, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { KEYBOARD_LAYOUT } from '../../utils/keyboardMap'
+import { useSettings } from '../../contexts/SettingsContext'
 import './VirtualKeyboard.css'
 
 // Memoized footer to prevent re-renders
-const KeyboardFooter = memo(({ difficulty, currentLevel, wordProgress }) => (
-  <footer className="vk-footer-ribbon">
-    <div className="vk-footer-section left">
-      <div className="vk-telemetry-item">
-        <span className="vk-label">RANK</span>
-        <div className="vk-level-container">
-          <span className="vk-level-txt">LVL</span>
-          <span className="vk-level-val">{currentLevel || 1}</span>
-        </div>
-      </div>
-    </div>
-
-    <div className="vk-footer-section center">
-      <div className={`vk-badge-capsule ${difficulty || 'intermediate'}`}>
-        {difficulty === 'beginner'
-          ? 'BEGINNER'
-          : difficulty === 'advanced'
-            ? 'ADVANCED'
-            : 'INTERMEDIATE'}
-      </div>
-    </div>
-
-    <div className="vk-footer-section right">
-      {wordProgress && (
-        <div className="vk-telemetry-item align-right">
-          <span className="vk-label">PROGRESS</span>
-          <div className="vk-counter-container">
-            <span className="vk-count-typed">{wordProgress.typed}</span>
-            <span className="vk-count-sep">OF</span>
-            <span className="vk-count-total">{wordProgress.total}</span>
+const KeyboardFooter = memo(
+  ({ difficulty, currentLevel, wordProgress, opacity, onOpacityChange }) => (
+    <footer className="vk-footer-ribbon">
+      <div className="vk-footer-section left">
+        <div className="vk-telemetry-item">
+          <span className="vk-label">RANK</span>
+          <div className="vk-level-container">
+            <span className="vk-level-txt">LVL</span>
+            <span className="vk-level-val">{currentLevel || 1}</span>
           </div>
         </div>
-      )}
-    </div>
-  </footer>
-))
+
+        {/* Subtle Opacity Slider */}
+        <div className="vk-opacity-control">
+          <span className="vk-label">GLASS</span>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={opacity}
+            onChange={(e) => onOpacityChange(parseFloat(e.target.value))}
+            className="vk-mini-slider"
+          />
+        </div>
+      </div>
+
+      <div className="vk-footer-section center">
+        <div className={`vk-badge-capsule ${difficulty || 'intermediate'}`}>
+          {difficulty === 'beginner'
+            ? 'BEGINNER'
+            : difficulty === 'advanced'
+              ? 'ADVANCED'
+              : 'INTERMEDIATE'}
+        </div>
+      </div>
+
+      <div className="vk-footer-section right">
+        {wordProgress && (
+          <div className="vk-telemetry-item align-right">
+            <span className="vk-label">PROGRESS</span>
+            <div className="vk-counter-container">
+              <span className="vk-count-typed">{wordProgress.typed}</span>
+              <span className="vk-count-sep">OF</span>
+              <span className="vk-count-total">{wordProgress.total}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </footer>
+  )
+)
 
 KeyboardFooter.displayName = 'KeyboardFooter'
+
+// Sub-component for individual keys to isolate re-renders
+const VirtualKey = memo(
+  ({ label, dataKey, className, isActive, onPress, onRelease, isCapsLockOn }) => {
+    return (
+      <div
+        className={`${className} ${isActive ? 'active' : ''}`}
+        onMouseDown={() => onPress(dataKey)}
+        onMouseUp={() => onRelease(dataKey)}
+        onMouseLeave={() => onRelease(dataKey)}
+      >
+        {label === 'Caps' && <div className={`vk-caps-indicator ${isCapsLockOn ? 'on' : ''}`} />}
+        {label === 'Space' ? '' : label}
+      </div>
+    )
+  }
+)
+
+VirtualKey.displayName = 'VirtualKey'
 
 const VirtualKeyboard = ({
   isVisible,
@@ -51,8 +87,10 @@ const VirtualKeyboard = ({
   currentLevel,
   onClose,
   isExpanded,
-  onToggleExpanded
+  onToggleExpanded,
+  isCapsLockOn
 }) => {
+  const { keyboardOpacity, setKeyboardOpacity } = useSettings()
   const [activeKeys, setActiveKeys] = useState({})
 
   useEffect(() => {
@@ -108,7 +146,20 @@ const VirtualKeyboard = ({
     }
   }, [isVisible])
 
-  // Memoize the keyboard keys rendering to isolate re-renders
+  // Stabilize callbacks to prevent key re-renders
+  const handleKeyMouseDown = useCallback((finalKey) => {
+    setActiveKeys((prev) => ({ ...prev, [finalKey]: true }))
+  }, [])
+
+  const handleKeyMouseUp = useCallback((finalKey) => {
+    setActiveKeys((prev) => {
+      const next = { ...prev }
+      delete next[finalKey]
+      return next
+    })
+  }, [])
+
+  // Render the keyboard grid
   const keyboardKeys = useMemo(
     () => (
       <div className="vk-keys-inner">
@@ -127,37 +178,59 @@ const VirtualKeyboard = ({
               if (key === 'Enter') lookupKey = 'enter'
               if (key === 'Backspace') lookupKey = 'backspace'
 
-              // Distinguish Shift keys during render
+              // Distinguish Shift keys
               let isActive = activeKeys[lookupKey]
               if (key === 'Shift') {
                 const isLeft = kIdx === 0
                 isActive = isLeft ? activeKeys['shiftleft'] : activeKeys['shiftright']
               }
 
+              // Persist appearance for CapsLock
+              if (key === 'Caps' && isCapsLockOn) {
+                isActive = true
+              }
+
+              const finalKey =
+                key === 'Shift' ? (kIdx === 0 ? 'shiftleft' : 'shiftright') : lookupKey
+
               return (
-                <div
+                <VirtualKey
                   key={`${key}-${rIdx}-${kIdx}`}
-                  className={`${className} ${isActive ? 'active' : ''}`}
-                >
-                  {key === 'Space' ? '' : key}
-                </div>
+                  label={key}
+                  dataKey={finalKey}
+                  className={className}
+                  isActive={isActive}
+                  onPress={handleKeyMouseDown}
+                  onRelease={handleKeyMouseUp}
+                  isCapsLockOn={isCapsLockOn}
+                />
               )
             })}
           </div>
         ))}
       </div>
     ),
-    [activeKeys]
+    [activeKeys, handleKeyMouseDown, handleKeyMouseUp, isCapsLockOn]
   )
 
   return (
     <motion.div
       className={`virtual-keyboard-overlay ${!isExpanded ? 'collapsed' : ''}`}
-      initial={{ opacity: 0, y: 100 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 100 }}
-      transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+      initial={{ opacity: 0, y: 30, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 30, scale: 0.98 }}
+      transition={{
+        type: 'spring',
+        damping: 18,
+        stiffness: 120,
+        mass: 1
+      }}
       layout={false}
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onMouseUp={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      style={{ '--vk-opacity': keyboardOpacity }}
     >
       <button
         className="vk-toggle-btn"
@@ -176,7 +249,12 @@ const VirtualKeyboard = ({
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.3, ease: 'easeOut' }}
+              transition={{
+                type: 'spring',
+                damping: 20,
+                stiffness: 150,
+                opacity: { duration: 0.2 }
+              }}
               layout={false}
             >
               {keyboardKeys}
@@ -188,6 +266,8 @@ const VirtualKeyboard = ({
           difficulty={difficulty}
           currentLevel={currentLevel}
           wordProgress={wordProgress}
+          opacity={keyboardOpacity}
+          onOpacityChange={setKeyboardOpacity}
         />
       </div>
     </motion.div>

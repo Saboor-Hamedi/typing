@@ -74,7 +74,9 @@ const SettingsView = ({ onClearHistory, openThemeModal }) => {
     hasNumbers,
     setHasNumbers,
     hasCaps,
-    setHasCaps
+    setHasCaps,
+    keyboardOpacity,
+    setKeyboardOpacity
   } = useSettings()
 
   const { isLoggedIn, handleLogout } = useUser()
@@ -580,6 +582,7 @@ const SettingsView = ({ onClearHistory, openThemeModal }) => {
                     <span className="slider"></span>
                   </label>
                 </div>
+
                 <div className="setting-item">
                   <div className="setting-info">
                     <div className="setting-label">

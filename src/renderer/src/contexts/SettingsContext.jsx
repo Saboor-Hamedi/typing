@@ -96,7 +96,8 @@ export const SettingsProvider = ({ children }) => {
   // Start with relatively quiet volume so we don't blast ears
   const [soundVolume, setSoundVolume] = useState(() => {
     const saved = localStorage.getItem('soundVolume')
-    return saved !== null ? Number(saved) : 0.6
+    const parsed = saved !== null ? Number(saved) : 0.6
+    return isNaN(parsed) || !isFinite(parsed) ? 0.6 : parsed
   })
 
   // New: Word Completion Sound Preference
@@ -114,6 +115,10 @@ export const SettingsProvider = ({ children }) => {
 
   const [isOvertakeFlashEnabled, setIsOvertakeFlashEnabled] = useState(() => {
     return safeParse('isOvertakeFlashEnabled', true)
+  })
+
+  const [keyboardOpacity, setKeyboardOpacity] = useState(() => {
+    return safeParse('keyboardOpacity', 0.65)
   })
 
   const [isKeyboardExpanded, setIsKeyboardExpanded] = useState(() => {
@@ -171,6 +176,7 @@ export const SettingsProvider = ({ children }) => {
           savedKeyboardOverlay,
           savedBurstGauge,
           savedOvertakeFlash,
+          savedKeyboardOpacity,
           savedKeyboardExpanded,
           savedCentered,
           savedPunctuation,
@@ -196,6 +202,7 @@ export const SettingsProvider = ({ children }) => {
           window.api.settings.get('isKeyboardOverlayEnabled'),
           window.api.settings.get('isBurstGaugeEnabled'),
           window.api.settings.get('isOvertakeFlashEnabled'),
+          window.api.settings.get('keyboardOpacity'),
           window.api.settings.get('isKeyboardExpanded'),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.CENTERED_SCROLLING),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.HAS_PUNCTUATION),
@@ -222,6 +229,7 @@ export const SettingsProvider = ({ children }) => {
         if (savedKeyboardOverlay !== undefined) setIsKeyboardOverlayEnabled(savedKeyboardOverlay)
         if (savedBurstGauge !== undefined) setIsBurstGaugeEnabled(savedBurstGauge)
         if (savedOvertakeFlash !== undefined) setIsOvertakeFlashEnabled(savedOvertakeFlash)
+        if (savedKeyboardOpacity !== undefined) setKeyboardOpacity(savedKeyboardOpacity)
         if (savedKeyboardExpanded !== undefined) setIsKeyboardExpanded(savedKeyboardExpanded)
         if (savedCentered !== undefined) setIsCenteredScrolling(savedCentered)
         if (savedPunctuation !== undefined) setHasPunctuation(savedPunctuation)
@@ -265,6 +273,7 @@ export const SettingsProvider = ({ children }) => {
     localStorage.setItem('isKeyboardOverlayEnabled', isKeyboardOverlayEnabled)
     localStorage.setItem('isBurstGaugeEnabled', isBurstGaugeEnabled)
     localStorage.setItem('isOvertakeFlashEnabled', isOvertakeFlashEnabled)
+    localStorage.setItem('keyboardOpacity', keyboardOpacity)
     localStorage.setItem('isKeyboardExpanded', isKeyboardExpanded)
 
     // Debounce electron-store writes (reduces I/O)
@@ -295,6 +304,7 @@ export const SettingsProvider = ({ children }) => {
         window.api.settings.set('isKeyboardOverlayEnabled', isKeyboardOverlayEnabled)
         window.api.settings.set('isBurstGaugeEnabled', isBurstGaugeEnabled)
         window.api.settings.set('isOvertakeFlashEnabled', isOvertakeFlashEnabled)
+        window.api.settings.set('keyboardOpacity', keyboardOpacity)
         window.api.settings.set('isKeyboardExpanded', isKeyboardExpanded)
       }, 500) // 500ms debounce
 
@@ -324,6 +334,7 @@ export const SettingsProvider = ({ children }) => {
     isKeyboardOverlayEnabled,
     isBurstGaugeEnabled,
     isOvertakeFlashEnabled,
+    keyboardOpacity,
     isKeyboardExpanded,
     isSettingsLoaded
   ])
@@ -397,6 +408,8 @@ export const SettingsProvider = ({ children }) => {
       setIsBurstGaugeEnabled,
       isOvertakeFlashEnabled,
       setIsOvertakeFlashEnabled,
+      keyboardOpacity,
+      setKeyboardOpacity,
       isKeyboardExpanded,
       setIsKeyboardExpanded,
       isCenteredScrolling,
@@ -442,6 +455,7 @@ export const SettingsProvider = ({ children }) => {
       isKeyboardOverlayEnabled,
       isBurstGaugeEnabled,
       isOvertakeFlashEnabled,
+      keyboardOpacity,
       isKeyboardExpanded,
       isCenteredScrolling,
       hasPunctuation,

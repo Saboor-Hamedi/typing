@@ -711,7 +711,7 @@ const AppLayout = ({ addToast }) => {
 
       <div className="main-viewport">
         {/* Chameleon Ambient Aura & Fire Effect (Centered behind content) */}
-        <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0 }}>
+        <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 4500 }}>
           <ChameleonAura isEnabled={isTestRunning && isChameleonEnabled} />
         </div>
 
@@ -735,6 +735,7 @@ const AppLayout = ({ addToast }) => {
                     isOverlayActive={isOverlayActive}
                     addToast={addToast}
                     currentLevel={currentLevel}
+                    isCapsLockOn={isCapsLockOn}
                   />
                 ) : activeTab === 'history' ? (
                   <HistoryView

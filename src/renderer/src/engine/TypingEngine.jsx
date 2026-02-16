@@ -167,7 +167,8 @@ const TypingEngine = ({
   isSmoothCaret,
   isOverlayActive,
   addToast,
-  currentLevel
+  currentLevel,
+  isCapsLockOn
 }) => {
   const {
     isSmoothCaret: ctxSmoothCaret,
@@ -248,8 +249,12 @@ const TypingEngine = ({
     const handleGlobalKeyDown = (e) => {
       if (isOverlayActive || e.ctrlKey || e.metaKey || e.altKey) return
       const active = document.activeElement
-      const isInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')
-      if (active !== inputRef.current && !isInput) {
+      const isTypingInput = active === inputRef.current
+      const isSlider = active?.classList.contains('vk-mini-slider')
+      const isOtherInput =
+        active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') && !isSlider
+
+      if (!isTypingInput && !isOtherInput) {
         if (e.key.length === 1 || e.key === 'Backspace') {
           inputRef.current?.focus()
         }
@@ -285,7 +290,7 @@ const TypingEngine = ({
         className={`typing-canvas ${isKeyboardOverlayEnabled && isKeyboardExpanded ? 'has-keyboard' : ''}`}
         onDoubleClick={handleDoubleClick}
         onClick={() => {
-          if (isOverlayActive) return
+          if (isOverlayActive || isManuallyPaused) return
           if (isFinished) {
             resetGame()
           } else {
@@ -386,7 +391,10 @@ const TypingEngine = ({
                   transition: smoothCaretEnabled
                     ? 'transform 0.06s cubic-bezier(0.165, 0.84, 0.44, 1), height 0.06s ease, width 0.06s ease'
                     : 'none',
-                  opacity: !engine.caretPos || isLoading ? 0 : 1
+                  opacity:
+                    !engine.caretPos || isLoading || !isInputFocused || isPaused || isManuallyPaused
+                      ? 0
+                      : 1
                 }}
               />
 
@@ -488,7 +496,7 @@ const TypingEngine = ({
           </AnimatePresence>
 
           <AnimatePresence>
-            {isKeyboardOverlayEnabled && !isFinished && !isPaused && !isReplaying && (
+            {isKeyboardOverlayEnabled && !isFinished && !isReplaying && (
               <VirtualKeyboard
                 isVisible={true}
                 difficulty={difficulty}
@@ -497,6 +505,7 @@ const TypingEngine = ({
                 onClose={() => setIsKeyboardOverlayEnabled(false)}
                 isExpanded={isKeyboardExpanded}
                 onToggleExpanded={() => setIsKeyboardExpanded(!isKeyboardExpanded)}
+                isCapsLockOn={isCapsLockOn}
               />
             )}
           </AnimatePresence>
