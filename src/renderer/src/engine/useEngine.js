@@ -58,6 +58,8 @@ export function useEngine(testMode, testLimit, activeTab) {
     setSoundProfile,
     soundVolume,
     setSoundVolume,
+    correctWordSound,
+    setCorrectWordSound,
     isCenteredScrolling,
     hasPunctuation,
     hasNumbers,
@@ -139,8 +141,11 @@ export function useEngine(testMode, testLimit, activeTab) {
   useEffect(() => {
     soundEngine.setProfile(soundProfile)
     soundEngine.setHallEffect(isHallEffect)
+    soundEngine.setProfile(soundProfile)
+    soundEngine.setHallEffect(isHallEffect)
     soundEngine.setMasterVolume(soundVolume !== undefined ? soundVolume : 0.6)
-  }, [soundProfile, isHallEffect, soundVolume])
+    soundEngine.setCorrectSound(correctWordSound)
+  }, [soundProfile, isHallEffect, soundVolume, correctWordSound])
 
   // Sound Engine Warmup
   useEffect(() => {
@@ -661,6 +666,8 @@ export function useEngine(testMode, testLimit, activeTab) {
       setSoundProfile,
       soundVolume,
       setSoundVolume,
+      correctWordSound,
+      setCorrectWordSound,
       isHallEffect,
       setIsHallEffect,
       telemetry,

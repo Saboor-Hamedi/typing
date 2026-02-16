@@ -99,6 +99,11 @@ export const SettingsProvider = ({ children }) => {
     return saved !== null ? Number(saved) : 0.6
   })
 
+  // New: Word Completion Sound Preference
+  const [correctWordSound, setCorrectWordSound] = useState(() => {
+    return safeParse('correctWordSound', 'ting')
+  })
+
   const [isCenteredScrolling, setIsCenteredScrolling] = useState(() => {
     return safeParse(STORAGE_KEYS.CENTERED_SCROLLING, true)
   })
@@ -151,7 +156,8 @@ export const SettingsProvider = ({ children }) => {
           savedCaps,
           savedSentenceMode,
           savedDifficulty,
-          savedSoundVolume
+          savedSoundVolume,
+          savedCorrectSound
         ] = await Promise.all([
           window.api.settings.get(STORAGE_KEYS.SETTINGS.TEST_MODE),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.TEST_LIMIT),
@@ -166,6 +172,7 @@ export const SettingsProvider = ({ children }) => {
           window.api.settings.get('isHallEffect'),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.SOUND_PROFILE),
           window.api.settings.get('soundVolume'),
+          window.api.settings.get('correctWordSound'),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.CENTERED_SCROLLING),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.HAS_PUNCTUATION),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.HAS_NUMBERS),
@@ -187,6 +194,7 @@ export const SettingsProvider = ({ children }) => {
         if (savedHall !== undefined) setIsHallEffect(savedHall)
         if (savedProfile) setSoundProfile(savedProfile)
         if (savedSoundVolume !== undefined) setSoundVolume(savedSoundVolume)
+        if (savedCorrectSound) setCorrectWordSound(savedCorrectSound)
         if (savedCentered !== undefined) setIsCenteredScrolling(savedCentered)
         if (savedPunctuation !== undefined) setHasPunctuation(savedPunctuation)
         if (savedNumbers !== undefined) setHasNumbers(savedNumbers)
@@ -225,6 +233,8 @@ export const SettingsProvider = ({ children }) => {
     localStorage.setItem(STORAGE_KEYS.HAS_CAPS, hasCaps)
     localStorage.setItem('isSentenceMode', isSentenceMode)
     localStorage.setItem('difficulty', difficulty)
+    localStorage.setItem('correctWordSound', JSON.stringify(correctWordSound))
+    localStorage.setItem('correctWordSound', JSON.stringify(correctWordSound))
 
     // Debounce electron-store writes (reduces I/O)
     if (window.api?.settings) {
@@ -250,6 +260,7 @@ export const SettingsProvider = ({ children }) => {
         window.api.settings.set(STORAGE_KEYS.SETTINGS.HAS_CAPS, hasCaps)
         window.api.settings.set('isSentenceMode', isSentenceMode)
         window.api.settings.set('difficulty', difficulty)
+        window.api.settings.set('correctWordSound', correctWordSound)
       }, 500) // 500ms debounce
 
       return () => clearTimeout(timer)
@@ -339,6 +350,8 @@ export const SettingsProvider = ({ children }) => {
       setSoundProfile,
       soundVolume,
       setSoundVolume,
+      correctWordSound,
+      setCorrectWordSound,
       isCenteredScrolling,
       setIsCenteredScrolling,
       hasPunctuation,
@@ -385,6 +398,7 @@ export const SettingsProvider = ({ children }) => {
       hasCaps,
       isSentenceMode,
       difficulty,
+      correctWordSound,
       isZenMode,
       isSettingsLoaded
     ]

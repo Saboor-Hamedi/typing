@@ -59,6 +59,8 @@ const SettingsView = ({ onClearHistory, openThemeModal }) => {
     setSoundProfile,
     soundVolume,
     setSoundVolume,
+    correctWordSound,
+    setCorrectWordSound,
     isCenteredScrolling,
     setIsCenteredScrolling,
     hasPunctuation,
@@ -397,6 +399,63 @@ const SettingsView = ({ onClearHistory, openThemeModal }) => {
                         </button>
                         {soundProfile === profile.id && (
                           <motion.div className="active-dot" layoutId="soundActive" />
+                        )}
+                      </motion.div>
+                    ))}
+                  </div>
+                </div>
+
+                <div
+                  className="setting-item-column"
+                  style={{
+                    marginTop: '20px',
+                    paddingTop: '20px',
+                    borderTop: '1px solid var(--sub-alt-color)'
+                  }}
+                >
+                  <div className="setting-info" style={{ marginBottom: '1rem' }}>
+                    <div className="setting-label">
+                      <span>Word Completion Sound</span>
+                    </div>
+                  </div>
+                  <div
+                    className="sound-profile-grid"
+                    style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))' }}
+                  >
+                    {[
+                      { id: 'ting', name: 'Ting', desc: 'Crystal' },
+                      { id: 'ding', name: 'Ding', desc: 'Bell' },
+                      { id: 'pop', name: 'Pop', desc: 'Bubble' },
+                      { id: 'thock', name: 'Thock', desc: 'Wood' },
+                      { id: 'none', name: 'None', desc: 'Silent' }
+                    ].map((sound) => (
+                      <motion.div
+                        key={sound.id}
+                        className={`profile-card ${correctWordSound === sound.id ? 'active' : ''}`}
+                        onClick={() => {
+                          setCorrectWordSound(sound.id)
+                          // Preview sound
+                          if (sound.id !== 'none') {
+                            import('../../utils/SoundEngine').then(({ soundEngine }) => {
+                              soundEngine.setCorrectSound(sound.id)
+                              soundEngine.playWordCompleteSound()
+                            })
+                          }
+                        }}
+                        whileHover={{ y: -2, backgroundColor: 'rgba(var(--main-color-rgb), 0.05)' }}
+                        whileTap={{ scale: 0.98 }}
+                        style={{ padding: '8px', minHeight: '60px' }}
+                      >
+                        <div
+                          className="profile-info"
+                          style={{ alignItems: 'center', textAlign: 'center' }}
+                        >
+                          <span className="profile-name" style={{ fontSize: '0.85rem' }}>
+                            {sound.name}
+                          </span>
+                        </div>
+                        {correctWordSound === sound.id && (
+                          <motion.div className="active-dot" layoutId="wordSoundActive" />
                         )}
                       </motion.div>
                     ))}

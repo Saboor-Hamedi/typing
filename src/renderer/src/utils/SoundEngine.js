@@ -11,6 +11,7 @@ class SoundEngine {
     this.volumeGain = null // User set volume
     this.bassBoost = null // LowShelf filter for "Thock"
     this.reverbNode = null
+    this.correctSound = 'ting' // Default completion sound
     this.plateNode = null
     this.limiter = null
     this.noiseBuffer = null // Pre-generated stereo noise
@@ -246,31 +247,91 @@ class SoundEngine {
     )
   }
 
+  setCorrectSound(type) {
+    this.correctSound = type
+  }
+
   playWordCompleteSound() {
     this.init()
     if (!this.audioCtx) return
+    if (this.correctSound === 'none') return
+
     const now = this.audioCtx.currentTime
-
-    // Sharp "Ting" - High pitched, short decay
-    const osc = this.audioCtx.createOscillator()
-    const gain = this.audioCtx.createGain()
-
-    // Very high, stable pitch for a "crystal" sound
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(2000, now)
-
-    // Immediate attack, quick decay
     const masterVol = this.volumeGain?.gain.value ?? 1
-    gain.gain.setValueAtTime(0, now)
-    gain.gain.linearRampToValueAtTime(0.5 * masterVol, now + 0.005) // Louder (0.5)
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15) // Short (0.15s)
 
-    osc.connect(gain)
-    gain.connect(this.masterGain)
-    // No reverb for maximum clarity
-
-    osc.start(now)
-    osc.stop(now + 0.15)
+    switch (this.correctSound) {
+      case 'ding': {
+        // High Bell
+        const osc = this.audioCtx.createOscillator()
+        const gain = this.audioCtx.createGain()
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(1200, now)
+        osc.frequency.exponentialRampToValueAtTime(800, now + 0.4)
+        gain.gain.setValueAtTime(0, now)
+        gain.gain.linearRampToValueAtTime(0.3 * masterVol, now + 0.01)
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5)
+        osc.connect(gain)
+        gain.connect(this.masterGain)
+        if (this.hallEffect) gain.connect(this.reverbNode)
+        osc.start(now)
+        osc.stop(now + 0.5)
+        break
+      }
+      case 'pop': {
+        // Bubble Pop
+        const osc = this.audioCtx.createOscillator()
+        const gain = this.audioCtx.createGain()
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(600, now)
+        osc.frequency.exponentialRampToValueAtTime(300, now + 0.1)
+        gain.gain.setValueAtTime(0.4 * masterVol, now)
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1)
+        const filter = this.audioCtx.createBiquadFilter()
+        filter.type = 'lowpass'
+        filter.frequency.value = 2000
+        osc.connect(filter)
+        filter.connect(gain)
+        gain.connect(this.masterGain)
+        osc.start(now)
+        osc.stop(now + 0.1)
+        break
+      }
+      case 'thock': {
+        // Deep Wood Block
+        const osc = this.audioCtx.createOscillator()
+        const gain = this.audioCtx.createGain()
+        osc.type = 'triangle'
+        osc.frequency.setValueAtTime(300, now)
+        osc.frequency.exponentialRampToValueAtTime(50, now + 0.15)
+        gain.gain.setValueAtTime(0.5 * masterVol, now)
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15)
+        const filter = this.audioCtx.createBiquadFilter()
+        filter.type = 'lowpass'
+        filter.frequency.value = 800
+        osc.connect(filter)
+        filter.connect(gain)
+        gain.connect(this.masterGain)
+        osc.start(now)
+        osc.stop(now + 0.15)
+        break
+      }
+      case 'ting':
+      default: {
+        // Sharp Crystal Ting
+        const osc = this.audioCtx.createOscillator()
+        const gain = this.audioCtx.createGain()
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(2000, now)
+        gain.gain.setValueAtTime(0, now)
+        gain.gain.linearRampToValueAtTime(0.5 * masterVol, now + 0.005)
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15)
+        osc.connect(gain)
+        gain.connect(this.masterGain)
+        osc.start(now)
+        osc.stop(now + 0.15)
+        break
+      }
+    }
   }
 
   getProfileSettings() {
