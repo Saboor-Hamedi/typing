@@ -679,6 +679,7 @@ const AppLayout = ({ addToast }) => {
         currentLevel={currentLevel}
         isLoggedIn={isLoggedIn}
         onProfileClick={() => setIsProfileMenuOpen((prev) => !prev)}
+        resetGame={resetGame}
       />
 
       {/* Open Profile Menu */}
@@ -713,23 +714,6 @@ const AppLayout = ({ addToast }) => {
         <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0 }}>
           <ChameleonAura isEnabled={isTestRunning && isChameleonEnabled} />
         </div>
-        {!isOverlayActive && (
-          <Header
-            testStarted={!!startTime && !isFinished}
-            username={username}
-            isLoggedIn={isLoggedIn}
-            setUsername={updateUsername}
-            openLoginModal={() => toggleLoginModal(true)}
-            onLogoutRequest={() => toggleLogoutModal(true)}
-            selectedAvatarId={selectedAvatarId}
-            onNavigateDashboard={() => setActiveTab('dashboard')}
-            liveWpm={liveWpm}
-            openThemeModal={() => toggleThemeModal(true)}
-            resetGame={engine.resetGame}
-          />
-        )}
-
-        {/* Config Bar moved to Header */}
 
         <main className="content-area">
           <AnimatePresence mode="wait">

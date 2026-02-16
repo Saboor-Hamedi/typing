@@ -108,22 +108,14 @@ const ResultsView = ({
               <BarChart3 size={16} />
               <span>Session Performance Analytics</span>
             </div>
-            <div style={{ flex: 1, minHeight: '180px' }}>
-              <TelemetryGraph data={telemetry} width={850} height={180} />
+            <div style={{ flex: 1, minHeight: '80px' }}>
+              <TelemetryGraph data={telemetry} width={840} height={80} />
             </div>
           </div>
         </div>
 
         {results.keyLatencies && Object.keys(results.keyLatencies).length > 0 && (
-          <div
-            className="results-heatmap-wrapper secondary-glass"
-            style={{
-              marginTop: '1rem',
-              padding: '1.5rem',
-              borderRadius: '12px',
-              background: 'rgba(0,0,0,0.2)'
-            }}
-          >
+          <div className="results-heatmap-wrapper secondary-glass">
             <div
               className="graph-header"
               style={{

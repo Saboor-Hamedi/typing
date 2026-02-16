@@ -12,6 +12,7 @@ import React, {
   useLayoutEffect,
   useCallback
 } from 'react'
+import ReactDOM, { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useSettings } from '../contexts/SettingsContext'
 import { UI } from '../constants'
@@ -19,6 +20,7 @@ import { FastForward, Edit2, Ghost as GhostIcon, Copy, Check, Pause } from 'luci
 import ResultsView from '../components/Results/ResultsView'
 import { Loader, FocusOverlay } from '../components/Common'
 import BurstGauge from '../components/Effects/BurstGauge'
+import VirtualKeyboard from '../components/Typing/VirtualKeyboard'
 import './TypingEngine.css'
 
 /**
@@ -203,7 +205,10 @@ const TypingEngine = ({
     pauseGame,
     resumeGame,
     isPaused,
-    isManuallyPaused
+    isManuallyPaused,
+    isKeyboardOverlayEnabled,
+    isBurstGaugeEnabled,
+    isOvertakeFlashEnabled
   } = engine
 
   const handleDoubleClick = useCallback(() => {
@@ -268,242 +273,276 @@ const TypingEngine = ({
   }, [])
 
   return (
-    <div
-      className="typing-canvas"
-      onDoubleClick={handleDoubleClick}
-      onClick={() => {
-        if (isOverlayActive) return
-        if (isFinished) {
-          resetGame()
-        } else {
-          inputRef.current?.focus()
-        }
-      }}
-    >
-      <AnimatePresence>
-        {isCopying && (
-          <motion.div
-            className="copy-badge"
-            initial={{ opacity: 0, scale: 0.8, y: 10, x: '-50%' }}
-            animate={{ opacity: 1, scale: 1, y: 0, x: '-50%' }}
-            exit={{ opacity: 0, scale: 0.9, y: -10, x: '-50%' }}
-            transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-          >
-            <Check size={12} className="copy-icon" />
-            <span>Copied</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <input
-        ref={inputRef}
-        type="text"
-        className="hidden-input"
-        value={userInput}
-        onChange={handleInput}
-        disabled={isReplaying || isLoading}
-        autoFocus
-        onFocus={() => {
-          setIsInputFocused(true)
-          resumeGame()
-        }}
-        onBlur={() => {
-          setIsInputFocused(false)
-          pauseGame()
-        }}
-      />
-
-      <AnimatePresence>
-        {startTime &&
-          !isFinished &&
-          (!isInputFocused || isPaused || isManuallyPaused) &&
-          !isOverlayActive && (
-            <FocusOverlay
-              isVisible={true}
-              isManual={isManuallyPaused}
-              onFocusRequest={() => {
-                resumeGame()
-                inputRef.current?.focus()
-              }}
-            />
-          )}
-      </AnimatePresence>
-
-      <div className="live-status-area">
-        {engine.wordProgress && (testMode === 'words' || testMode === 'time') && (
-          <div className={`live-progress-counter ${lag > 5 ? 'is-losing' : ''}`}>
-            <span>{engine.wordProgress.typed}</span>
-            <span className="remaining">/{engine.wordProgress.total}</span>
-          </div>
-        )}
-        <div className={`diff-badge-display ${difficulty}`}>
-          {difficulty === 'beginner'
-            ? 'Beginner'
-            : difficulty === 'advanced'
-              ? 'Advanced'
-              : 'Intermediate'}
-        </div>
-      </div>
-
-      <BurstGauge wpm={liveWpm} pb={pb} isEnabled={startTime && !isFinished} />
-
+    <>
       <div
-        className={`typing-container ${testMode === 'time' ? 'time-mode' : 'words-mode'}`}
-        ref={wordContainerRef}
+        className="typing-canvas"
+        onDoubleClick={handleDoubleClick}
+        onClick={() => {
+          if (isOverlayActive) return
+          if (isFinished) {
+            resetGame()
+          } else {
+            inputRef.current?.focus()
+          }
+        }}
       >
-        {!isFinished ? (
-          <>
-            {isGhostEnabled && startTime && !isFinished && (
+        {createPortal(
+          <AnimatePresence>
+            {isCopying && (
+              <motion.div
+                className="copy-badge"
+                initial={{ opacity: 0, scale: 0.8, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9, y: -10 }}
+                transition={{ type: 'spring', damping: 20, stiffness: 300 }}
+              >
+                <Check size={12} className="copy-icon" />
+                <span>Copied</span>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.getElementById('overlay-portal') || document.body
+        )}
+        <input
+          ref={inputRef}
+          type="text"
+          className="hidden-input"
+          value={userInput}
+          onChange={handleInput}
+          disabled={isReplaying || isLoading}
+          autoFocus
+          onFocus={() => {
+            setIsInputFocused(true)
+            resumeGame()
+          }}
+          onBlur={() => {
+            setIsInputFocused(false)
+            pauseGame()
+          }}
+        />
+
+        <AnimatePresence>
+          {startTime &&
+            !isFinished &&
+            (!isInputFocused || isPaused || isManuallyPaused) &&
+            !isOverlayActive && (
+              <FocusOverlay
+                isVisible={true}
+                isManual={isManuallyPaused}
+                onFocusRequest={() => {
+                  resumeGame()
+                  inputRef.current?.focus()
+                }}
+              />
+            )}
+        </AnimatePresence>
+
+        <div className="live-status-area">
+          {engine.wordProgress && (testMode === 'words' || testMode === 'time') && (
+            <div className={`live-progress-counter ${lag > 5 ? 'is-losing' : ''}`}>
+              <span>{engine.wordProgress.typed}</span>
+              <span className="remaining">/{engine.wordProgress.total}</span>
+            </div>
+          )}
+          <div className={`diff-badge-display ${difficulty}`}>
+            {difficulty === 'beginner'
+              ? 'Beginner'
+              : difficulty === 'advanced'
+                ? 'Advanced'
+                : 'Intermediate'}
+          </div>
+        </div>
+
+        <div
+          className={`typing-container ${testMode === 'time' ? 'time-mode' : 'words-mode'}`}
+          ref={wordContainerRef}
+        >
+          {!isFinished ? (
+            <>
+              {isGhostEnabled && startTime && !isFinished && (
+                <div
+                  className="caret ghost"
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    zIndex: 1,
+                    pointerEvents: 'none',
+                    transform: `translate3d(${ghostPos.left}px, ${ghostPos.top}px, 0)`,
+                    opacity: ghostPos.opacity ?? 1,
+                    transition: 'transform 0.05s linear, opacity 0.1s ease-out'
+                  }}
+                >
+                  <div className="ghost-icon">
+                    <GhostIcon size={20} />
+                  </div>
+                </div>
+              )}
+
               <div
-                className="caret ghost"
+                ref={caretRef}
+                className={`caret blinking ${isTyping ? 'typing' : ''} style-${caretStyle} ${isFireCaretEnabled ? 'style-fire' : ''}`}
                 style={{
                   position: 'absolute',
                   left: 0,
                   top: 0,
-                  zIndex: 1,
-                  pointerEvents: 'none',
-                  transform: `translate3d(${ghostPos.left}px, ${ghostPos.top}px, 0)`,
-                  opacity: ghostPos.opacity ?? 1,
-                  transition: 'transform 0.05s linear, opacity 0.1s ease-out'
+                  zIndex: 10,
+                  mixBlendMode: caretStyle === 'block' ? 'exclusion' : 'normal',
+                  borderRadius: caretStyle === 'block' ? '2px' : '1px',
+                  width: engine.caretPos?.width || (caretStyle === 'block' ? 7 : 2),
+                  height: engine.caretPos?.height || '1.2em',
+                  transform: `translate3d(${engine.caretPos?.left || 0}px, ${engine.caretPos?.top || 0}px, 0)${isTyping && smoothCaretEnabled ? ' scaleX(1.1)' : ''}`,
+                  transition: smoothCaretEnabled
+                    ? 'transform 0.06s cubic-bezier(0.165, 0.84, 0.44, 1), height 0.06s ease, width 0.06s ease'
+                    : 'none',
+                  opacity: !engine.caretPos || isLoading ? 0 : 1
+                }}
+              />
+
+              <div className="word-wrapper" key={engine.wordSetId}>
+                <AnimatePresence>
+                  {isReplaying && (
+                    <motion.button
+                      className="skip-replay-btn"
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      onClick={skipReplay}
+                      style={{
+                        position: 'absolute',
+                        top: '-1.5rem',
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        zIndex: 100
+                      }}
+                    >
+                      <FastForward size={16} />
+                      <span>
+                        Skip Replay{' '}
+                        <span style={{ opacity: 0.6, fontSize: '0.8em' }}>(Esc / Tab)</span>
+                      </span>
+                    </motion.button>
+                  )}
+                </AnimatePresence>
+
+                {(() => {
+                  let currentIndex = 0
+                  return words.map((wordWithN, i) => {
+                    const hasNewline = wordWithN.includes('\n')
+                    const word = wordWithN.replace('\n', '')
+
+                    const startIndex = currentIndex
+                    const isCurrent =
+                      userInput.length >= startIndex && userInput.length <= startIndex + word.length
+                    const chunk =
+                      userInput.length >= startIndex
+                        ? userInput.slice(startIndex, startIndex + word.length + 1)
+                        : ''
+
+                    // Update index for next word (word + space)
+                    currentIndex += word.length + 1
+
+                    return (
+                      <React.Fragment key={i}>
+                        <Word
+                          word={word}
+                          chunk={chunk}
+                          isCurrent={isCurrent}
+                          startIndex={startIndex}
+                          isErrorFeedbackEnabled={isErrorFeedbackEnabled}
+                          isErrorUnderlineEnabled={isErrorUnderlineEnabled}
+                          isKineticEnabled={isKineticEnabled}
+                          activeLineTop={engine.activeLineTop}
+                        />
+                        {hasNewline && <div style={{ flexBasis: '100%', height: 0 }} />}
+                      </React.Fragment>
+                    )
+                  })
+                })()}
+              </div>
+            </>
+          ) : null}
+        </div>
+        <BurstGauge
+          wpm={liveWpm}
+          pb={pb}
+          isEnabled={startTime && !isFinished && isBurstGaugeEnabled}
+          isOvertakeFlashEnabled={isOvertakeFlashEnabled}
+          tabIndex={-1}
+        />
+      </div>
+
+      {createPortal(
+        <>
+          <AnimatePresence>
+            {isFinished && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="results-overlay"
+              >
+                <ResultsView
+                  results={results}
+                  telemetry={telemetry}
+                  testMode={testMode}
+                  testLimit={testLimit}
+                  onRestart={resetGame}
+                  onRepeat={() => resetGame({ words })}
+                  onReplay={runReplay}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {isKeyboardOverlayEnabled && !isFinished && !isPaused && !isReplaying && !isLoading && (
+              <VirtualKeyboard isVisible={true} />
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {engine.isLoading && (
+              <motion.div
+                key="loader"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                style={{
+                  height: '2px',
+                  width: '100%',
+                  maxWidth: '600px',
+                  background: 'var(--bg-color)',
+                  position: 'fixed',
+                  bottom: '40px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  overflow: 'hidden',
+                  borderRadius: '1px',
+                  zIndex: 20000
                 }}
               >
-                <div className="ghost-icon">
-                  <GhostIcon size={20} />
-                </div>
-              </div>
+                <motion.div
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    height: '100%',
+                    width: '100%',
+                    background:
+                      'linear-gradient(90deg, transparent, var(--main-color), transparent)',
+                    transform: 'translateX(-100%)'
+                  }}
+                  animate={{ transform: 'translateX(100%)' }}
+                  transition={{ repeat: Infinity, duration: 1.5, ease: 'easeInOut' }}
+                />
+              </motion.div>
             )}
-
-            <div
-              ref={caretRef}
-              className={`caret blinking ${isTyping ? 'typing' : ''} style-${caretStyle} ${isFireCaretEnabled ? 'style-fire' : ''}`}
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: 0,
-                zIndex: 10,
-                mixBlendMode: caretStyle === 'block' ? 'exclusion' : 'normal',
-                borderRadius: caretStyle === 'block' ? '2px' : '1px',
-                width: engine.caretPos?.width || (caretStyle === 'block' ? 7 : 2),
-                height: engine.caretPos?.height || '1.2em',
-                transform: `translate3d(${engine.caretPos?.left || 0}px, ${engine.caretPos?.top || 0}px, 0)${isTyping && smoothCaretEnabled ? ' scaleX(1.1)' : ''}`,
-                transition: smoothCaretEnabled
-                  ? 'transform 0.06s cubic-bezier(0.165, 0.84, 0.44, 1), height 0.06s ease, width 0.06s ease'
-                  : 'none',
-                opacity: !engine.caretPos || isLoading ? 0 : 1
-              }}
-            />
-
-            <div className="word-wrapper" key={engine.wordSetId}>
-              <AnimatePresence>
-                {isReplaying && (
-                  <motion.button
-                    className="skip-replay-btn"
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    onClick={skipReplay}
-                    style={{
-                      position: 'absolute',
-                      top: '-1.5rem',
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      zIndex: 100
-                    }}
-                  >
-                    <FastForward size={16} />
-                    <span>
-                      Skip Replay{' '}
-                      <span style={{ opacity: 0.6, fontSize: '0.8em' }}>(Esc / Tab)</span>
-                    </span>
-                  </motion.button>
-                )}
-              </AnimatePresence>
-
-              {(() => {
-                let currentIndex = 0
-                return words.map((wordWithN, i) => {
-                  const hasNewline = wordWithN.includes('\n')
-                  const word = wordWithN.replace('\n', '')
-
-                  const startIndex = currentIndex
-                  const isCurrent =
-                    userInput.length >= startIndex && userInput.length <= startIndex + word.length
-                  const chunk =
-                    userInput.length >= startIndex
-                      ? userInput.slice(startIndex, startIndex + word.length + 1)
-                      : ''
-
-                  // Update index for next word (word + space)
-                  currentIndex += word.length + 1
-
-                  return (
-                    <React.Fragment key={i}>
-                      <Word
-                        word={word}
-                        chunk={chunk}
-                        isCurrent={isCurrent}
-                        startIndex={startIndex}
-                        isErrorFeedbackEnabled={isErrorFeedbackEnabled}
-                        isErrorUnderlineEnabled={isErrorUnderlineEnabled}
-                        isKineticEnabled={isKineticEnabled}
-                        activeLineTop={engine.activeLineTop}
-                      />
-                      {hasNewline && <div style={{ flexBasis: '100%', height: 0 }} />}
-                    </React.Fragment>
-                  )
-                })
-              })()}
-            </div>
-          </>
-        ) : (
-          <ResultsView
-            results={results}
-            telemetry={telemetry}
-            testMode={testMode}
-            testLimit={testLimit}
-            onRestart={resetGame}
-            onRepeat={() => resetGame({ words })}
-            onReplay={runReplay}
-          />
-        )}
-        <AnimatePresence>
-          {engine.isLoading && (
-            <motion.div
-              key="loader"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              style={{
-                height: '2px',
-                width: '100%',
-                maxWidth: '600px',
-                background: 'var(--bg-color)',
-                position: 'absolute',
-                bottom: '10px',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                overflow: 'hidden',
-                borderRadius: '1px',
-                zIndex: 50
-              }}
-            >
-              <motion.div
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  height: '100%',
-                  width: '100%',
-                  background: 'linear-gradient(90deg, transparent, var(--main-color), transparent)',
-                  transform: 'translateX(-100%)'
-                }}
-                animate={{ transform: 'translateX(100%)' }}
-                transition={{ repeat: Infinity, duration: 1.5, ease: 'easeInOut' }}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
+          </AnimatePresence>
+        </>,
+        document.getElementById('overlay-portal') || document.body
+      )}
+    </>
   )
 }
 

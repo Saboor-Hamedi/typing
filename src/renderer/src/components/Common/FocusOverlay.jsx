@@ -16,9 +16,9 @@ const FocusOverlay = ({ isVisible, onFocusRequest, isManual = false }) => {
     >
       <motion.div
         className="focus-content"
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.1, type: 'spring', damping: 20 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.1 }}
       >
         <div className="focus-icon-wrapper">
           <MousePointer2 size={32} strokeWidth={1.5} />

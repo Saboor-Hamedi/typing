@@ -26,7 +26,7 @@ import './ConfigBar.css'
 /**
  * ConfigBar Component (Now transformed into a beautiful Menu)
  */
-const ConfigBar = memo(({ openThemeModal, openSentenceModal, resetGame }) => {
+const ConfigBar = memo(({ openThemeModal, openSentenceModal, resetGame, isInSidebar = false }) => {
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef(null)
   const {
@@ -141,24 +141,27 @@ const ConfigBar = memo(({ openThemeModal, openSentenceModal, resetGame }) => {
     <div className="config-container" ref={menuRef}>
       {/* Trigger Pill */}
       <motion.button
-        className={`config-trigger ${isOpen ? 'active' : ''}`}
+        className={`${isInSidebar ? 'sidebar-config-trigger' : 'config-trigger'} ${isOpen ? 'active' : ''}`}
         onClick={() => setIsOpen(!isOpen)}
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        title="Game Modes & Modifiers"
       >
-        <Zap size={14} className={testMode === 'time' ? 'text-main' : ''} />
-        <span>
-          {testMode === 'time' ? 'Time' : 'Words'}
-          {isSentenceMode ? ' (Quotes)' : ''}
-        </span>
-        <ChevronDown size={14} className="chevron" />
+        <Zap size={isInSidebar ? 20 : 14} className={testMode === 'time' ? 'text-main' : ''} />
+        {!isInSidebar && (
+          <span>
+            {testMode === 'time' ? 'Time' : 'Words'}
+            {isSentenceMode ? ' (Quotes)' : ''}
+          </span>
+        )}
+        {!isInSidebar && <ChevronDown size={14} className="chevron" />}
       </motion.button>
 
       {/* Beautiful Dropdown Menu */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            className="config-menu-panel"
+            className={`config-menu-panel ${isInSidebar ? 'in-sidebar' : ''}`}
             initial={{ opacity: 0, y: 10, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}

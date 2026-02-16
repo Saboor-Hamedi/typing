@@ -98,6 +98,16 @@ If the cursor starts landing in the wrong place or skipping behaves weirdly:
   - **Customization**: Users can now select their preferred completion sound and adjust volume/reverb in a dedicated UI.
 - **Impact**: Provides a highly responsive, premium auditory experience that adapts to typing speed without audio buffer lag.
 
+### ✅ **14. Live Keyboard Overlay**
+
+- **Status**: Completed.
+- **Concept**: Real-time visual feedback for every key press.
+- **Features**:
+  - **Dynamic Highlighting**: Keys light up instantly as you press them.
+  - **Zero Latency**: Uses global event listeners decoupled from the main engine loop.
+  - **Customizable**: Can be toggled on/off in the "Visuals" settings.
+  - **Robust Design**: Minimalist overlay that stay out of the way of the typing area.
+
 ### ✅ **13. Keystroke Heatmaps & Finger Analytics**
 
 - **Status**: Completed.

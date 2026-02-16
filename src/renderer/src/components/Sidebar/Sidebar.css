@@ -89,6 +89,13 @@
   margin-top: 0;
 }
 
+.sidebar-top {
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .nav-item {
   position: relative;
   width: var(--nav-item-size);

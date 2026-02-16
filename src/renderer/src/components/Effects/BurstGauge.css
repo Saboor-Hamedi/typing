@@ -1,6 +1,6 @@
 .burst-gauge-container {
   position: absolute;
-  top: 125px; /* Lowered significantly to clear the 82px header area */
+  top: 65px; /* Moved up as requested */
   left: 50%;
   transform: translateX(-50%);
   width: 220px;
@@ -10,7 +10,7 @@
   align-items: center;
   justify-content: flex-end;
   pointer-events: none;
-  z-index: 1000;
+  z-index: 500;
   transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
@@ -87,7 +87,7 @@
   left: 50%;
   transform: translateX(-50%);
   font-size: 0.5rem;
-  font-weight: 800;
+  font-weight: 500;
   color: var(--sub-color);
   opacity: 0.5;
 }
@@ -105,7 +105,7 @@
 
 .wpm-value {
   font-size: 2.2rem;
-  font-weight: 900;
+  font-weight: 400; /* Removed bold as requested */
   font-variant-numeric: tabular-nums;
   color: var(--main-color);
   letter-spacing: -1px;
@@ -113,7 +113,7 @@
 
 .wpm-label {
   font-size: 0.65rem;
-  font-weight: 800;
+  font-weight: 500;
   text-transform: uppercase;
   color: var(--sub-color);
   letter-spacing: 1.5px;
@@ -122,33 +122,33 @@
 
 .speed-warning {
   position: absolute;
-  top: -40px; /* Adjusted to sit nicely above lowered gauge */
-  font-size: 0.7rem;
-  font-weight: 900;
+  top: 15px; /* Moved inside the gauge */
+  font-size: 0.6rem; /* Reduced size */
+  font-weight: 800;
   color: var(--error-color);
   text-transform: uppercase;
-  letter-spacing: 2.5px;
-  background: var(--bg-color);
-  padding: 4px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--error-color);
-  box-shadow: 0 0 20px rgba(var(--error-color-rgb), 0.3);
+  letter-spacing: 2px;
+  background: rgba(var(--bg-color-rgb), 0.8);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(var(--error-color-rgb), 0.3);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3); /* Reduced shadow */
   z-index: 1001;
 }
 
 .lag-warning {
   position: absolute;
-  top: -40px; /* Adjusted to sit nicely above lowered gauge */
-  font-size: 0.7rem;
-  font-weight: 900;
+  top: 15px; /* Moved inside the gauge */
+  font-size: 0.6rem; /* Reduced size */
+  font-weight: 800;
   color: #00d2ff;
   text-transform: uppercase;
-  letter-spacing: 2.5px;
-  background: var(--bg-color);
-  padding: 4px 12px;
-  border-radius: 6px;
-  border: 1px solid #00d2ff;
-  box-shadow: 0 0 20px rgba(0, 210, 255, 0.3);
+  letter-spacing: 2px;
+  background: rgba(var(--bg-color-rgb), 0.8);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 210, 255, 0.3);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3); /* Reduced shadow */
   z-index: 1001;
   white-space: nowrap;
 }

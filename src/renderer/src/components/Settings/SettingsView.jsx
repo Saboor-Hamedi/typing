@@ -37,6 +37,10 @@ const SettingsView = ({ onClearHistory, openThemeModal }) => {
     setIsSoundEnabled,
     isHallEffect,
     setIsHallEffect,
+    isBurstGaugeEnabled,
+    setIsBurstGaugeEnabled,
+    isOvertakeFlashEnabled,
+    setIsOvertakeFlashEnabled,
     isChameleonEnabled,
     setIsChameleonEnabled,
     isKineticEnabled,
@@ -63,6 +67,8 @@ const SettingsView = ({ onClearHistory, openThemeModal }) => {
     setCorrectWordSound,
     isCenteredScrolling,
     setIsCenteredScrolling,
+    isKeyboardOverlayEnabled,
+    setIsKeyboardOverlayEnabled,
     hasPunctuation,
     setHasPunctuation,
     hasNumbers,
@@ -554,6 +560,71 @@ const SettingsView = ({ onClearHistory, openThemeModal }) => {
                     />
                   </div>
                 </motion.div>
+
+                <div className="setting-item">
+                  <div className="setting-info">
+                    <div className="setting-label">
+                      <Zap size={16} />
+                      <span>Live Keyboard Overlay</span>
+                    </div>
+                    <p className="setting-description">
+                      Display a live virtual keyboard that highlights keys as you press them.
+                    </p>
+                  </div>
+                  <label className="toggle-switch">
+                    <input
+                      type="checkbox"
+                      checked={isKeyboardOverlayEnabled}
+                      onChange={() => setIsKeyboardOverlayEnabled(!isKeyboardOverlayEnabled)}
+                    />
+                    <span className="slider"></span>
+                  </label>
+                </div>
+                <div className="setting-item">
+                  <div className="setting-info">
+                    <div className="setting-label">
+                      <Zap size={16} />
+                      <span>Speedometer Gauge</span>
+                    </div>
+                    <p className="setting-description">
+                      Display a live WPM gauge that reacts to your typing speed.
+                    </p>
+                  </div>
+                  <label className="toggle-switch">
+                    <input
+                      type="checkbox"
+                      checked={isBurstGaugeEnabled}
+                      onChange={() => setIsBurstGaugeEnabled(!isBurstGaugeEnabled)}
+                    />
+                    <span className="slider"></span>
+                  </label>
+                </div>
+
+                {isBurstGaugeEnabled && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    className="setting-item sub-setting"
+                  >
+                    <div className="setting-info" style={{ paddingLeft: '24px' }}>
+                      <div className="setting-label">
+                        <Flame size={16} />
+                        <span>Overtake Visual Flash</span>
+                      </div>
+                      <p className="setting-description">
+                        Show a visual flash and warning when you overtake your Personal Best.
+                      </p>
+                    </div>
+                    <label className="toggle-switch">
+                      <input
+                        type="checkbox"
+                        checked={isOvertakeFlashEnabled}
+                        onChange={() => setIsOvertakeFlashEnabled(!isOvertakeFlashEnabled)}
+                      />
+                      <span className="slider"></span>
+                    </label>
+                  </motion.div>
+                )}
 
                 <div className="setting-item">
                   <div className="setting-info">

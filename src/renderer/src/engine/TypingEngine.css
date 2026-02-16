@@ -7,19 +7,18 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  isolation: isolate;
-  /* Extra top room for the "Metero" (BurstGauge) */
-  padding-top: 3rem;
+  justify-content: flex-start;
+  overflow: visible; /* Important: allow keyboard and results overlays to overflow */
+  padding-top: 18vh; /* Position typing area stably from top */
 }
 
 /* double click copy badge */
 .copy-badge {
-  position: absolute;
-  top: 15%;
+  position: fixed;
+  top: 50%; /* Center of viewport since it is fixed */
   left: 50%;
-  z-index: 1000;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -45,7 +44,7 @@
 /* Robust Background Counter - Moved to avoid overlap */
 .live-status-area {
   position: absolute;
-  bottom: 10%;
+  bottom: 15%; /* Moved up slightly to clear the fixed keyboard */
   right: 5%;
   z-index: 0;
   display: flex;
@@ -109,7 +108,6 @@
   flex-direction: column;
   height: 11.5rem; /* Balanced 3-line view */
   min-height: 11.5rem;
-  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   overflow-y: auto;
 
   /* Robust focal mask */

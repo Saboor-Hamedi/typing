@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import './BurstGauge.css'
 
-const BurstGauge = ({ wpm, pb, isEnabled }) => {
+const BurstGauge = ({ wpm, pb, isEnabled, isOvertakeFlashEnabled = true, tabIndex }) => {
   const normalizedWpm = Math.min(wpm, 300)
   const maxScale = 250
   const lastWpmRef = useRef(wpm)
@@ -21,13 +21,18 @@ const BurstGauge = ({ wpm, pb, isEnabled }) => {
 
   // Overtake effect logic
   useEffect(() => {
+    if (!isOvertakeFlashEnabled) {
+      lastWpmRef.current = wpm // Still update PB ref but don't trigger state
+      return
+    }
+
     if (wpm > pb && lastWpmRef.current <= pb && pb > 0) {
       setJustOvertook(true)
       const t = setTimeout(() => setJustOvertook(false), 1000)
       return () => clearTimeout(t)
     }
     lastWpmRef.current = wpm
-  }, [wpm, pb])
+  }, [wpm, pb, isOvertakeFlashEnabled])
 
   // Get lag from CSS variable
   const [lag, setLag] = useState(0)
@@ -53,7 +58,8 @@ const BurstGauge = ({ wpm, pb, isEnabled }) => {
 
   return (
     <div
-      className={`burst-gauge-container ${isLosing ? 'is-losing' : ''} ${justOvertook ? 'overtake-flash' : ''}`}
+      className={`burst-gauge-container ${isLosing ? 'is-losing' : ''} ${justOvertook && isOvertakeFlashEnabled ? 'overtake-flash' : ''}`}
+      tabIndex={tabIndex}
       style={{
         transform: `translateX(-50%) scale(${1 + heat * 0.15})`, // Kinetic Swell
         filter: isRedlining ? `drop-shadow(0 0 ${10 + intensity * 20}px var(--main-color))` : 'none'

@@ -104,6 +104,18 @@ export const SettingsProvider = ({ children }) => {
     return safeParse('correctWordSound', 'ting')
   })
 
+  const [isKeyboardOverlayEnabled, setIsKeyboardOverlayEnabled] = useState(() => {
+    return safeParse('isKeyboardOverlayEnabled', false)
+  })
+
+  const [isBurstGaugeEnabled, setIsBurstGaugeEnabled] = useState(() => {
+    return safeParse('isBurstGaugeEnabled', true)
+  })
+
+  const [isOvertakeFlashEnabled, setIsOvertakeFlashEnabled] = useState(() => {
+    return safeParse('isOvertakeFlashEnabled', true)
+  })
+
   const [isCenteredScrolling, setIsCenteredScrolling] = useState(() => {
     return safeParse(STORAGE_KEYS.CENTERED_SCROLLING, true)
   })
@@ -157,7 +169,10 @@ export const SettingsProvider = ({ children }) => {
           savedSentenceMode,
           savedDifficulty,
           savedSoundVolume,
-          savedCorrectSound
+          savedCorrectSound,
+          savedKeyboardOverlay,
+          savedBurstGauge,
+          savedOvertakeFlash
         ] = await Promise.all([
           window.api.settings.get(STORAGE_KEYS.SETTINGS.TEST_MODE),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.TEST_LIMIT),
@@ -173,6 +188,9 @@ export const SettingsProvider = ({ children }) => {
           window.api.settings.get(STORAGE_KEYS.SETTINGS.SOUND_PROFILE),
           window.api.settings.get('soundVolume'),
           window.api.settings.get('correctWordSound'),
+          window.api.settings.get('isKeyboardOverlayEnabled'),
+          window.api.settings.get('isBurstGaugeEnabled'),
+          window.api.settings.get('isOvertakeFlashEnabled'),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.CENTERED_SCROLLING),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.HAS_PUNCTUATION),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.HAS_NUMBERS),
@@ -195,6 +213,9 @@ export const SettingsProvider = ({ children }) => {
         if (savedProfile) setSoundProfile(savedProfile)
         if (savedSoundVolume !== undefined) setSoundVolume(savedSoundVolume)
         if (savedCorrectSound) setCorrectWordSound(savedCorrectSound)
+        if (savedKeyboardOverlay !== undefined) setIsKeyboardOverlayEnabled(savedKeyboardOverlay)
+        if (savedBurstGauge !== undefined) setIsBurstGaugeEnabled(savedBurstGauge)
+        if (savedOvertakeFlash !== undefined) setIsOvertakeFlashEnabled(savedOvertakeFlash)
         if (savedCentered !== undefined) setIsCenteredScrolling(savedCentered)
         if (savedPunctuation !== undefined) setHasPunctuation(savedPunctuation)
         if (savedNumbers !== undefined) setHasNumbers(savedNumbers)
@@ -234,7 +255,9 @@ export const SettingsProvider = ({ children }) => {
     localStorage.setItem('isSentenceMode', isSentenceMode)
     localStorage.setItem('difficulty', difficulty)
     localStorage.setItem('correctWordSound', JSON.stringify(correctWordSound))
-    localStorage.setItem('correctWordSound', JSON.stringify(correctWordSound))
+    localStorage.setItem('isKeyboardOverlayEnabled', isKeyboardOverlayEnabled)
+    localStorage.setItem('isBurstGaugeEnabled', isBurstGaugeEnabled)
+    localStorage.setItem('isOvertakeFlashEnabled', isOvertakeFlashEnabled)
 
     // Debounce electron-store writes (reduces I/O)
     if (window.api?.settings) {
@@ -261,6 +284,9 @@ export const SettingsProvider = ({ children }) => {
         window.api.settings.set('isSentenceMode', isSentenceMode)
         window.api.settings.set('difficulty', difficulty)
         window.api.settings.set('correctWordSound', correctWordSound)
+        window.api.settings.set('isKeyboardOverlayEnabled', isKeyboardOverlayEnabled)
+        window.api.settings.set('isBurstGaugeEnabled', isBurstGaugeEnabled)
+        window.api.settings.set('isOvertakeFlashEnabled', isOvertakeFlashEnabled)
       }, 500) // 500ms debounce
 
       return () => clearTimeout(timer)
@@ -286,6 +312,9 @@ export const SettingsProvider = ({ children }) => {
     hasNumbers,
     hasCaps,
     isSentenceMode,
+    isKeyboardOverlayEnabled,
+    isBurstGaugeEnabled,
+    isOvertakeFlashEnabled,
     isSettingsLoaded
   ])
 
@@ -352,6 +381,12 @@ export const SettingsProvider = ({ children }) => {
       setSoundVolume,
       correctWordSound,
       setCorrectWordSound,
+      isKeyboardOverlayEnabled,
+      setIsKeyboardOverlayEnabled,
+      isBurstGaugeEnabled,
+      setIsBurstGaugeEnabled,
+      isOvertakeFlashEnabled,
+      setIsOvertakeFlashEnabled,
       isCenteredScrolling,
       setIsCenteredScrolling,
       hasPunctuation,
@@ -392,6 +427,9 @@ export const SettingsProvider = ({ children }) => {
       isHallEffect,
       soundProfile,
       soundVolume,
+      isKeyboardOverlayEnabled,
+      isBurstGaugeEnabled,
+      isOvertakeFlashEnabled,
       isCenteredScrolling,
       hasPunctuation,
       hasNumbers,

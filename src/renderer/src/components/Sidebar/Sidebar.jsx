@@ -11,8 +11,9 @@ import {
   Database
 } from 'lucide-react'
 import { useState, useEffect, memo } from 'react'
-import { AVATAR_MAP, AVATAR_DEFS } from '../../assets/avatars'
+import { AVATAR_DEFS } from '../../assets/avatars'
 import UniversalAvatar from '../Common/UniversalAvatar'
+import ConfigBar from '../Header/ConfigBar'
 
 const Sidebar = memo(
   ({
@@ -24,7 +25,8 @@ const Sidebar = memo(
     selectedAvatarId,
     currentLevel,
     isLoggedIn,
-    onProfileClick
+    onProfileClick,
+    resetGame
   }) => {
     const [updateStatus, setUpdateStatus] = useState('idle')
     const [downloadProgress, setDownloadProgress] = useState(0)
@@ -90,7 +92,6 @@ const Sidebar = memo(
     }
 
     const menuItems = [
-      { id: 'typing', icon: <Keyboard size={20} />, label: 'Typing' },
       { id: 'leaderboard', icon: <Globe size={20} />, label: 'Global' },
       { id: 'history', icon: <History size={20} />, label: 'History' },
       { id: 'achievements', icon: <Trophy size={20} />, label: 'Awards' },
@@ -101,6 +102,19 @@ const Sidebar = memo(
     return (
       <aside className={`main-sidebar ${testStarted && isZenMode ? 'zen-active' : ''}`}>
         <div className="sidebar-top">
+          <div
+            className={`nav-item ${activeTab === 'typing' ? 'active' : ''}`}
+            onClick={() => setActiveTab('typing')}
+            title="Typing Test"
+          >
+            <div className="icon-wrapper">
+              <Keyboard size={20} />
+            </div>
+            {activeTab === 'typing' && <div className="active-indicator" />}
+          </div>
+
+          <div className="sidebar-divider" />
+          <ConfigBar isInSidebar={true} resetGame={resetGame} />
           <div className="sidebar-divider" />
         </div>
 

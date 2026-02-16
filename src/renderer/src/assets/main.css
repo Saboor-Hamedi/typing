@@ -277,10 +277,13 @@ body {
   overflow: visible; /* Consolidated scroll to viewport */
 }
 
-/* Typing view should be centered */
+/* Typing view should be centered and FULL SCREEN coverage */
 .content-area:has(.typing-canvas) {
   justify-content: center;
-  padding: 2rem 1.5rem;
+  padding: 0 0 8rem 0; /* Adding bottom padding to push the "center" up */
+  max-width: none;
+  width: 100%;
+  height: 100%;
 }
 
 /* Dashboard and other views should start from top, full width */

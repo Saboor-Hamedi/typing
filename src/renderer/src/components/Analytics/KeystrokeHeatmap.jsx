@@ -58,7 +58,7 @@ const KeystrokeHeatmap = ({ keyLatencies }) => {
       <div className="heatmap-keyboard">
         {KEYBOARD_LAYOUT.map((row, rIdx) => (
           <div key={rIdx} className="keyboard-row">
-            {row.map((key) => {
+            {row.map((key, kIdx) => {
               // Special width keys
               let className = 'key-cap'
               if (key === 'Space') className += ' key-space'
@@ -84,10 +84,11 @@ const KeystrokeHeatmap = ({ keyLatencies }) => {
 
               return (
                 <motion.div
-                  key={key + rIdx}
+                  key={`${key}-${rIdx}-${kIdx}`}
                   className={className}
                   style={{
-                    backgroundColor: hitCount(loopKey) > 0 ? color : 'var(--bg-color)',
+                    backgroundColor:
+                      hitCount(loopKey) > 0 ? color : 'rgba(var(--bg-color-rgb), 0.5)',
                     borderColor: hitCount(loopKey) > 0 ? color : 'var(--sub-alt-color)',
                     color: hitCount(loopKey) > 0 ? '#fff' : 'var(--sub-color)'
                   }}
