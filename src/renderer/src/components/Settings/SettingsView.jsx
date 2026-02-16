@@ -57,6 +57,8 @@ const SettingsView = ({ onClearHistory, openThemeModal }) => {
     setIsZenMode,
     soundProfile,
     setSoundProfile,
+    soundVolume,
+    setSoundVolume,
     isCenteredScrolling,
     setIsCenteredScrolling,
     hasPunctuation,
@@ -296,6 +298,50 @@ const SettingsView = ({ onClearHistory, openThemeModal }) => {
                     <span className="slider"></span>
                   </label>
                 </div>
+
+                <motion.div
+                  initial={false}
+                  animate={{ height: isSoundEnabled ? 'auto' : 0, opacity: isSoundEnabled ? 1 : 0 }}
+                  className="setting-sub-item"
+                  style={{ overflow: 'hidden' }}
+                >
+                  <div
+                    className="slider-container"
+                    style={{
+                      padding: '10px 0 10px 20px',
+                      borderLeft: '2px solid var(--sub-alt-color)',
+                      marginBottom: '20px'
+                    }}
+                  >
+                    <div
+                      className="slider-header"
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        marginBottom: '8px',
+                        fontSize: '0.85rem'
+                      }}
+                    >
+                      <span style={{ color: 'var(--sub-color)' }}>Master Volume</span>
+                      <span style={{ color: 'var(--main-color)', fontWeight: 'bold' }}>
+                        {Math.round(soundVolume * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={soundVolume}
+                      onChange={(e) => setSoundVolume(parseFloat(e.target.value))}
+                      style={{
+                        width: '100%',
+                        accentColor: 'var(--main-color)',
+                        cursor: 'pointer'
+                      }}
+                    />
+                  </div>
+                </motion.div>
 
                 <div className="setting-item-column">
                   <div className="setting-info" style={{ marginBottom: '1rem' }}>

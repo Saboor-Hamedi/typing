@@ -56,6 +56,8 @@ export function useEngine(testMode, testLimit, activeTab) {
     setIsHallEffect,
     soundProfile,
     setSoundProfile,
+    soundVolume,
+    setSoundVolume,
     isCenteredScrolling,
     hasPunctuation,
     hasNumbers,
@@ -97,7 +99,8 @@ export function useEngine(testMode, testLimit, activeTab) {
     startTimer,
     pauseGame,
     resumeGame,
-    resetTimer
+    resetTimer,
+    pauseStartTimeRef
   } = useGameTimer(testMode, testLimit)
 
   const { telemetry, updateTelemetry, finalizeTelemetry, resetTelemetry } = useTelemetry()
@@ -132,11 +135,25 @@ export function useEngine(testMode, testLimit, activeTab) {
     wordsRef.current = words
   }, [words])
 
-  // Sound Engine
+  // Sound Engine Sync
   useEffect(() => {
     soundEngine.setProfile(soundProfile)
     soundEngine.setHallEffect(isHallEffect)
-  }, [soundProfile, isHallEffect])
+    soundEngine.setMasterVolume(soundVolume !== undefined ? soundVolume : 0.6)
+  }, [soundProfile, isHallEffect, soundVolume])
+
+  // Sound Engine Warmup
+  useEffect(() => {
+    const handleInteract = () => {
+      if (isSoundEnabled) soundEngine.warmUp()
+    }
+    window.addEventListener('click', handleInteract)
+    window.addEventListener('keydown', handleInteract)
+    return () => {
+      window.removeEventListener('click', handleInteract)
+      window.removeEventListener('keydown', handleInteract)
+    }
+  }, [isSoundEnabled])
 
   // Ghost Racing
   const ghostPos = useGhostRacing(
@@ -642,6 +659,8 @@ export function useEngine(testMode, testLimit, activeTab) {
       setIsSoundEnabled,
       soundProfile,
       setSoundProfile,
+      soundVolume,
+      setSoundVolume,
       isHallEffect,
       setIsHallEffect,
       telemetry,
@@ -661,6 +680,7 @@ export function useEngine(testMode, testLimit, activeTab) {
       isManuallyPaused,
       pauseGame,
       resumeGame,
+      pauseStartTimeRef,
       wordSetId
     }),
     [
@@ -680,6 +700,7 @@ export function useEngine(testMode, testLimit, activeTab) {
       pb,
       isSoundEnabled,
       soundProfile,
+      soundVolume,
       isHallEffect,
       telemetry,
       isGhostEnabled,
@@ -695,6 +716,7 @@ export function useEngine(testMode, testLimit, activeTab) {
       isManuallyPaused,
       pauseGame,
       resumeGame,
+      pauseStartTimeRef,
       wordSetId
     ]
   )

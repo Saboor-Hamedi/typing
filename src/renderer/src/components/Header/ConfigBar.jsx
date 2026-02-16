@@ -12,9 +12,11 @@ import {
   ChevronDown,
   Sparkles,
   Zap,
+  Volume2,
   Quote,
   Palette,
-  Plus
+  Plus,
+  VolumeX
 } from 'lucide-react'
 import { useTheme } from '../../contexts/ThemeContext'
 import { useSettings } from '../../contexts/SettingsContext'
@@ -41,7 +43,11 @@ const ConfigBar = memo(({ openThemeModal, openSentenceModal, resetGame }) => {
     isSentenceMode,
     setIsSentenceMode,
     difficulty,
-    setDifficulty
+    setDifficulty,
+    soundVolume,
+    setSoundVolume,
+    isSoundEnabled,
+    setIsSoundEnabled
   } = useSettings()
 
   // Close menu on outside click
@@ -270,6 +276,48 @@ const ConfigBar = memo(({ openThemeModal, openSentenceModal, resetGame }) => {
                     style={{ position: 'absolute', top: 6, right: 6, margin: 0 }}
                   />
                 </button>
+              </div>
+            </div>
+
+            {/* Section: Sound */}
+            <div className="config-section">
+              <span className="config-section-label">Sound</span>
+              <div
+                className="config-options-grid"
+                style={{ gridTemplateColumns: 'min-content 1fr', gap: '0.5rem' }}
+              >
+                <button
+                  className={`menu-item-btn ${isSoundEnabled ? 'active' : ''}`}
+                  onClick={() => setIsSoundEnabled(!isSoundEnabled)}
+                  style={{ width: '40px', justifyContent: 'center' }}
+                >
+                  {isSoundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                  <div className="status-dot" />
+                </button>
+                <div
+                  className="menu-item-btn no-hover"
+                  style={{
+                    padding: '0 12px',
+                    cursor: 'default',
+                    backgroundColor: 'rgba(0,0,0,0.2)'
+                  }}
+                >
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={soundVolume}
+                    onChange={(e) => setSoundVolume(parseFloat(e.target.value))}
+                    style={{
+                      width: '100%',
+                      accentColor: 'var(--main-color)',
+                      height: '4px',
+                      cursor: 'pointer'
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </div>
               </div>
             </div>
 

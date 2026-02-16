@@ -15,6 +15,17 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react'
 import { GAME, STORAGE_KEYS } from '../constants'
 
+const safeParse = (key, fallback) => {
+  const saved = localStorage.getItem(key)
+  if (saved === null) return fallback
+  try {
+    return JSON.parse(saved)
+  } catch (e) {
+    // If parse fails (e.g. raw string "beginner"), return the raw string if likely valid, or fallback
+    return saved
+  }
+}
+
 const SettingsContext = createContext(null)
 
 /**
@@ -34,18 +45,15 @@ export const SettingsProvider = ({ children }) => {
 
   // Visual settings
   const [isChameleonEnabled, setIsChameleonEnabled] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.CHAMELEON_ENABLED)
-    return saved !== null ? JSON.parse(saved) : true
+    return safeParse(STORAGE_KEYS.CHAMELEON_ENABLED, true)
   })
 
   const [isKineticEnabled, setIsKineticEnabled] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.KINETIC_ENABLED)
-    return saved !== null ? JSON.parse(saved) : false
+    return safeParse(STORAGE_KEYS.KINETIC_ENABLED, false)
   })
 
   const [isSmoothCaret, setIsSmoothCaret] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.SMOOTH_CARET)
-    return saved !== null ? JSON.parse(saved) : false // Changed default to false for performance
+    return safeParse(STORAGE_KEYS.SMOOTH_CARET, false)
   })
 
   const [caretStyle, setCaretStyle] = useState(() => {
@@ -53,23 +61,19 @@ export const SettingsProvider = ({ children }) => {
   })
 
   const [isFireCaretEnabled, setIsFireCaretEnabled] = useState(() => {
-    const saved = localStorage.getItem('isFireCaretEnabled')
-    return saved !== null ? JSON.parse(saved) : false
+    return safeParse('isFireCaretEnabled', false)
   })
 
   const [isErrorFeedbackEnabled, setIsErrorFeedbackEnabled] = useState(() => {
-    const saved = localStorage.getItem('isErrorFeedbackEnabled')
-    return saved !== null ? JSON.parse(saved) : true
+    return safeParse('isErrorFeedbackEnabled', true)
   })
 
   const [isErrorUnderlineEnabled, setIsErrorUnderlineEnabled] = useState(() => {
-    const saved = localStorage.getItem('isErrorUnderlineEnabled')
-    return saved !== null ? JSON.parse(saved) : true
+    return safeParse('isErrorUnderlineEnabled', true)
   })
 
   const [isGhostEnabled, setIsGhostEnabled] = useState(() => {
-    const saved = localStorage.getItem('isGhostEnabled')
-    return saved !== null ? JSON.parse(saved) : false
+    return safeParse('isGhostEnabled', false)
   })
 
   const [ghostSpeed, setGhostSpeed] = useState(() => {
@@ -78,42 +82,41 @@ export const SettingsProvider = ({ children }) => {
   })
 
   const [isSoundEnabled, setIsSoundEnabled] = useState(() => {
-    const saved = localStorage.getItem('isSoundEnabled')
-    return saved !== null ? JSON.parse(saved) : true
+    return safeParse('isSoundEnabled', true)
   })
 
   const [isHallEffect, setIsHallEffect] = useState(() => {
-    const saved = localStorage.getItem('isHallEffect')
-    return saved !== null ? JSON.parse(saved) : true
+    return safeParse('isHallEffect', true)
   })
 
   const [soundProfile, setSoundProfile] = useState(() => {
     return localStorage.getItem(STORAGE_KEYS.SOUND_PROFILE) || 'asmr'
   })
 
+  // Start with relatively quiet volume so we don't blast ears
+  const [soundVolume, setSoundVolume] = useState(() => {
+    const saved = localStorage.getItem('soundVolume')
+    return saved !== null ? Number(saved) : 0.6
+  })
+
   const [isCenteredScrolling, setIsCenteredScrolling] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.CENTERED_SCROLLING)
-    return saved !== null ? JSON.parse(saved) : true
+    return safeParse(STORAGE_KEYS.CENTERED_SCROLLING, true)
   })
 
   const [hasPunctuation, setHasPunctuation] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.HAS_PUNCTUATION)
-    return saved !== null ? JSON.parse(saved) : false
+    return safeParse(STORAGE_KEYS.HAS_PUNCTUATION, false)
   })
 
   const [hasNumbers, setHasNumbers] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.HAS_NUMBERS)
-    return saved !== null ? JSON.parse(saved) : false
+    return safeParse(STORAGE_KEYS.HAS_NUMBERS, false)
   })
 
   const [hasCaps, setHasCaps] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.HAS_CAPS)
-    return saved !== null ? JSON.parse(saved) : false
+    return safeParse(STORAGE_KEYS.HAS_CAPS, false)
   })
 
   const [isSentenceMode, setIsSentenceMode] = useState(() => {
-    const saved = localStorage.getItem('isSentenceMode')
-    return saved !== null ? JSON.parse(saved) : false
+    return safeParse('isSentenceMode', false)
   })
 
   const [difficulty, setDifficulty] = useState(() => {
@@ -147,7 +150,8 @@ export const SettingsProvider = ({ children }) => {
           savedNumbers,
           savedCaps,
           savedSentenceMode,
-          savedDifficulty
+          savedDifficulty,
+          savedSoundVolume
         ] = await Promise.all([
           window.api.settings.get(STORAGE_KEYS.SETTINGS.TEST_MODE),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.TEST_LIMIT),
@@ -161,6 +165,7 @@ export const SettingsProvider = ({ children }) => {
           window.api.settings.get('isSoundEnabled'),
           window.api.settings.get('isHallEffect'),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.SOUND_PROFILE),
+          window.api.settings.get('soundVolume'),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.CENTERED_SCROLLING),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.HAS_PUNCTUATION),
           window.api.settings.get(STORAGE_KEYS.SETTINGS.HAS_NUMBERS),
@@ -181,6 +186,7 @@ export const SettingsProvider = ({ children }) => {
         if (savedSound !== undefined) setIsSoundEnabled(savedSound)
         if (savedHall !== undefined) setIsHallEffect(savedHall)
         if (savedProfile) setSoundProfile(savedProfile)
+        if (savedSoundVolume !== undefined) setSoundVolume(savedSoundVolume)
         if (savedCentered !== undefined) setIsCenteredScrolling(savedCentered)
         if (savedPunctuation !== undefined) setHasPunctuation(savedPunctuation)
         if (savedNumbers !== undefined) setHasNumbers(savedNumbers)
@@ -212,6 +218,7 @@ export const SettingsProvider = ({ children }) => {
     localStorage.setItem('isSoundEnabled', isSoundEnabled)
     localStorage.setItem('isHallEffect', isHallEffect)
     localStorage.setItem(STORAGE_KEYS.SOUND_PROFILE, soundProfile)
+    localStorage.setItem('soundVolume', soundVolume)
     localStorage.setItem(STORAGE_KEYS.CENTERED_SCROLLING, isCenteredScrolling)
     localStorage.setItem(STORAGE_KEYS.HAS_PUNCTUATION, hasPunctuation)
     localStorage.setItem(STORAGE_KEYS.HAS_NUMBERS, hasNumbers)
@@ -236,6 +243,7 @@ export const SettingsProvider = ({ children }) => {
         window.api.settings.set('isSoundEnabled', isSoundEnabled)
         window.api.settings.set('isHallEffect', isHallEffect)
         window.api.settings.set(STORAGE_KEYS.SETTINGS.SOUND_PROFILE, soundProfile)
+        window.api.settings.set('soundVolume', soundVolume)
         window.api.settings.set(STORAGE_KEYS.SETTINGS.CENTERED_SCROLLING, isCenteredScrolling)
         window.api.settings.set(STORAGE_KEYS.SETTINGS.HAS_PUNCTUATION, hasPunctuation)
         window.api.settings.set(STORAGE_KEYS.SETTINGS.HAS_NUMBERS, hasNumbers)
@@ -261,6 +269,7 @@ export const SettingsProvider = ({ children }) => {
     isSoundEnabled,
     isHallEffect,
     soundProfile,
+    soundVolume,
     isCenteredScrolling,
     hasPunctuation,
     hasNumbers,
@@ -328,6 +337,8 @@ export const SettingsProvider = ({ children }) => {
       setIsHallEffect,
       soundProfile,
       setSoundProfile,
+      soundVolume,
+      setSoundVolume,
       isCenteredScrolling,
       setIsCenteredScrolling,
       hasPunctuation,
@@ -367,6 +378,7 @@ export const SettingsProvider = ({ children }) => {
       isSoundEnabled,
       isHallEffect,
       soundProfile,
+      soundVolume,
       isCenteredScrolling,
       hasPunctuation,
       hasNumbers,

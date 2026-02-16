@@ -107,14 +107,15 @@ If the cursor starts landing in the wrong place or skipping behaves weirdly:
 - **Goal**: Identify which specific finger transitions (e.g., 'cr', 'th', 'ow') are slowing you down.
 - **Next Step**: Start logging per-key latency in the `telemetryBuffer`.
 
-### 🧘 **Zen Practice Mode**
+### ✅ **Zen Practice Mode**
 
+- **Status**: Completed.
 - **Concept**: A completely distraction-free interface.
 - **Goal**: Hides all UI elements (WPM, Time, Sidebar) during the test, revealing results only at the very end.
-- **Next Step**: Add a "Zen" toggle to the `ConfigBar`.
 
-### 🏎️ **Live Speedometer Gauge**
+### ✅ **Live Speedometer Gauge**
 
+- **Status**: Completed.
 - **Concept**: A dashboard-style needle that reacts to typing bursts.
 - **Goal**: Provide immediate visual weight to "micro-bursts" of speed.
 
