@@ -734,6 +734,7 @@ const AppLayout = ({ addToast }) => {
                     isSmoothCaret={isSmoothCaret}
                     isOverlayActive={isOverlayActive}
                     addToast={addToast}
+                    currentLevel={currentLevel}
                   />
                 ) : activeTab === 'history' ? (
                   <HistoryView

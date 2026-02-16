@@ -166,7 +166,8 @@ const TypingEngine = ({
   testLimit,
   isSmoothCaret,
   isOverlayActive,
-  addToast
+  addToast,
+  currentLevel
 }) => {
   const {
     isSmoothCaret: ctxSmoothCaret,
@@ -175,7 +176,9 @@ const TypingEngine = ({
     isErrorFeedbackEnabled,
     isErrorUnderlineEnabled,
     isKineticEnabled,
-    difficulty
+    difficulty,
+    isKeyboardExpanded,
+    setIsKeyboardExpanded
   } = useSettings()
   const smoothCaretEnabled = typeof isSmoothCaret === 'boolean' ? isSmoothCaret : ctxSmoothCaret
   const [isCopying, setIsCopying] = useState(false)
@@ -207,9 +210,13 @@ const TypingEngine = ({
     isPaused,
     isManuallyPaused,
     isKeyboardOverlayEnabled,
+    setIsKeyboardOverlayEnabled,
     isBurstGaugeEnabled,
     isOvertakeFlashEnabled
   } = engine
+
+  // Auto-expand keyboard if enabled but not expanded?
+  // Or maybe keep user preference. Let's keep it manual.
 
   const handleDoubleClick = useCallback(() => {
     if (words.length === 0 || isCopying) return
@@ -275,7 +282,7 @@ const TypingEngine = ({
   return (
     <>
       <div
-        className="typing-canvas"
+        className={`typing-canvas ${isKeyboardOverlayEnabled && isKeyboardExpanded ? 'has-keyboard' : ''}`}
         onDoubleClick={handleDoubleClick}
         onClick={() => {
           if (isOverlayActive) return
@@ -336,22 +343,6 @@ const TypingEngine = ({
               />
             )}
         </AnimatePresence>
-
-        <div className="live-status-area">
-          {engine.wordProgress && (testMode === 'words' || testMode === 'time') && (
-            <div className={`live-progress-counter ${lag > 5 ? 'is-losing' : ''}`}>
-              <span>{engine.wordProgress.typed}</span>
-              <span className="remaining">/{engine.wordProgress.total}</span>
-            </div>
-          )}
-          <div className={`diff-badge-display ${difficulty}`}>
-            {difficulty === 'beginner'
-              ? 'Beginner'
-              : difficulty === 'advanced'
-                ? 'Advanced'
-                : 'Intermediate'}
-          </div>
-        </div>
 
         <div
           className={`typing-container ${testMode === 'time' ? 'time-mode' : 'words-mode'}`}
@@ -463,6 +454,7 @@ const TypingEngine = ({
             </>
           ) : null}
         </div>
+
         <BurstGauge
           wpm={liveWpm}
           pb={pb}
@@ -496,8 +488,16 @@ const TypingEngine = ({
           </AnimatePresence>
 
           <AnimatePresence>
-            {isKeyboardOverlayEnabled && !isFinished && !isPaused && !isReplaying && !isLoading && (
-              <VirtualKeyboard isVisible={true} />
+            {isKeyboardOverlayEnabled && !isFinished && !isPaused && !isReplaying && (
+              <VirtualKeyboard
+                isVisible={true}
+                difficulty={difficulty}
+                wordProgress={engine.wordProgress}
+                currentLevel={currentLevel}
+                onClose={() => setIsKeyboardOverlayEnabled(false)}
+                isExpanded={isKeyboardExpanded}
+                onToggleExpanded={() => setIsKeyboardExpanded(!isKeyboardExpanded)}
+              />
             )}
           </AnimatePresence>
 

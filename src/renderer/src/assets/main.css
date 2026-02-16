@@ -280,7 +280,7 @@ body {
 /* Typing view should be centered and FULL SCREEN coverage */
 .content-area:has(.typing-canvas) {
   justify-content: center;
-  padding: 0 0 8rem 0; /* Adding bottom padding to push the "center" up */
+  padding: 0 0 4rem 0; /* Reduced from 8rem to stop pushing it up too much */
   max-width: none;
   width: 100%;
   height: 100%;

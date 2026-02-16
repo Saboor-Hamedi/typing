@@ -1,115 +1,268 @@
 .virtual-keyboard-overlay {
   position: fixed !important;
-  bottom: 20px !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
+  bottom: 0 !important;
+  left: var(--sidebar-width) !important;
+  right: 0 !important;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 15px;
-  background: rgba(var(--bg-color-rgb), 0.4);
-  backdrop-filter: blur(12px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 14px;
+  padding: 0;
+  margin-bottom: 26px;
+  background: var(--bg-color); /* Solid background to remove gradient shadow */
+  backdrop-filter: blur(25px) saturate(200%);
+  border-top: none; /* Removed line on top */
   pointer-events: auto;
   z-index: 5000;
-  box-shadow:
-    0 10px 40px rgba(0, 0, 0, 0.4),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.02);
-  opacity: 0.95;
-  scale: 0.85;
-  width: fit-content;
+  box-shadow: none;
+  width: auto;
+  will-change: transform, opacity;
+  outline: none;
+}
+
+.vk-toggle-btn {
+  position: absolute;
+  top: -32px;
+  right: 40px;
+  background: rgba(var(--bg-color-rgb), 0.95);
+  border: 1px solid rgba(var(--main-color-rgb), 0.3);
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  color: var(--main-color);
+  padding: 1px 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  z-index: 5005;
+}
+
+.vk-keys-container {
+  overflow: hidden;
+  width: 100%;
+}
+
+.vk-keys-inner {
+  padding: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .vk-row {
   display: flex;
-  gap: 5px;
-  justify-content: flex-start;
+  gap: 6px;
+  justify-content: center;
 }
 
-/* Base Unit u = 2rem (32px) */
 .vk-cell {
-  width: 2.1rem;
-  height: 2.1rem;
+  width: 1.8rem;
+  height: 2.4rem;
   display: flex;
   align-items: center;
   justify-content: center;
   background: rgba(var(--bg-color-rgb), 0.7);
   border: 1px solid var(--sub-alt-color);
-  border-bottom: 2px solid rgba(0, 0, 0, 0.3); /* Keycap depth */
-  border-radius: 5px;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.4);
+  border-radius: 4px;
   color: var(--sub-color);
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   font-weight: 700;
   text-transform: uppercase;
   transition: all 0.1s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
+  pointer-events: auto;
+  cursor: default;
 }
 
-/* Fix long text overflow for special keys */
+.vk-cell:hover {
+  background: rgba(var(--main-color-rgb), 0.15);
+  border-color: rgba(var(--main-color-rgb), 0.3);
+  color: var(--main-color);
+  transform: translateY(-2px); /* Stronger lift on bigger keys */
+}
+
 .vk-backspace,
 .vk-tab,
 .vk-caps,
 .vk-enter,
 .vk-shift {
-  font-size: 0.6rem !important;
-  letter-spacing: -0.2px;
+  font-size: 0.7rem !important;
 }
 
-/* Key proportions based on standard staggered layout */
 .vk-backspace {
-  width: 4.2rem !important; /* ~2u */
-  font-size: 0.5rem !important;
-  letter-spacing: -0.5px;
+  width: 3.6rem !important;
 }
-
 .vk-tab {
-  width: 3.15rem !important; /* ~1.5u */
+  width: 2.8rem !important;
 }
-
-/* The backslash key after ] is also 1.5u in row 2 */
-.vk-row:nth-child(2) .vk-cell:last-child {
-  width: 3.15rem !important;
-}
-
 .vk-caps {
-  width: 3.65rem !important; /* ~1.75u */
+  width: 3.2rem !important;
 }
-
 .vk-enter {
-  width: 4.75rem !important; /* ~2.25u */
+  width: 4.2rem !important;
 }
-
-/* Row 4 Shift proportions */
 .vk-shift:first-child {
-  width: 4.75rem !important; /* L-Shift 2.25u */
+  width: 4.2rem !important;
 }
-
 .vk-shift:last-child {
-  width: 5.75rem !important; /* R-Shift 2.75u */
+  width: 5.2rem !important;
 }
-
 .vk-space {
-  width: 13.1rem !important; /* ~6.25u */
-  margin-left: 9.1875rem; /* Centering space: (15u - 6.25u)/2 = 4.375u * 2.1rem */
+  width: 10rem !important;
+  margin: 0 4rem;
 }
 
 .vk-cell.active {
   background: var(--main-color) !important;
   color: var(--bg-color) !important;
-  transform: translateY(1px); /* Key press feel */
+  transform: translateY(2px);
   border-bottom-width: 0;
-  box-shadow:
-    0 0 15px rgba(var(--main-color-rgb), 0.4),
-    inset 0 1px 3px rgba(0, 0, 0, 0.2);
-  border-color: var(--main-color) !important;
-  z-index: 5;
+  box-shadow: 0 0 20px rgba(var(--main-color-rgb), 0.5);
 }
 
-.vk-cell:hover {
-  transform: translateY(-2px);
-  background: rgba(var(--bg-color-rgb), 0.9);
-  border-color: var(--main-color);
+.vk-cell.active:hover {
+  transform: translateY(2px);
+}
+
+.vk-footer-ribbon {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 50px;
+  background: rgba(var(--bg-color-rgb), 0.98);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(var(--main-color-rgb), 0.12);
+  min-height: 32px;
+  position: relative;
+  z-index: 10;
+}
+
+.vk-footer-section {
+  display: flex;
+  align-items: center;
+  min-width: 120px;
+}
+
+.vk-footer-section.center {
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.vk-footer-section.right {
+  justify-content: flex-end;
+}
+
+.vk-telemetry-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1;
+}
+
+.vk-telemetry-item.align-right {
+  align-items: flex-end;
+}
+
+.vk-label {
+  font-size: 0.42rem;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  color: var(--sub-color);
+  opacity: 0.35;
+  text-transform: uppercase;
+}
+
+.vk-level-container {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.vk-level-txt {
+  font-size: 0.6rem;
+  font-weight: 900;
+  color: var(--main-color);
+  opacity: 0.7;
+}
+
+.vk-level-val {
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: var(--main-color);
+  text-shadow: 0 0 12px rgba(var(--main-color-rgb), 0.4);
+  line-height: 1;
+}
+
+.vk-badge-capsule {
+  font-size: 0.65rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  padding: 3px 12px;
+  border-radius: 5px;
+  background: rgba(var(--main-color-rgb), 0.1);
+  border: 1px solid rgba(var(--main-color-rgb), 0.25);
+  color: var(--main-color);
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
+}
+
+.vk-badge-capsule.beginner {
+  color: #00ffaa !important;
+  border-color: rgba(0, 255, 170, 0.35) !important;
+  background: rgba(0, 255, 170, 0.08) !important;
+}
+
+.vk-badge-capsule.intermediate {
+  color: #ffd700 !important;
+  border-color: rgba(255, 215, 0, 0.35) !important;
+  background: rgba(255, 215, 0, 0.08) !important;
+}
+
+.vk-badge-capsule.advanced {
+  color: #ff4500 !important;
+  border-color: rgba(255, 69, 0, 0.35) !important;
+  background: rgba(255, 69, 0, 0.08) !important;
+}
+
+.vk-counter-container {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(var(--main-color-rgb), 0.1);
+}
+
+.vk-count-typed {
+  font-size: 1.2rem;
   color: var(--text-color);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.vk-count-sep {
+  font-size: 0.75rem;
+  color: var(--sub-color);
+  opacity: 0.3;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.vk-count-total {
+  font-size: 0.85rem;
+  color: var(--sub-color);
+  opacity: 0.6;
+  font-weight: 700;
+}
+
+/* Subtle canvas push - only when expanded */
+.typing-canvas.has-keyboard {
+  padding-bottom: 240px; /* Perfect balance for new key sizes */
+  transition: none; /* Removed transition to stop the 'line animation' on Tab */
+}
+
+.typing-canvas {
+  transition: none; /* No more shifting layout animations on restart */
 }

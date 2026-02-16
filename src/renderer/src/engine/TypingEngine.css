@@ -9,7 +9,8 @@
   align-items: center;
   justify-content: flex-start;
   overflow: visible; /* Important: allow keyboard and results overlays to overflow */
-  padding-top: 18vh; /* Position typing area stably from top */
+  padding-top: 4vh; /* Further reduced to lift the canvas higher */
+  user-select: none; /* Prevent accidental text selection jumps */
 }
 
 /* double click copy badge */
@@ -55,27 +56,25 @@
 }
 
 .live-progress-counter {
-  font-size: clamp(3rem, 10vw, 8rem);
-  font-weight: 900;
+  font-size: 1.2rem; /* Significantly smaller */
+  font-weight: 700;
   color: var(--main-color);
-  opacity: 0.08; /* Even more subtle */
-  text-shadow: 0 0 30px rgba(var(--main-color-rgb), 0.15);
-  line-height: 0.9;
+  opacity: 0.4; /* More visible but small */
+  text-shadow: 0 0 10px rgba(var(--main-color-rgb), 0.1);
+  line-height: 1;
   white-space: nowrap;
-  text-align: right;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
+  letter-spacing: 0.05em;
   transition: all 0.5s ease;
 }
 
 .diff-badge-display {
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 2.5rem; /* Large and impactful */
+  font-weight: 900;
   text-transform: uppercase;
-  letter-spacing: 3px;
-  opacity: 0.3;
-  margin-right: 4px;
-  transition: color 0.3s ease;
+  letter-spacing: 6px;
+  opacity: 0.6; /* More prominent */
+  transition: all 0.3s ease;
 }
 
 .diff-badge-display.beginner {
@@ -102,7 +101,7 @@
   position: relative;
   width: 100%;
   max-width: 950px;
-  margin: auto;
+  margin: 0 auto; /* Remove vertical auto to prevent center-snapping shifts */
   padding: 0 1rem;
   display: flex;
   flex-direction: column;
@@ -203,21 +202,25 @@
   white-space: pre;
   margin: 0;
   padding: 0;
-  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   font-variant-numeric: tabular-nums;
   font-variant-ligatures: none;
   font-kerning: none;
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .letter.active {
   color: var(--main-color);
-  text-shadow: 0 0 12px rgba(var(--main-color-rgb), 0.3);
+  text-shadow: 0 0 15px rgba(var(--main-color-rgb), 0.4);
+  transform: scale(1.05); /* Slight elevation */
 }
 
 .letter.correct {
-  color: #00ffaa;
-  text-shadow: 0 0 5px rgba(0, 255, 170, 0.3);
+  color: var(--text-color);
+  text-shadow: 0 0 5px rgba(255, 255, 255, 0.1);
+  opacity: 1;
 }
 
 .letter.incorrect {
@@ -233,16 +236,15 @@
 
 @keyframes kinetic-pop {
   0% {
-    transform: translateY(0) scale(1);
-    filter: brightness(1);
+    transform: scale(0.85);
+    filter: brightness(2);
   }
-  20% {
-    transform: translateY(-5px) scale(1.3);
-    filter: brightness(2.2) saturate(1.8);
-    text-shadow: 0 0 20px rgba(var(--main-color-rgb), 0.8);
+  35% {
+    transform: scale(1.2);
+    filter: brightness(1.6) saturate(1.4);
   }
   100% {
-    transform: translateY(0) scale(1);
+    transform: scale(1);
     filter: brightness(1);
   }
 }
@@ -299,6 +301,16 @@
   will-change: transform, opacity;
   backface-visibility: hidden;
   transition: opacity 0.1s ease-out;
+}
+
+.live-status-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem; /* Tighter gap */
+  min-height: 24px; /* Fixed height to prevent layout shifts */
+  width: 100%;
 }
 
 .ghost-icon {
@@ -370,7 +382,9 @@
 }
 
 .hidden-input {
-  position: absolute;
+  position: fixed;
+  top: -100px;
+  left: -100px;
   opacity: 0;
   pointer-events: none;
   width: 0;
