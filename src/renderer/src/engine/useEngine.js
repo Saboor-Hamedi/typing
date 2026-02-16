@@ -87,7 +87,8 @@ export function useEngine(testMode, testLimit, activeTab) {
     inputRef,
     caretRef,
     latestUserInputRef,
-    resetTyping
+    resetTyping,
+    keyLatenciesRef // Expose this
   } = useTypingCore()
 
   const {
@@ -201,6 +202,7 @@ export function useEngine(testMode, testLimit, activeTab) {
 
       // Calculate Results
       const rawRes = calculateResults(finalInput, wordsRef.current.join(' '), durationSeconds)
+      rawRes.keyLatencies = { ...keyLatenciesRef.current }
       await saveResults(rawRes)
 
       startTimeRef.current = null
@@ -445,6 +447,23 @@ export function useEngine(testMode, testLimit, activeTab) {
 
       // History & Finish Check
       keystrokesRef.current.push({ value: finalValue, timestamp: now })
+
+      // Calculate Latency (Heatmap data)
+      if (!isBackspace) {
+        // Simple logic: if new length > old length, new char was added
+        const charTyped = finalValue.slice(-1)
+        // If it's not the start of the test
+        if (charTyped && keystrokesRef.current.length > 1) {
+          const prev = keystrokesRef.current[keystrokesRef.current.length - 2]
+          const diff = now - prev.timestamp
+          // Filter pauses > 2s to not skew averages
+          if (diff < 2000) {
+            if (!keyLatenciesRef.current[charTyped]) keyLatenciesRef.current[charTyped] = []
+            keyLatenciesRef.current[charTyped].push(diff)
+          }
+        }
+      }
+
       handleUserInput(finalValue) // Update state
 
       const totalRequired = words.join(' ').length
@@ -687,6 +706,7 @@ export function useEngine(testMode, testLimit, activeTab) {
       isManuallyPaused,
       pauseGame,
       resumeGame,
+      keyLatenciesRef,
       pauseStartTimeRef,
       wordSetId
     }),

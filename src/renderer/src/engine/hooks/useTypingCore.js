@@ -7,6 +7,7 @@ export function useTypingCore() {
   const keystrokesRef = useRef([])
   const inputRef = useRef(null)
   const caretRef = useRef(null)
+  const keyLatenciesRef = useRef({})
   const latestUserInputRef = useRef('')
 
   const handleUserInput = useCallback((newValue) => {
@@ -19,6 +20,7 @@ export function useTypingCore() {
     latestUserInputRef.current = ''
     setCaretPos(null)
     keystrokesRef.current = []
+    keyLatenciesRef.current = {}
     if (inputRef.current) {
       inputRef.current.value = ''
       inputRef.current.focus()
@@ -31,6 +33,7 @@ export function useTypingCore() {
     setCaretPos,
     handleUserInput,
     keystrokesRef,
+    keyLatenciesRef,
     inputRef,
     caretRef,
     latestUserInputRef,

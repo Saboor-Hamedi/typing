@@ -89,23 +89,23 @@ If the cursor starts landing in the wrong place or skipping behaves weirdly:
 
 ## 📈 Current Roadmap (Pending)
 
-### 🔊 **Mechanical Audio Engine** (High Priority)
+### ✅ **12. Mechanical Audio Engine & Sound Customization**
 
-- **Concept**: Pre-loaded high-fidelity mechanical switch samples.
-- **Goal**: Zero-latency tactile sound feedback for Blue, Brown, and Red switches.
-- **Next Step**: Implement a `SoundContext` to manage audio pools without blocking the main thread.
+- **Status**: Completed.
+- **Features**:
+  - **Procedural Synthesis**: Replaced static samples with a physical modeling synth (`SoundEngine.js`) for zero-latency, dynamic audio.
+  - **Start/Stop Sounds**: Added custom "Ting", "Ding", "Pop", and "Thock" sounds for word completion.
+  - **Customization**: Users can now select their preferred completion sound and adjust volume/reverb in a dedicated UI.
+- **Impact**: Provides a highly responsive, premium auditory experience that adapts to typing speed without audio buffer lag.
 
-### 👻 **Multi-Ghost Racing**
+### ✅ **13. Keystroke Heatmaps & Finger Analytics**
 
-- **Concept**: Support for up to 3 simultaneous carets.
-- **Goal**: Race against your Personal Best (PB), a 100 WPM "Grandmaster" goal, and the "Average" user.
-- **Next Step**: Refine the `useGhostRacing` hook to interpolate multiple telemetry streams.
-
-### 📊 **Keystroke Heatmaps & Finger Analytics**
-
+- **Status**: Completed.
 - **Concept**: Analytical visualizer highlighting delay bottlenecks.
-- **Goal**: Identify which specific finger transitions (e.g., 'cr', 'th', 'ow') are slowing you down.
-- **Next Step**: Start logging per-key latency in the `telemetryBuffer`.
+- **Implementation**:
+  - **Latency Tracking**: Calculates millisecond latency for every keystroke in `useEngine.js`.
+  - **Visualization**: `KeystrokeHeatmap` component renders a color-coded keyboard in Results View (Green = Fast, Red = Slow).
+  - **Data**: Stores per-key performance data in local history.
 
 ### ✅ **Zen Practice Mode**
 

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import TelemetryGraph from '../Analytics/TelemetryGraph'
+import KeystrokeHeatmap from '../Analytics/KeystrokeHeatmap'
 import './ResultsView.css'
 
 // Simplified Results View without heavy animations or transparency
@@ -112,6 +113,33 @@ const ResultsView = ({
             </div>
           </div>
         </div>
+
+        {results.keyLatencies && Object.keys(results.keyLatencies).length > 0 && (
+          <div
+            className="results-heatmap-wrapper secondary-glass"
+            style={{
+              marginTop: '1rem',
+              padding: '1.5rem',
+              borderRadius: '12px',
+              background: 'rgba(0,0,0,0.2)'
+            }}
+          >
+            <div
+              className="graph-header"
+              style={{
+                marginBottom: '1rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                opacity: 0.8
+              }}
+            >
+              <Clock size={16} />
+              <span>Keystroke Latency Heatmap</span>
+            </div>
+            <KeystrokeHeatmap keyLatencies={results.keyLatencies} />
+          </div>
+        )}
 
         <div className="results-stats-bar">
           {[
