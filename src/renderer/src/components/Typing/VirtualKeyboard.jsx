@@ -1,7 +1,7 @@
 import { useEffect, useState, memo, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { KEYBOARD_LAYOUT } from '../../utils/keyboardMap'
+import { KEYBOARD_LAYOUT, NUMPAD_LAYOUT } from '../../utils/keyboardMap'
 import { useSettings } from '../../contexts/SettingsContext'
 import './VirtualKeyboard.css'
 
@@ -97,42 +97,16 @@ const VirtualKeyboard = ({
     if (!isVisible) return
 
     const handleKeyDown = (e) => {
-      // Don't interfere with typing - just track visual state
-      let key = e.key
-      if (key === ' ') key = 'Space'
-
-      // Use e.code for Shift to distinguish Left/Right
-      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-        setActiveKeys((prev) => ({ ...prev, [e.code.toLowerCase()]: true }))
-        return
-      }
-
-      if (key === 'Enter') key = 'Enter'
-      if (key === 'Backspace') key = 'Backspace'
-      if (key === 'Tab') key = 'Tab'
-      if (key === 'CapsLock') key = 'Caps'
-
-      setActiveKeys((prev) => ({ ...prev, [key.toLowerCase()]: true }))
+      // Use e.code as the source of truth to distinguish Numpad from Digits
+      const code = e.code.toLowerCase()
+      setActiveKeys((prev) => ({ ...prev, [code]: true }))
     }
 
     const handleKeyUp = (e) => {
-      let key = e.key
-      if (key === ' ') key = 'Space'
-
-      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-        setActiveKeys((prev) => {
-          const next = { ...prev }
-          delete next[e.code.toLowerCase()]
-          return next
-        })
-        return
-      }
-
-      if (key === 'CapsLock') key = 'Caps'
-
+      const code = e.code.toLowerCase()
       setActiveKeys((prev) => {
         const next = { ...prev }
-        delete next[key.toLowerCase()]
+        delete next[code]
         return next
       })
     }
@@ -160,58 +134,106 @@ const VirtualKeyboard = ({
   }, [])
 
   // Render the keyboard grid
-  const keyboardKeys = useMemo(
-    () => (
-      <div className="vk-keys-inner">
-        {KEYBOARD_LAYOUT.map((row, rIdx) => (
-          <div key={rIdx} className="vk-row">
-            {row.map((key, kIdx) => {
-              let className = 'vk-cell'
-              if (key === 'Space') className += ' vk-space'
-              if (key === 'Shift') className += ' vk-shift'
-              if (key === 'Enter') className += ' vk-enter'
-              if (key === 'Backspace') className += ' vk-backspace'
-              if (key === 'Tab') className += ' vk-tab'
-              if (key === 'Caps') className += ' vk-caps'
+  const keyboardKeys = useMemo(() => {
+    // Mapping for main layout labels to event.code
+    const getMainCode = (key, kIdx) => {
+      if (key === 'Space') return 'space'
+      if (key === 'Backspace') return 'backspace'
+      if (key === 'Tab') return 'tab'
+      if (key === 'Caps') return 'capslock'
+      if (key === 'Enter') return 'enter'
+      if (key === 'Shift') return kIdx === 0 ? 'shiftleft' : 'shiftright'
+      if (/^[a-z]$/.test(key)) return `key${key.toUpperCase()}`
+      if (/^[0-9]$/.test(key)) return `digit${key}`
+      const symbolMap = {
+        '`': 'backquote',
+        '-': 'minus',
+        '=': 'equal',
+        '[': 'bracketleft',
+        ']': 'bracketright',
+        '\\': 'backslash',
+        ';': 'semicolon',
+        "'": 'quote',
+        ',': 'comma',
+        '.': 'period',
+        '/': 'slash'
+      }
+      return symbolMap[key] || key.toLowerCase()
+    }
 
-              let lookupKey = key.toLowerCase()
-              if (key === 'Enter') lookupKey = 'enter'
-              if (key === 'Backspace') lookupKey = 'backspace'
+    const getNumpadCode = (key) => {
+      if (/^[0-9]$/.test(key)) return `numpad${key}`
+      if (key === '.') return 'numpaddecimal'
+      return key.toLowerCase()
+    }
 
-              // Distinguish Shift keys
-              let isActive = activeKeys[lookupKey]
-              if (key === 'Shift') {
-                const isLeft = kIdx === 0
-                isActive = isLeft ? activeKeys['shiftleft'] : activeKeys['shiftright']
-              }
+    return (
+      <div className="vk-sections-wrapper">
+        <div className="vk-keys-inner">
+          {KEYBOARD_LAYOUT.map((row, rIdx) => (
+            <div key={rIdx} className="vk-row">
+              {row.map((key, kIdx) => {
+                let className = 'vk-cell'
+                if (key === 'Space') className += ' vk-space'
+                if (key === 'Shift') className += ' vk-shift'
+                if (key === 'Enter') className += ' vk-enter'
+                if (key === 'Backspace') className += ' vk-backspace'
+                if (key === 'Tab') className += ' vk-tab'
+                if (key === 'Caps') className += ' vk-caps'
 
-              // Persist appearance for CapsLock
-              if (key === 'Caps' && isCapsLockOn) {
-                isActive = true
-              }
+                const dataKey = getMainCode(key, kIdx)
+                let isActive = activeKeys[dataKey]
 
-              const finalKey =
-                key === 'Shift' ? (kIdx === 0 ? 'shiftleft' : 'shiftright') : lookupKey
+                // Persist appearance for CapsLock
+                if (key === 'Caps' && isCapsLockOn) {
+                  isActive = true
+                }
 
-              return (
-                <VirtualKey
-                  key={`${key}-${rIdx}-${kIdx}`}
-                  label={key}
-                  dataKey={finalKey}
-                  className={className}
-                  isActive={isActive}
-                  onPress={handleKeyMouseDown}
-                  onRelease={handleKeyMouseUp}
-                  isCapsLockOn={isCapsLockOn}
-                />
-              )
-            })}
-          </div>
-        ))}
+                return (
+                  <VirtualKey
+                    key={`main-${key}-${rIdx}-${kIdx}`}
+                    label={key}
+                    dataKey={dataKey}
+                    className={className}
+                    isActive={isActive}
+                    onPress={handleKeyMouseDown}
+                    onRelease={handleKeyMouseUp}
+                    isCapsLockOn={isCapsLockOn}
+                  />
+                )
+              })}
+            </div>
+          ))}
+        </div>
+
+        <div className="vk-numpad-divider" />
+
+        <div className="vk-numpad-inner">
+          {NUMPAD_LAYOUT.map((row, rIdx) => (
+            <div key={`num-${rIdx}`} className="vk-row">
+              {row.map((key, kIdx) => {
+                const dataKey = getNumpadCode(key)
+                const isActive = activeKeys[dataKey]
+
+                return (
+                  <VirtualKey
+                    key={`num-${key}-${rIdx}-${kIdx}`}
+                    label={key}
+                    dataKey={dataKey}
+                    className="vk-cell"
+                    isActive={isActive}
+                    onPress={handleKeyMouseDown}
+                    onRelease={handleKeyMouseUp}
+                    isCapsLockOn={isCapsLockOn}
+                  />
+                )
+              })}
+            </div>
+          ))}
+        </div>
       </div>
-    ),
-    [activeKeys, handleKeyMouseDown, handleKeyMouseUp, isCapsLockOn]
-  )
+    )
+  }, [activeKeys, handleKeyMouseDown, handleKeyMouseUp, isCapsLockOn])
 
   return (
     <motion.div

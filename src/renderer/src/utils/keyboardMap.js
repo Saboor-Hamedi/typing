@@ -6,6 +6,13 @@ export const KEYBOARD_LAYOUT = [
   ['Space']
 ]
 
+export const NUMPAD_LAYOUT = [
+  ['7', '8', '9'],
+  ['4', '5', '6'],
+  ['1', '2', '3'],
+  ['0', '.']
+]
+
 export const FINGER_MAP = {
   // Left Hand
   '`': 'l-pinky',

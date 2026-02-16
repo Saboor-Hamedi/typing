@@ -54,11 +54,38 @@
   width: 100%;
 }
 
+.vk-sections-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0; /* Removing gap to control with margins */
+  padding: 1rem 12px;
+}
+
 .vk-keys-inner {
-  padding: 1rem 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.vk-numpad-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+
+.vk-numpad-divider {
+  width: 1px;
+  height: 140px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(var(--main-color-rgb), 0.2),
+    transparent
+  );
+  margin: 0 6px; /* Super tight gap */
+  align-self: center;
 }
 
 .vk-row {
@@ -97,7 +124,7 @@
   background: rgba(var(--main-color-rgb), 0.1);
   border-color: rgba(var(--main-color-rgb), 0.4);
   color: var(--main-color);
-  transform: translateY(-3px) scale(1.02);
+  transform: translateY(-3px); /* Removed scale(1.02) */
   box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
 }
 
@@ -135,13 +162,13 @@
 .vk-cell.active {
   background: var(--main-color) !important;
   color: var(--bg-color) !important;
-  transform: translateY(3px) scale(0.96); /* Pressed look */
-  border-bottom-width: 0;
+  transform: translateY(1px); /* Removed scale(0.98) */
+  border-bottom-width: 1px; /* Keep some border for realism but less 'drop' */
   box-shadow: none;
 }
 
 .vk-cell.active:hover {
-  transform: translateY(3px) scale(0.96);
+  transform: translateY(1px); /* Removed scale(0.98) */
 }
 
 .vk-caps-indicator {
