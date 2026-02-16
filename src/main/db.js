@@ -246,46 +246,7 @@ export function searchSentences(query, limit = 20) {
     console.log(`[DB] Search request for: "${trimmed}"`)
     if (!trimmed) return []
 
-    // Secret Diagnostics: !!rebuild (Destructive Recovery)
-    if (trimmed === '!!rebuild') {
-      console.log('[DB] Destructive Index Rebuild Triggered...')
-      db.exec(`
-        DROP TABLE IF EXISTS sentences_fts;
-        CREATE VIRTUAL TABLE sentences_fts USING fts5(
-          text,
-          content='sentences',
-          content_rowid='id'
-        );
-        INSERT INTO sentences_fts(rowid, text) SELECT id, text FROM sentences;
-      `)
-      const count = db.prepare('SELECT COUNT(*) as count FROM sentences').get().count
-      console.log(`[DB] Rebuild complete. Total sentences: ${count}`)
-      return [
-        {
-          text: `Search Index Reset! Found ${count} sentences in total.`,
-          id: -1,
-          category: 'System Recovery',
-          onSelect: () => {}
-        }
-      ]
-    }
-
-    // Secret Diagnostics: !!test (Verification)
-    if (trimmed === '!!test') {
-      const testText = 'DIAGNOSTIC_TEST_' + Date.now()
-      db.prepare('INSERT INTO sentences (text, difficulty) VALUES (?, ?)').run(testText, 'easy')
-      const searchRes = db
-        .prepare('SELECT rowid FROM sentences_fts WHERE sentences_fts MATCH ?')
-        .all(testText)
-      return [
-        {
-          text: `Sync Test: DB Insert OK. FTS Find: ${searchRes.length > 0 ? 'SUCCESS' : 'FAILED'}`,
-          id: -2,
-          category: 'System Diagnostics',
-          onSelect: () => {}
-        }
-      ]
-    }
+    // Secret diagnostics and rebuild logic has been moved to developer tools.
 
     const tokens = trimmed
       .toLowerCase()

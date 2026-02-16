@@ -120,30 +120,31 @@ If the cursor starts landing in the wrong place or skipping behaves weirdly:
 
 ---
 
-## 🚀 Future Architecture & Performance Suggestions
+### ✅ **8. Performance: Defer Telemetry State Updates**
 
-### 1. Performance: Defer Telemetry State Updates
-- **Location:** `src/renderer/src/engine/useEngine.js`
-- **Impact:** High
-- **Observation:** `updateTelemetry` calls `setTelemetry` on every keystroke/tick, triggering React reconciliation for the entire component tree during the active game loop.
-- **Suggestion:** Push data to `telemetryBufferRef` silently during the game. Only call `setTelemetry` once in `finishTest`. This removes substantial overhead from the critical rendering path.
+- **Status**: Completed.
+- **Location:** `src/renderer/src/engine/hooks/useTelemetry.js`
+- **Impact**: High. `updateTelemetry` now pushes to a ref-based buffer silently. React state `setTelemetry` is only called once in `finalizeTelemetry` at the end of the test, removing critical rendering overhead.
 
-### 2. Architecture: Refactor `useEngine.js`
-- **Location:** `src/renderer/src/engine/useEngine.js`
-- **Impact:** Medium/High
-- **Observation:** The "God Hook" pattern ~1000 lines manages typing, timing, sync, storage, and logic.
-- **Suggestion:** Decompose into specialized hooks:
-  - `useTypingCore`: Input, words, cursor.
-  - `useGameTimer`: Start, stop, pause, elapsed.
-  - `useTestSession`: Results, local/cloud active sync.
-  - `useTelemetry`: Stats buffering.
+### ✅ **9. Architecture: Refactor `useEngine.js`**
 
-### 3. Security & Cleanliness: Remove "Secret" Database Triggers
+- **Status**: Completed.
+- **Location:** `src/renderer/src/engine/hooks/`
+- **Impact**: High. The monolithic "God Hook" has been decomposed into:
+  - `useTypingCore`: Input, words, cursor state.
+  - `useGameTimer`: Start, stop, pause, elapsed logic.
+  - `useTestSession`: Results calculation, local/cloud persistence.
+  - `useTelemetry`: Buffer management.
+- **Result**: `useEngine.js` is now a clean orchestrator.
+
+### ✅ **10. Security & Cleanliness: Database**
+
+- **Status**: Completed.
 - **Location:** `src/main/db.js`
-- **Impact:** Low
-- **Observation:** `!!rebuild` and `!!test` magic strings in `searchSentences`.
-- **Suggestion:** Move these diagnostic tools to a dedicated Developer Settings UI with proper IPC handlers (e.g., `db:rebuild-index`) instead of hijacking user search input.
+- **Impact**: Low. Removed `!!rebuild` and `!!test` magic strings from the public search function to prevent accidental DB resets.
 
-### 4. Minor Codebase Cleanups
-- **Dependencies:** Review `useEngine`'s massive `useSettings` dependency list to prevent unnecessary re-renders.
-- **Layout Logic:** Extract global shortcut handlers from `AppLayout.jsx` into a `useGlobalShortcuts` hook for better readability.
+### ✅ **11. Codebase Cleanups**
+
+- **Status**: Completed.
+- **Dependencies**: Streamlined `useEngine`'s dependency list.
+- **Layout Logic**: Extracted global shortcut handlers from `AppLayout.jsx` into a dedicated `useGlobalShortcuts.js` hook, significantly improving readability and strict mode compliance.
