@@ -64,6 +64,13 @@ KeyboardFooter.displayName = 'KeyboardFooter'
 // Sub-component for individual keys to isolate re-renders
 const VirtualKey = memo(
   ({ label, dataKey, className, isActive, onPress, onRelease, isCapsLockOn }) => {
+    const displayLabel = useMemo(() => {
+      if (label.length === 1 && /^[a-z]$/i.test(label)) {
+        return isCapsLockOn ? label.toUpperCase() : label.toLowerCase()
+      }
+      return label === 'Space' ? '' : label
+    }, [label, isCapsLockOn])
+
     return (
       <div
         className={`${className} ${isActive ? 'active' : ''}`}
@@ -72,7 +79,7 @@ const VirtualKey = memo(
         onMouseLeave={() => onRelease(dataKey)}
       >
         {label === 'Caps' && <div className={`vk-caps-indicator ${isCapsLockOn ? 'on' : ''}`} />}
-        {label === 'Space' ? '' : label}
+        {displayLabel}
       </div>
     )
   }
@@ -143,7 +150,7 @@ const VirtualKeyboard = ({
       if (key === 'Caps') return 'capslock'
       if (key === 'Enter') return 'enter'
       if (key === 'Shift') return kIdx === 0 ? 'shiftleft' : 'shiftright'
-      if (/^[a-z]$/.test(key)) return `key${key.toUpperCase()}`
+      if (/^[a-z]$/.test(key)) return `key${key.toLowerCase()}`
       if (/^[0-9]$/.test(key)) return `digit${key}`
       const symbolMap = {
         '`': 'backquote',
@@ -164,6 +171,11 @@ const VirtualKeyboard = ({
     const getNumpadCode = (key) => {
       if (/^[0-9]$/.test(key)) return `numpad${key}`
       if (key === '.') return 'numpaddecimal'
+      if (key === '/') return 'numpaddivide'
+      if (key === '*') return 'numpadmultiply'
+      if (key === '-') return 'numpadsubtract'
+      if (key === '+') return 'numpadadd'
+      if (key === 'Enter') return 'numpadenter'
       return key.toLowerCase()
     }
 
@@ -214,13 +226,15 @@ const VirtualKeyboard = ({
               {row.map((key, kIdx) => {
                 const dataKey = getNumpadCode(key)
                 const isActive = activeKeys[dataKey]
+                let className = 'vk-cell'
+                if (key === '0') className += ' vk-numpad-zero'
 
                 return (
                   <VirtualKey
                     key={`num-${key}-${rIdx}-${kIdx}`}
                     label={key}
                     dataKey={dataKey}
-                    className="vk-cell"
+                    className={className}
                     isActive={isActive}
                     onPress={handleKeyMouseDown}
                     onRelease={handleKeyMouseUp}
