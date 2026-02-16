@@ -119,3 +119,31 @@ If the cursor starts landing in the wrong place or skipping behaves weirdly:
 - **Goal**: Provide immediate visual weight to "micro-bursts" of speed.
 
 ---
+
+## 🚀 Future Architecture & Performance Suggestions
+
+### 1. Performance: Defer Telemetry State Updates
+- **Location:** `src/renderer/src/engine/useEngine.js`
+- **Impact:** High
+- **Observation:** `updateTelemetry` calls `setTelemetry` on every keystroke/tick, triggering React reconciliation for the entire component tree during the active game loop.
+- **Suggestion:** Push data to `telemetryBufferRef` silently during the game. Only call `setTelemetry` once in `finishTest`. This removes substantial overhead from the critical rendering path.
+
+### 2. Architecture: Refactor `useEngine.js`
+- **Location:** `src/renderer/src/engine/useEngine.js`
+- **Impact:** Medium/High
+- **Observation:** The "God Hook" pattern ~1000 lines manages typing, timing, sync, storage, and logic.
+- **Suggestion:** Decompose into specialized hooks:
+  - `useTypingCore`: Input, words, cursor.
+  - `useGameTimer`: Start, stop, pause, elapsed.
+  - `useTestSession`: Results, local/cloud active sync.
+  - `useTelemetry`: Stats buffering.
+
+### 3. Security & Cleanliness: Remove "Secret" Database Triggers
+- **Location:** `src/main/db.js`
+- **Impact:** Low
+- **Observation:** `!!rebuild` and `!!test` magic strings in `searchSentences`.
+- **Suggestion:** Move these diagnostic tools to a dedicated Developer Settings UI with proper IPC handlers (e.g., `db:rebuild-index`) instead of hijacking user search input.
+
+### 4. Minor Codebase Cleanups
+- **Dependencies:** Review `useEngine`'s massive `useSettings` dependency list to prevent unnecessary re-renders.
+- **Layout Logic:** Extract global shortcut handlers from `AppLayout.jsx` into a `useGlobalShortcuts` hook for better readability.
