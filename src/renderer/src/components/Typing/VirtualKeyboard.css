@@ -9,8 +9,8 @@
   margin-bottom: 26px;
   /* Uniform integrated background */
   background: rgba(var(--bg-color-rgb), var(--vk-opacity, 0.65));
-  /* Dynamic blur reduces with transparency for a unified look */
-  backdrop-filter: blur(calc(var(--vk-opacity, 0.65) * 30px)) saturate(150%);
+  /* Optimized Blur: 12px is much cheaper than 30px for GPU */
+  backdrop-filter: blur(12px) saturate(150%);
   /* Persistent ultra-thin technical border */
   border-top: 1px solid rgba(var(--main-color-rgb), 0.12);
   border-bottom: 1px solid rgba(var(--main-color-rgb), 0.05);
@@ -19,8 +19,75 @@
   /* Removed top shadow as requested */
   box-shadow: none;
   width: auto;
-  will-change: transform, opacity, backdrop-filter;
+  will-change: transform, opacity;
   outline: none;
+  transition:
+    border 0.4s ease,
+    background 0.4s ease;
+}
+
+/* Redline State: High Performance (Glow & Pulse) */
+.virtual-keyboard-overlay.redline {
+  border-top: 1px solid rgba(255, 69, 0, 0.8);
+  box-shadow: 0 0 30px rgba(255, 69, 0, 0.15);
+  background: rgba(var(--bg-color-rgb), 0.8) !important;
+}
+
+.virtual-keyboard-overlay.redline::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(255, 69, 0, 0.05), transparent);
+  z-index: -1;
+  animation: vk-red-pulse 2s infinite ease-in-out;
+}
+
+@keyframes vk-red-pulse {
+  0% { opacity: 0.3; }
+  50% { opacity: 0.8; }
+  100% { opacity: 0.3; }
+}
+
+/* Interference State: Data Lag (Visible Scanlines) */
+.virtual-keyboard-overlay.interference {
+  border-top: 1px solid rgba(0, 150, 255, 0.6);
+  background: rgba(var(--bg-color-rgb), 0.8) !important;
+}
+
+.virtual-keyboard-overlay.interference::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    rgba(0, 150, 255, 0.1) 1px,
+    transparent 2px
+  );
+  background-size: 100% 4px;
+  z-index: 100;
+  opacity: 1;
+  animation: vk-glitch-roll 10s linear infinite;
+}
+
+@keyframes vk-glitch-roll {
+  from { background-position: 0 0; }
+  to { background-position: 0 100%; }
+}
+
+/* Redline Synergy: Active keys glow red instead of default */
+.virtual-keyboard-overlay.redline .vk-cell.active {
+  background: #ff4500 !important;
+  box-shadow: 0 0 20px rgba(255, 69, 0, 0.6);
+  color: #fff !important;
 }
 
 .vk-toggle-btn {
@@ -152,18 +219,16 @@
   margin: 0 4rem;
 }
 
-.vk-numpad-zero {
-  width: 4.5rem !important; /* Spans 2 columns (2.1 + 2.1 + gap) */
-}
+/* .vk-numpad-zero { width: 4.5rem !important; } Removed since we added a key */
 
 .vk-cell.active {
   background: var(--main-color) !important;
-  color: var(--bg-color) !important;
-  border-color: var(--main-color);
-  /* Flat active state */
-  box-shadow: none;
-  transform: translateY(1px); /* minimal tactile feedback */
-  z-index: 1;
+  color: #000 !important; /* High contrast black for active keys */
+  border-color: rgba(255, 255, 255, 0.5);
+  font-weight: 800;
+  box-shadow: 0 0 15px rgba(var(--main-color-rgb), 0.4);
+  transform: translateY(1px);
+  z-index: 5;
 }
 
 .vk-cell.active:hover {
@@ -247,13 +312,14 @@
 }
 
 .vk-label {
-  font-size: 0.4rem; /* Tiny label */
+  font-size: 0.45rem; /* Nano-Technical label */
   font-weight: 900;
   letter-spacing: 2px;
   color: var(--sub-color);
-  opacity: 0.4;
+  opacity: 0.3;
   text-transform: uppercase;
-  transition: opacity 0.2s ease;
+  transition: all 0.2s ease;
+  font-family: 'JetBrains Mono', monospace;
 }
 
 .vk-telemetry-item:hover .vk-label {

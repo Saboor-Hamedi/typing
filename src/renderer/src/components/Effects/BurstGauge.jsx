@@ -59,19 +59,15 @@ const BurstGauge = ({ wpm, pb, isEnabled, isOvertakeFlashEnabled = true, tabInde
             }
 
             return (
-              <motion.div
+              <div
                 key={i}
                 className={`gauge-segment ${colorClass}`}
-                initial={false}
-                animate={{
+                style={{
                   height: isActive ? '100%' : '30%',
-                  opacity: isActive ? 1 : 0.1
-                }}
-                transition={{
-                  type: 'spring',
-                  stiffness: 300,
-                  damping: 30,
-                  delay: isActive ? i * 0.002 : 0
+                  opacity: isActive ? 1 : 0.1,
+                  transition: `height 0.2s cubic-bezier(0.16, 1, 0.3, 1), 
+                               opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1)`,
+                  transitionDelay: isActive ? `${i * 0.001}s` : '0s'
                 }}
               />
             )

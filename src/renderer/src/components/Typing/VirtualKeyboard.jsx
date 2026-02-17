@@ -1,7 +1,7 @@
 import { useEffect, useState, memo, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { KEYBOARD_LAYOUT, NUMPAD_LAYOUT } from '../../utils/keyboardMap'
+import { KEYBOARD_LAYOUT, NUMPAD_LAYOUT, getMainCode, getNumpadCode } from '../../utils/keyboardMap'
 import { useSettings } from '../../contexts/SettingsContext'
 import './VirtualKeyboard.css'
 
@@ -95,7 +95,9 @@ const VirtualKeyboard = ({
   onClose,
   isExpanded,
   onToggleExpanded,
-  isCapsLockOn
+  isCapsLockOn,
+  isRedlining,
+  isLosing
 }) => {
   const { keyboardOpacity, setKeyboardOpacity } = useSettings()
   const [activeKeys, setActiveKeys] = useState({})
@@ -106,7 +108,14 @@ const VirtualKeyboard = ({
     const handleKeyDown = (e) => {
       // Use e.code as the source of truth to distinguish Numpad from Digits
       const code = e.code.toLowerCase()
-      setActiveKeys((prev) => ({ ...prev, [code]: true }))
+      const updates = { [code]: true }
+
+      // Fallback for letters using e.key to support different layouts (e.g. AZERTY)
+      if (/^[a-zA-Z]$/.test(e.key)) {
+        updates[`key${e.key.toLowerCase()}`] = true
+      }
+
+      setActiveKeys((prev) => ({ ...prev, ...updates }))
     }
 
     const handleKeyUp = (e) => {
@@ -114,6 +123,12 @@ const VirtualKeyboard = ({
       setActiveKeys((prev) => {
         const next = { ...prev }
         delete next[code]
+
+        // Also clear the fallback
+        if (/^[a-zA-Z]$/.test(e.key)) {
+          delete next[`key${e.key.toLowerCase()}`]
+        }
+
         return next
       })
     }
@@ -142,43 +157,6 @@ const VirtualKeyboard = ({
 
   // Render the keyboard grid
   const keyboardKeys = useMemo(() => {
-    // Mapping for main layout labels to event.code
-    const getMainCode = (key, kIdx) => {
-      if (key === 'Space') return 'space'
-      if (key === 'Backspace') return 'backspace'
-      if (key === 'Tab') return 'tab'
-      if (key === 'Caps') return 'capslock'
-      if (key === 'Enter') return 'enter'
-      if (key === 'Shift') return kIdx === 0 ? 'shiftleft' : 'shiftright'
-      if (/^[a-z]$/.test(key)) return `key${key.toLowerCase()}`
-      if (/^[0-9]$/.test(key)) return `digit${key}`
-      const symbolMap = {
-        '`': 'backquote',
-        '-': 'minus',
-        '=': 'equal',
-        '[': 'bracketleft',
-        ']': 'bracketright',
-        '\\': 'backslash',
-        ';': 'semicolon',
-        "'": 'quote',
-        ',': 'comma',
-        '.': 'period',
-        '/': 'slash'
-      }
-      return symbolMap[key] || key.toLowerCase()
-    }
-
-    const getNumpadCode = (key) => {
-      if (/^[0-9]$/.test(key)) return `numpad${key}`
-      if (key === '.') return 'numpaddecimal'
-      if (key === '/') return 'numpaddivide'
-      if (key === '*') return 'numpadmultiply'
-      if (key === '-') return 'numpadsubtract'
-      if (key === '+') return 'numpadadd'
-      if (key === 'Enter') return 'numpadenter'
-      return key.toLowerCase()
-    }
-
     return (
       <div className="vk-sections-wrapper">
         <div className="vk-keys-inner">
@@ -194,12 +172,9 @@ const VirtualKeyboard = ({
                 if (key === 'Caps') className += ' vk-caps'
 
                 const dataKey = getMainCode(key, kIdx)
-                let isActive = activeKeys[dataKey]
-
-                // Persist appearance for CapsLock
-                if (key === 'Caps' && isCapsLockOn) {
-                  isActive = true
-                }
+                // Expanded matching logic: Check code, key, or dataKey directly
+                const isActive =
+                  activeKeys[dataKey] || activeKeys[key.toLowerCase()] || activeKeys[key]
 
                 return (
                   <VirtualKey
@@ -225,7 +200,7 @@ const VirtualKeyboard = ({
             <div key={`num-${rIdx}`} className="vk-row">
               {row.map((key, kIdx) => {
                 const dataKey = getNumpadCode(key)
-                const isActive = activeKeys[dataKey]
+                const isActive = activeKeys[dataKey] || activeKeys[key]
                 let className = 'vk-cell'
                 if (key === '0') className += ' vk-numpad-zero'
 
@@ -251,7 +226,7 @@ const VirtualKeyboard = ({
 
   return (
     <motion.div
-      className={`virtual-keyboard-overlay ${!isExpanded ? 'collapsed' : ''}`}
+      className={`virtual-keyboard-overlay ${!isExpanded ? 'collapsed' : ''} ${isRedlining ? 'redline' : ''} ${isLosing ? 'interference' : ''}`}
       initial={{ opacity: 0, y: 30, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 30, scale: 0.98 }}

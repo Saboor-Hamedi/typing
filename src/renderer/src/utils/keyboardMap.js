@@ -10,8 +10,53 @@ export const NUMPAD_LAYOUT = [
   ['7', '8', '9', '/'],
   ['4', '5', '6', '*'],
   ['1', '2', '3', '-'],
-  ['0', '.', '+']
+  ['0', '.', '2', '+']
 ]
+
+/**
+ * Maps a display label from the main keyboard layout to its corresponding event.code (in lowercase).
+ */
+export const getMainCode = (key, kIdx) => {
+  if (key === 'Space') return 'space'
+  if (key === 'Backspace') return 'backspace'
+  if (key === 'Tab') return 'tab'
+  if (key === 'Caps') return 'capslock'
+  if (key === 'Enter') return 'enter'
+  if (key === 'Shift') return kIdx === 0 ? 'shiftleft' : 'shiftright'
+  if (/^[a-z]$/i.test(key)) return `key${key.toLowerCase()}`
+  if (/^[0-9]$/.test(key)) return `digit${key}`
+
+  const symbolMap = {
+    '`': 'backquote',
+    '-': 'minus',
+    '=': 'equal',
+    '[': 'bracketleft',
+    ']': 'bracketright',
+    '\\': 'backslash',
+    ';': 'semicolon',
+    "'": 'quote',
+    ',': 'comma',
+    '.': 'period',
+    '/': 'slash'
+  }
+  return symbolMap[key] || key.toLowerCase()
+}
+
+/**
+ * Maps a display label from the numpad layout to its corresponding event.code (in lowercase).
+ */
+export const getNumpadCode = (key) => {
+  if (/^[0-9]$/.test(key)) return `numpad${key}`
+  const symbolMap = {
+    '.': 'numpaddecimal',
+    '/': 'numpaddivide',
+    '*': 'numpadmultiply',
+    '-': 'numpadsubtract',
+    '+': 'numpadadd',
+    Enter: 'numpadenter'
+  }
+  return symbolMap[key] || `numpad${key}`
+}
 
 export const FINGER_MAP = {
   // Left Hand

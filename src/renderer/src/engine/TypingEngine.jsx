@@ -506,6 +506,8 @@ const TypingEngine = ({
                 isExpanded={isKeyboardExpanded}
                 onToggleExpanded={() => setIsKeyboardExpanded(!isKeyboardExpanded)}
                 isCapsLockOn={isCapsLockOn}
+                isRedlining={liveWpm > pb && pb > 0}
+                isLosing={lag > 5}
               />
             )}
           </AnimatePresence>
