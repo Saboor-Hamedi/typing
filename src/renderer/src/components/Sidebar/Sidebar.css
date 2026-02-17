@@ -43,6 +43,20 @@
   border-color: var(--main-color);
 }
 
+/* Vertical Line Indicator on Hover - All Sidebar Items */
+.profile-trigger:hover::before,
+.nav-item:not(.active):not(.config-open):hover::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 24px;
+  background: var(--main-color);
+  border-radius: 0 4px 4px 0;
+  box-shadow: 0 0 10px var(--main-color);
+  pointer-events: none;
+}
+
 .sidebar-level-badge {
   position: absolute;
   bottom: 8px;
@@ -118,6 +132,14 @@
   height: 20px;
   flex-shrink: 0;
   pointer-events: none;
+  transition: transform 0.2s ease; /* Allow smooth transforms */
+}
+
+/* Ensure spin overrides any other transform */
+.nav-item svg.spin {
+  animation: spin 1s linear 3 !important; /* Spin 3 times then stop */
+  transform-origin: center;
+  display: block; /* Ensure it can transform */
 }
 
 .nav-item:hover {

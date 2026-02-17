@@ -23,7 +23,7 @@
   left: var(--sidebar-width);
   right: 0;
   pointer-events: none;
-  z-index: 0;
+  z-index: 5001; /* Show *over* the keyboard */
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -38,8 +38,8 @@
   filter: blur(15px) brightness(1.2);
   border-radius: 50% 50% 0 0;
   will-change: height, opacity, transform;
-  /* Smooth opacity driven by heat */
-  opacity: calc((var(--chameleon-heat, 0) - 0.3) * 0.6);
+  /* Smooth opacity driven by heat, with a visible baseline */
+  opacity: calc(0.3 + (var(--chameleon-heat, 0) * 0.5));
 }
 
 .chameleon-fire-base {

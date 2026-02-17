@@ -711,7 +711,7 @@ const AppLayout = ({ addToast }) => {
 
       <div className="main-viewport">
         {/* Chameleon Ambient Aura & Fire Effect (Centered behind content) */}
-        <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 4500 }}>
+        <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 5005 }}>
           <ChameleonAura isEnabled={isTestRunning && isChameleonEnabled} />
         </div>
 

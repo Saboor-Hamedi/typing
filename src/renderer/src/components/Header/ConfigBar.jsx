@@ -140,22 +140,35 @@ const ConfigBar = memo(({ openThemeModal, openSentenceModal, resetGame, isInSide
   return (
     <div className="config-container" ref={menuRef}>
       {/* Trigger Pill */}
-      <motion.button
-        className={`${isInSidebar ? 'sidebar-config-trigger' : 'config-trigger'} ${isOpen ? 'active' : ''}`}
-        onClick={() => setIsOpen(!isOpen)}
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        title="Game Modes & Modifiers"
-      >
-        <Zap size={isInSidebar ? 20 : 14} className={testMode === 'time' ? 'text-main' : ''} />
-        {!isInSidebar && (
+      {isInSidebar ? (
+        <div
+          className={`nav-item ${isOpen ? 'config-open' : ''}`}
+          onClick={() => setIsOpen(!isOpen)}
+          title="Game Modes & Modifiers"
+        >
+          <div className="icon-wrapper">
+            <div className="config-avatar-mimic">
+              <Zap size={16} className={testMode === 'time' ? 'text-main' : ''} />
+            </div>
+          </div>
+          {isOpen && <div className="active-indicator" />}
+        </div>
+      ) : (
+        <motion.button
+          className={`config-trigger ${isOpen ? 'active' : ''}`}
+          onClick={() => setIsOpen(!isOpen)}
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          title="Game Modes & Modifiers"
+        >
+          <Zap size={14} className={testMode === 'time' ? 'text-main' : ''} />
           <span>
             {testMode === 'time' ? 'Time' : 'Words'}
             {isSentenceMode ? ' (Quotes)' : ''}
           </span>
-        )}
-        {!isInSidebar && <ChevronDown size={14} className="chevron" />}
-      </motion.button>
+          <ChevronDown size={14} className="chevron" />
+        </motion.button>
+      )}
 
       {/* Beautiful Dropdown Menu */}
       <AnimatePresence>

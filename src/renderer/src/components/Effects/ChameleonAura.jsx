@@ -17,9 +17,9 @@ const ChameleonAura = memo(({ isEnabled }) => {
           className="chameleon-flame-tongue"
           animate={{
             height: [
-              `calc(2% + var(--chameleon-heat) * 15%)`,
-              `calc(5% + var(--chameleon-heat) * 25%)`,
-              `calc(3% + var(--chameleon-heat) * 18%)`
+              `calc(15% + var(--chameleon-heat) * 20%)`,
+              `calc(25% + var(--chameleon-heat) * 30%)`,
+              `calc(18% + var(--chameleon-heat) * 25%)`
             ],
             scaleX: [1, 1.05, 0.98, 1],
             translateX: [`${(i / 8) * 100 - 2}%`, `${(i / 8) * 100 + 1}%`, `${(i / 8) * 100 - 2}%`]

@@ -162,6 +162,10 @@ const VirtualKeyboard = ({
   const keyboardKeys = useMemo(() => {
     return (
       <div className="vk-sections-wrapper">
+        {/* Integrated Speedometer Gauge - Left Side */}
+        <BurstGauge wpm={liveWpm || 0} pb={pb || 0} isEnabled={true} variant="speedometer" />
+        <div className="vk-numpad-divider" />
+
         <div className="vk-keys-inner">
           {KEYBOARD_LAYOUT.map((row, rIdx) => (
             <div key={rIdx} className="vk-row">
@@ -223,11 +227,6 @@ const VirtualKeyboard = ({
             </div>
           ))}
         </div>
-
-        <div className="vk-numpad-divider" />
-
-        {/* Integrated Speedometer Gauge */}
-        <BurstGauge wpm={liveWpm || 0} pb={pb || 0} isEnabled={true} variant="speedometer" />
       </div>
     )
   }, [activeKeys, handleKeyMouseDown, handleKeyMouseUp, isCapsLockOn, liveWpm, pb])

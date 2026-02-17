@@ -84,10 +84,19 @@ const Sidebar = memo(
 
     const handleUpdateClick = () => {
       if (updateStatus === 'downloaded') {
-        window.api.update.quitAndInstall()
+        window.api?.update?.quitAndInstall()
       } else if (updateStatus === 'idle') {
         setUpdateStatus('checking')
-        window.api.update.checkForUpdates()
+        if (window.api?.update?.checkForUpdates) {
+          window.api.update.checkForUpdates()
+        } else {
+          // Dev/Mock mode: Simulate check
+          console.log('[Dev] Simulating update check...')
+          setTimeout(() => {
+            setUpdateStatus('idle')
+            if (onNotification) onNotification('You are on the latest version (Dev).', 'info')
+          }, 2000)
+        }
       }
     }
 
@@ -137,7 +146,7 @@ const Sidebar = memo(
             style={{ display: 'flex', flexDirection: 'column', gap: '0' }}
           >
             <div
-              className={`nav-item secondary ${updateStatus === 'checking' ? 'spin' : ''} ${updateStatus === 'downloaded' ? 'active-green' : ''} ${updateStatus === 'downloading' ? 'downloading' : ''}`}
+              className={`nav-item secondary ${updateStatus === 'downloaded' ? 'active-green' : ''} ${updateStatus === 'downloading' ? 'downloading' : ''}`}
               onClick={handleUpdateClick}
             >
               {updateStatus === 'downloaded' ? (
@@ -145,7 +154,7 @@ const Sidebar = memo(
               ) : updateStatus === 'downloading' ? (
                 <span className="progress-text">{downloadProgress}%</span>
               ) : (
-                <RefreshCw size={20} />
+                <RefreshCw size={20} className={updateStatus === 'checking' ? 'spin' : ''} />
               )}
               {updateStatus === 'available' && <div className="notification-dot" />}
             </div>
