@@ -25,10 +25,13 @@ import {
   getPaginatedSentences,
   updateSentence,
   deleteSentence,
+  deleteSentences,
   reseedFromJSON,
   bulkImportSentences,
   exportSentences,
-  deleteAllSentences
+  deduplicateSentences,
+  deleteAllSentences,
+  getDbStats as getDatabaseStats
 } from './db'
 
 let mainWindow = null
@@ -240,17 +243,20 @@ app.whenReady().then(() => {
     addSentence(text, difficulty, category)
   )
   ipcMain.handle('db-search-sentences', (event, query, limit) => searchSentences(query, limit))
-  ipcMain.handle('db-get-paginated', (event, page, limit, search) =>
-    getPaginatedSentences(page, limit, search)
+  ipcMain.handle('db-get-paginated', (event, page, limit, search, filters) =>
+    getPaginatedSentences(page, limit, search, filters)
   )
+  ipcMain.handle('db-get-stats', () => getDatabaseStats())
   ipcMain.handle('db-update-sentence', (event, id, text, difficulty, category) =>
     updateSentence(id, text, difficulty, category)
   )
   ipcMain.handle('db-delete-sentence', (event, id) => deleteSentence(id))
+  ipcMain.handle('db-delete-sentences', (event, ids) => deleteSentences(ids))
   ipcMain.handle('db-reseed-from-json', () => reseedFromJSON())
   ipcMain.handle('db-bulk-import', (event, sentences, skipDuplicates) =>
     bulkImportSentences(sentences, skipDuplicates)
   )
+  ipcMain.handle('db-deduplicate', () => deduplicateSentences())
   ipcMain.handle('db-export', () => exportSentences())
   ipcMain.handle('db-delete-all', () => deleteAllSentences())
 

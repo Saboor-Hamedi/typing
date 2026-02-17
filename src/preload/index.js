@@ -38,15 +38,18 @@ const api = {
     addSentence: (text, difficulty, category) =>
       ipcRenderer.invoke('db-add-sentence', text, difficulty, category),
     searchSentences: (query, limit) => ipcRenderer.invoke('db-search-sentences', query, limit),
-    getPaginated: (page, limit, search) =>
-      ipcRenderer.invoke('db-get-paginated', page, limit, search),
+    getPaginated: (page, limit, search, filters) =>
+      ipcRenderer.invoke('db-get-paginated', page, limit, search, filters),
+    getStats: () => ipcRenderer.invoke('db-get-stats'),
     updateSentence: (id, text, difficulty, category) =>
       ipcRenderer.invoke('db-update-sentence', id, text, difficulty, category),
     deleteSentence: (id) => ipcRenderer.invoke('db-delete-sentence', id),
+    deleteSentences: (ids) => ipcRenderer.invoke('db-delete-sentences', ids),
     reseedFromJSON: () => ipcRenderer.invoke('db-reseed-from-json'),
     bulkImport: (sentences, skipDuplicates) =>
       ipcRenderer.invoke('db-bulk-import', sentences, skipDuplicates),
     export: () => ipcRenderer.invoke('db-export'),
+    deduplicate: () => ipcRenderer.invoke('db-deduplicate'),
     deleteAll: () => ipcRenderer.invoke('db-delete-all')
   },
   getVersion: () => ipcRenderer.invoke('get-version'),

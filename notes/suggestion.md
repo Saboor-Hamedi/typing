@@ -159,3 +159,39 @@ If the cursor starts landing in the wrong place or skipping behaves weirdly:
 - **Status**: Completed.
 - **Dependencies**: Streamlined `useEngine`'s dependency list.
 - **Layout Logic**: Extracted global shortcut handlers from `AppLayout.jsx` into a dedicated `useGlobalShortcuts.js` hook, significantly improving readability and strict mode compliance.
+
+---
+
+## 🚀 Future Roadmap: Content Manager Enhancements
+
+Suggested improvements for `DatabaseView.jsx` to transition from a viewer to a professional management suite.
+
+### ⏳ **1. Interactive Filtering (Quick Filters)**
+
+- **Concept**: Clickable sidebar cards to filter by Difficulty.
+- **Implementation**: Hook the `stat-card` elements to set a `difficultyFilter` state in `DatabaseView`.
+
+### ⏳ **2. Professional Column Sorting**
+
+- **Concept**: Interactive headers.
+- **Implementation**: Add sorting state (`sortBy`, `sortOrder`) and toggle logic to the table header columns.
+
+### ⏳ **3. Bulk Management (Multi-Select)**
+
+- **Concept**: Batch delete/edit.
+- **Implementation**: Add checkboxes to rows and a floating action bar for bulk operations.
+
+### ⏳ **4. Advanced Search Granularity**
+
+- **Concept**: Targeted lookups.
+- **Implementation**: Dropdown to select search scope (Text, Category, ID).
+
+### ⏳ **5. Dynamic Pagination & Scaling**
+
+- **Concept**: User-controlled view size.
+- **Implementation**: "Rows per page" selector and "Jump to Page" input.
+
+### ⏳ **6. Data Maintenance: Deduplication**
+
+- **Concept**: Logic-based cleanup.
+- **Implementation**: A maintenance tool to find and remove identical text entries in the database.

@@ -26,6 +26,8 @@ export function initDatabase() {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
       CREATE INDEX IF NOT EXISTS idx_difficulty ON sentences(difficulty);
+      CREATE INDEX IF NOT EXISTS idx_category ON sentences(category);
+      CREATE INDEX IF NOT EXISTS idx_created_at ON sentences(created_at);
 
       -- FTS5 Virtual Table for millions-scale search
       CREATE VIRTUAL TABLE IF NOT EXISTS sentences_fts USING fts5(
@@ -147,7 +149,6 @@ export function reseedFromJSON() {
 
     // Clear existing sentences
     db.exec('DELETE FROM sentences')
-    console.log('[DB] Cleared existing sentences')
 
     // Re-seed
     seedInitialData()
@@ -243,7 +244,6 @@ export function searchSentences(query, limit = 20) {
       return []
     }
     const trimmed = query?.trim()
-    console.log(`[DB] Search request for: "${trimmed}"`)
     if (!trimmed) return []
 
     // Secret diagnostics and rebuild logic has been moved to developer tools.
@@ -256,7 +256,6 @@ export function searchSentences(query, limit = 20) {
 
     // 1. TIER 1: High-Performance FTS5
     const ftsQuery = tokens.map((t) => `${t}*`).join(' OR ')
-    console.log(`[DB] FTS Query: "${ftsQuery}"`)
 
     try {
       const results = db
@@ -273,7 +272,6 @@ export function searchSentences(query, limit = 20) {
         .all(ftsQuery, limit)
 
       if (results.length > 0) {
-        console.log(`[DB] FTS Success: ${results.length} matches.`)
         return results
       }
     } catch (e) {
@@ -281,7 +279,6 @@ export function searchSentences(query, limit = 20) {
     }
 
     // 2. TIER 2: Guaranteed Fallback (Multi-word LIKE scan)
-    console.log(`[DB] TIER 1 returned 0. Using Deep Scan Fallback...`)
     const patterns = tokens.map((t) => `%${t}%`)
     const conditions = tokens.map(() => 'text LIKE ?').join(' AND ')
 
@@ -297,7 +294,6 @@ export function searchSentences(query, limit = 20) {
       )
       .all(...patterns, limit)
 
-    console.log(`[DB] Deep Scan Found: ${results.length} results.`)
     return results
   } catch (error) {
     console.error('[DB] Global Search Engine Crash:', error)
@@ -306,33 +302,83 @@ export function searchSentences(query, limit = 20) {
 }
 
 /**
- * Get paginated sentences for management view
+ * Get paginated sentences for management view with filtering and sorting
  */
-export function getPaginatedSentences(page = 1, limit = 50, search = '') {
+export function getPaginatedSentences(page = 1, limit = 50, search = '', filters = {}) {
   try {
-    if (!db) return { data: [], total: 0 }
+    if (!db) {
+      console.warn('[DB] getPaginatedSentences: Database not initialized')
+      return { data: [], total: 0 }
+    }
 
+    const { difficulty, category, sortBy = 'id', sortDir = 'DESC', searchScope = 'all' } = filters
     const offset = (page - 1) * limit
     const terms = search ? search.trim().split(/\s+/) : []
 
     let query = 'SELECT * FROM sentences'
     let countQuery = 'SELECT COUNT(*) as count FROM sentences'
+    let whereClauses = []
     let params = []
 
+    // 1. Search Terms with Granular Scope
     if (terms.length > 0) {
-      const conditions = terms
-        .map(() => '(text LIKE ? OR category LIKE ? OR difficulty LIKE ?)')
-        .join(' AND ')
-      query += ` WHERE ${conditions}`
-      countQuery += ` WHERE ${conditions}`
-
-      terms.forEach((term) => {
-        const likeTerm = `%${term}%`
-        params.push(likeTerm, likeTerm, likeTerm)
-      })
+      let searchConditions
+      if (searchScope === 'text') {
+        searchConditions = terms.map(() => 'text LIKE ?').join(' AND ')
+        terms.forEach((term) => params.push(`%${term}%`))
+      } else if (searchScope === 'category') {
+        searchConditions = terms.map(() => 'category LIKE ?').join(' AND ')
+        terms.forEach((term) => params.push(`%${term}%`))
+      } else if (searchScope === 'id') {
+        searchConditions = terms.map(() => 'id LIKE ?').join(' AND ')
+        terms.forEach((term) => params.push(`%${term}%`))
+      } else {
+        // 'all' scope
+        searchConditions = terms
+          .map(() => '(text LIKE ? OR category LIKE ? OR difficulty LIKE ?)')
+          .join(' AND ')
+        terms.forEach((term) => {
+          const likeTerm = `%${term}%`
+          params.push(likeTerm, likeTerm, likeTerm)
+        })
+      }
+      whereClauses.push(`(${searchConditions})`)
     }
 
-    query += ' ORDER BY id DESC LIMIT ? OFFSET ?'
+    // 2. Difficulty Filter
+    if (difficulty && difficulty !== 'all') {
+      whereClauses.push('difficulty = ?')
+      params.push(difficulty)
+    }
+
+    // 3. Category Filter
+    if (category && category !== 'all') {
+      whereClauses.push('category = ?')
+      params.push(category)
+    }
+
+    if (whereClauses.length > 0) {
+      const whereString = ` WHERE ${whereClauses.join(' AND ')}`
+      query += whereString
+      countQuery += whereString
+    }
+
+    // White-list sorting to prevent SQL injection
+    const allowedSortCols = ['id', 'text', 'difficulty', 'category', 'created_at']
+    const safeSortBy = allowedSortCols.includes(sortBy) ? sortBy : 'id'
+    const safeSortDir = sortDir.toUpperCase() === 'ASC' ? 'ASC' : 'DESC'
+
+    // Logical sorting for difficulty
+    if (safeSortBy === 'difficulty') {
+      const orderDir = safeSortDir === 'ASC' ? 'ASC' : 'DESC'
+      query += ` ORDER BY CASE difficulty 
+        WHEN 'easy' THEN 1 
+        WHEN 'medium' THEN 2 
+        WHEN 'hard' THEN 3 
+        ELSE 4 END ${orderDir} LIMIT ? OFFSET ?`
+    } else {
+      query += ` ORDER BY ${safeSortBy} ${safeSortDir} LIMIT ? OFFSET ?`
+    }
     const finalParams = [...params, limit, offset]
 
     const data = db.prepare(query).all(...finalParams)
@@ -375,6 +421,30 @@ export function deleteSentence(id) {
     return info.changes > 0
   } catch (error) {
     console.error('Failed to delete sentence:', error)
+    return false
+  }
+}
+
+/**
+ * Delete multiple sentences
+ * @param {Array<number>} ids
+ */
+export function deleteSentences(ids) {
+  try {
+    if (!db || !Array.isArray(ids) || ids.length === 0) return false
+    const stmt = db.prepare('DELETE FROM sentences WHERE id = ?')
+    const deleteMany = db.transaction((idList) => {
+      let count = 0
+      for (const id of idList) {
+        const info = stmt.run(id)
+        if (info.changes > 0) count++
+      }
+      return count
+    })
+    const deletedCount = deleteMany(ids)
+    return deletedCount > 0
+  } catch (error) {
+    console.error('Failed to delete sentences:', error)
     return false
   }
 }
@@ -462,6 +532,83 @@ export function exportSentences() {
   } catch (error) {
     console.error('Export failed:', error)
     return null
+  }
+}
+
+/**
+ * Get database statistics (total and by difficulty)
+ */
+export function getDbStats() {
+  try {
+    if (!db) {
+      console.warn('[DB] getDbStats: Database not initialized')
+      return { total: 0, easy: 0, medium: 0, hard: 0 }
+    }
+
+    const query = `
+      SELECT 
+        COUNT(*) as total,
+        SUM(CASE WHEN difficulty = 'easy' THEN 1 ELSE 0 END) as easy,
+        SUM(CASE WHEN difficulty = 'medium' THEN 1 ELSE 0 END) as medium,
+        SUM(CASE WHEN difficulty = 'hard' THEN 1 ELSE 0 END) as hard
+      FROM sentences
+    `
+    const stats = db.prepare(query).get()
+
+    const result = {
+      total: stats.total || 0,
+      easy: stats.easy || 0,
+      medium: stats.medium || 0,
+      hard: stats.hard || 0
+    }
+    return result
+  } catch (error) {
+    console.error('Failed to get database stats:', error)
+    return { total: 0, easy: 0, medium: 0, hard: 0 }
+  }
+}
+
+/**
+ * Deduplicate sentences (remove duplicate text entries)
+ */
+export function deduplicateSentences() {
+  try {
+    if (!db) return { success: false, error: 'Database not initialized' }
+
+    const totalBefore = db.prepare('SELECT COUNT(*) as count FROM sentences').get().count
+
+    // We'll use a transaction for safety
+    const performCleanup = db.transaction(() => {
+      // 1. Find the lowest ID for each unique text
+      // 2. Delete all other IDs
+      const info = db
+        .prepare(
+          `
+        DELETE FROM sentences 
+        WHERE id NOT IN (
+          SELECT MIN(id) 
+          FROM sentences 
+          GROUP BY text
+        )
+      `
+        )
+        .run()
+      return info
+    })
+
+    const info = performCleanup()
+    const totalAfter = db.prepare('SELECT COUNT(*) as count FROM sentences').get().count
+    const removed = totalBefore - totalAfter
+
+    console.log(`[DB] Deduplication complete. Removed ${removed} duplicates.`)
+    return {
+      success: true,
+      removed,
+      changes: info.changes
+    }
+  } catch (error) {
+    console.error('Deduplication failed:', error)
+    return { success: false, error: error.message }
   }
 }
 
