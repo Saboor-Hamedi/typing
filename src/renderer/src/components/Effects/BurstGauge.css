@@ -1,7 +1,7 @@
 .burst-gauge-container {
   width: 100%;
   max-width: 950px;
-  height: 14px; /* Nano-height for zero distraction */
+  height: 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -10,6 +10,51 @@
   z-index: 50;
   margin: 0.5rem 0;
   position: relative;
+  transition: all 0.3s ease;
+}
+
+.burst-gauge-container.variant-integrated {
+  width: 60px;
+  height: 140px;
+  margin: 0;
+  align-self: center;
+}
+
+.variant-integrated .gauge-linear-wrapper {
+  flex-direction: row-reverse;
+  height: 100%;
+  width: 100%;
+  gap: 10px;
+}
+
+.variant-integrated .gauge-track-bg {
+  width: 6px;
+  height: 100%;
+  left: auto;
+  right: 12px;
+}
+
+.variant-integrated .gauge-segments {
+  flex-direction: column-reverse;
+  width: 6px;
+  height: 100%;
+  right: 12px;
+  left: auto;
+}
+
+.variant-integrated .gauge-segment {
+  width: 100%;
+  height: auto !important;
+  flex: 1;
+}
+
+.variant-integrated .gauge-info-row {
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  height: 100%;
+  width: auto;
+  gap: 2px;
 }
 
 .gauge-linear-wrapper {
@@ -124,19 +169,25 @@
 }
 
 .gauge-wpm-main {
-  font-size: 1rem;
-  font-weight: 800;
+  font-size: 1.2rem;
+  font-weight: 900;
   color: var(--main-color);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 1px;
+  letter-spacing: -0.5px;
+  line-height: 1;
+}
+
+.variant-integrated .gauge-wpm-main {
+  font-size: 1.4rem;
 }
 
 .gauge-wpm-label {
-  font-size: 0.5rem;
+  font-size: 0.45rem;
   text-transform: uppercase;
   color: var(--sub-color);
-  opacity: 0.3;
-  letter-spacing: 2px;
+  opacity: 0.2;
+  font-weight: 900;
+  letter-spacing: 1px;
 }
 
 .meta-label {
@@ -175,23 +226,67 @@
   color: #00ff80;
 }
 
-.overtake-flash {
-  animation: hud-glitch 0.3s ease-out;
+/* === Speedometer Variant === */
+.vk-speedometer-harness {
+  width: 140px;
+  height: 140px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 20px;
+  color: var(--main-color);
 }
 
-@keyframes hud-glitch {
-  0% {
-    filter: contrast(2) brightness(1.5);
-    transform: translateX(-2px);
-  }
-  25% {
-    transform: translateX(2px);
-  }
-  50% {
-    filter: contrast(1);
-    transform: translateX(-1px);
-  }
-  100% {
-    transform: translateX(0);
-  }
+.vk-speedo-svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.vk-speedo-active-track {
+  filter: drop-shadow(0 0 8px currentColor);
+}
+
+.vk-speedo-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  margin-top: 10px;
+}
+
+.vk-speedo-val {
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--text-color);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.vk-speedo-unit {
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: var(--sub-color);
+  opacity: 0.4;
+  letter-spacing: 2px;
+  margin-top: 4px;
+}
+
+.vk-speedometer-harness.redline {
+  color: #ff4500;
+}
+
+.vk-speedometer-harness.redline .vk-speedo-val {
+  color: #ff4500;
+  text-shadow: 0 0 15px rgba(255, 69, 0, 0.4);
+}
+
+.vk-speedometer-harness.losing {
+  color: #00d2ff;
+}
+
+.vk-speedo-pb-tick {
+  filter: drop-shadow(0 0 5px white);
 }

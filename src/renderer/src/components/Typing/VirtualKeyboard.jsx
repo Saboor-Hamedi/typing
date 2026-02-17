@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { KEYBOARD_LAYOUT, NUMPAD_LAYOUT, getMainCode, getNumpadCode } from '../../utils/keyboardMap'
 import { useSettings } from '../../contexts/SettingsContext'
+import BurstGauge from '../Effects/BurstGauge'
 import './VirtualKeyboard.css'
 
 // Memoized footer to prevent re-renders
@@ -97,7 +98,9 @@ const VirtualKeyboard = ({
   onToggleExpanded,
   isCapsLockOn,
   isRedlining,
-  isLosing
+  isLosing,
+  liveWpm,
+  pb
 }) => {
   const { keyboardOpacity, setKeyboardOpacity } = useSettings()
   const [activeKeys, setActiveKeys] = useState({})
@@ -220,9 +223,14 @@ const VirtualKeyboard = ({
             </div>
           ))}
         </div>
+
+        <div className="vk-numpad-divider" />
+
+        {/* Integrated Speedometer Gauge */}
+        <BurstGauge wpm={liveWpm || 0} pb={pb || 0} isEnabled={true} variant="speedometer" />
       </div>
     )
-  }, [activeKeys, handleKeyMouseDown, handleKeyMouseUp, isCapsLockOn])
+  }, [activeKeys, handleKeyMouseDown, handleKeyMouseUp, isCapsLockOn, liveWpm, pb])
 
   return (
     <motion.div

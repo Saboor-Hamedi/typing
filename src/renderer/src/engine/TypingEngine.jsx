@@ -462,14 +462,6 @@ const TypingEngine = ({
             </>
           ) : null}
         </div>
-
-        <BurstGauge
-          wpm={liveWpm}
-          pb={pb}
-          isEnabled={startTime && !isFinished && isBurstGaugeEnabled}
-          isOvertakeFlashEnabled={isOvertakeFlashEnabled}
-          tabIndex={-1}
-        />
       </div>
 
       {createPortal(
@@ -508,6 +500,8 @@ const TypingEngine = ({
                 isCapsLockOn={isCapsLockOn}
                 isRedlining={liveWpm > pb && pb > 0}
                 isLosing={lag > 5}
+                liveWpm={liveWpm}
+                pb={pb}
               />
             )}
           </AnimatePresence>

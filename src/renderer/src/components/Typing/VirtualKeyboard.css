@@ -47,9 +47,15 @@
 }
 
 @keyframes vk-red-pulse {
-  0% { opacity: 0.3; }
-  50% { opacity: 0.8; }
-  100% { opacity: 0.3; }
+  0% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0.3;
+  }
 }
 
 /* Interference State: Data Lag (Visible Scanlines) */
@@ -79,8 +85,12 @@
 }
 
 @keyframes vk-glitch-roll {
-  from { background-position: 0 0; }
-  to { background-position: 0 100%; }
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 100%;
+  }
 }
 
 /* Redline Synergy: Active keys glow red instead of default */
@@ -158,7 +168,7 @@
 .vk-row {
   display: flex;
   gap: 6px;
-  justify-content: center;
+  justify-content: flex-start; /* Aligned left for robustness */
 }
 
 .vk-cell {
@@ -167,23 +177,23 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  /* Minimal Flat Design */
-  background: rgba(20, 20, 20, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.08); /* Subtle uniform border */
-  border-radius: 5px; /* Clean rounded corners */
+  background: rgba(var(--bg-color-rgb), 0.2);
+  border: 1px solid rgba(var(--main-color-rgb), 0.08);
+  border-radius: 6px;
   color: var(--sub-color);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 500;
-  /* text-transform: uppercase; Removed to allow dynamic case toggling */
   transition: all 0.1s ease;
   cursor: default;
   user-select: none;
   position: relative;
-  /* No more bottom border or heavy shadow */
+  /* GPU Acceleration */
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .vk-cell:hover {
-  background: rgba(var(--main-color-rgb), 0.1);
+  background: rgba(var(--main-color-rgb), 0.2);
   border-color: rgba(var(--main-color-rgb), 0.5);
   color: var(--main-color);
 }
@@ -193,33 +203,40 @@
 .vk-caps,
 .vk-enter,
 .vk-shift {
-  font-size: 0.7rem !important;
+  font-size: 0.65rem !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
 }
 
+/* Standardized Keyboard Alignment Units */
 .vk-backspace {
   width: 4.2rem !important;
 }
 .vk-tab {
-  width: 3.2rem !important;
+  width: 3.15rem !important;
 }
 .vk-caps {
-  width: 3.8rem !important;
+  width: 3.67rem !important;
 }
 .vk-enter {
-  width: 5rem !important;
+  width: 4.73rem !important;
 }
 .vk-shift:first-child {
-  width: 5rem !important;
+  width: 4.73rem !important;
 }
 .vk-shift:last-child {
-  width: 6.2rem !important;
-}
-.vk-space {
-  width: 13rem !important;
-  margin: 0 4rem;
+  width: 6.3rem !important;
 }
 
-/* .vk-numpad-zero { width: 4.5rem !important; } Removed since we added a key */
+.vk-space {
+  width: 13rem !important;
+  margin: 0 auto;
+}
+
+.vk-numpad-zero {
+  width: 4.575rem !important; /* Spans 2 units to fill the row */
+}
 
 .vk-cell.active {
   background: var(--main-color) !important;
@@ -303,10 +320,6 @@
   border-radius: 4px;
 }
 
-.vk-telemetry-item:hover {
-  background: rgba(var(--main-color-rgb), 0.05);
-}
-
 .vk-telemetry-item.align-right {
   align-items: flex-end;
 }
@@ -320,11 +333,6 @@
   text-transform: uppercase;
   transition: all 0.2s ease;
   font-family: 'JetBrains Mono', monospace;
-}
-
-.vk-telemetry-item:hover .vk-label {
-  opacity: 0.8;
-  color: var(--main-color);
 }
 
 .vk-level-container {
@@ -369,11 +377,6 @@
   cursor: pointer;
   transition: all 0.3s ease;
   opacity: 0.6;
-}
-
-.vk-opacity-control:hover .vk-mini-slider {
-  opacity: 1;
-  background: rgba(var(--main-color-rgb), 0.3);
 }
 
 .vk-mini-slider::-webkit-slider-thumb {
