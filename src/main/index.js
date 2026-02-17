@@ -22,7 +22,7 @@ import {
   getSentences,
   addSentence,
   searchSentences,
-  getPaginatedSentences,
+  getPaginatedSentences, // Core pagination logic
   updateSentence,
   deleteSentence,
   deleteSentences,

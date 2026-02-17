@@ -371,11 +371,11 @@ export function getPaginatedSentences(page = 1, limit = 50, search = '', filters
     // Logical sorting for difficulty
     if (safeSortBy === 'difficulty') {
       const orderDir = safeSortDir === 'ASC' ? 'ASC' : 'DESC'
-      query += ` ORDER BY CASE difficulty 
-        WHEN 'easy' THEN 1 
-        WHEN 'medium' THEN 2 
-        WHEN 'hard' THEN 3 
-        ELSE 4 END ${orderDir} LIMIT ? OFFSET ?`
+      query += ` ORDER BY CASE 
+        WHEN difficulty LIKE '%asy%' THEN 1 
+        WHEN difficulty LIKE '%edium%' THEN 2 
+        WHEN difficulty LIKE '%ard%' THEN 3 
+        ELSE 4 END ${orderDir}, id ASC LIMIT ? OFFSET ?`
     } else {
       query += ` ORDER BY ${safeSortBy} ${safeSortDir} LIMIT ? OFFSET ?`
     }
