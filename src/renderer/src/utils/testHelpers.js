@@ -1,3 +1,5 @@
+import { vi } from 'vitest'
+
 /**
  * Test Helpers
  *
@@ -22,19 +24,23 @@ export function createMockEngine(overrides = {}) {
     keystrokes: [],
     testHistory: [],
     caretPos: { left: 0, top: 0 },
-    pb: 0,
     telemetry: [],
     wordContainerRef: { current: null },
     inputRef: { current: null },
-    resetGame: jest.fn(),
-    handleInput: jest.fn(),
-    runReplay: jest.fn(),
-    clearAllData: jest.fn(),
+    resetGame: vi.fn(),
+    handleInput: vi.fn(),
+    runReplay: vi.fn(),
+    pauseGame: vi.fn(),
+    resumeGame: vi.fn(),
+    skipReplay: vi.fn(),
+    clearAllData: vi.fn(),
     timeLeft: 60,
     elapsedTime: 0,
     isGhostEnabled: false,
     ghostPos: { left: 0, top: 0 },
     isTyping: false,
+    liveWpm: 0,
+    pb: 0,
     ...overrides
   }
 }
@@ -47,13 +53,13 @@ export function createMockEngine(overrides = {}) {
 export function createMockSettings(overrides = {}) {
   return {
     testMode: 'words',
-    setTestMode: jest.fn(),
+    setTestMode: vi.fn(),
     testLimit: 25,
-    setTestLimit: jest.fn(),
+    setTestLimit: vi.fn(),
     isZenMode: false,
-    setIsZenMode: jest.fn(),
+    setIsZenMode: vi.fn(),
     isSmoothCaret: true,
-    setIsSmoothCaret: jest.fn(),
+    setIsSmoothCaret: vi.fn(),
     theme: 'dark',
     ...overrides
   }

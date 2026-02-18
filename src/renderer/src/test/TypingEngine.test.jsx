@@ -15,9 +15,17 @@ vi.mock('../components/Results/ResultsView', () => ({
 }))
 
 // Mock useSettings
-vi.mock('../contexts', () => ({
+vi.mock('../contexts/SettingsContext', () => ({
   useSettings: () => ({
-    isSmoothCaret: true
+    isSmoothCaret: true,
+    caretStyle: 'line',
+    isFireCaretEnabled: false,
+    isErrorFeedbackEnabled: true,
+    isErrorUnderlineEnabled: true,
+    isKineticEnabled: false,
+    difficulty: 'intermediate',
+    isKeyboardExpanded: false,
+    setIsKeyboardExpanded: vi.fn()
   })
 }))
 
@@ -32,8 +40,16 @@ describe('TypingEngine', () => {
       <TypingEngine engine={mockEngine} testMode="words" testLimit={25} isOverlayActive={false} />
     )
 
-    expect(screen.getByText('hello')).toBeInTheDocument()
-    expect(screen.getByText('world')).toBeInTheDocument()
+    expect(
+      screen.getByText((content, element) => {
+        return element.className.includes('word-inner') && element.textContent === 'hello'
+      })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText((content, element) => {
+        return element.className.includes('word-inner') && element.textContent === 'world'
+      })
+    ).toBeInTheDocument()
   })
 
   it('shows results when test is finished', () => {

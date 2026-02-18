@@ -23,15 +23,6 @@ const advancedWords = flattenTiers(wordsData.advanced?.vocabulary)
 const technicalWords = flattenTiers(wordsData.advanced?.technical)
 const misspelledWords = flattenTiers(wordsData.advanced?.misspelled)
 
-// Primary word pool for random generation
-const ALL_WORDS = [
-  ...beginnerWords,
-  ...intermediateWords,
-  ...advancedWords,
-  ...technicalWords,
-  ...misspelledWords
-]
-
 // Sentence pool with tiered fallback - KEEPING THEM SEPARATE to fix mixed-pool bug
 const SENTENCES_BY_DIFF = {
   easy: flattenTiers(wordsData.sentences?.easy || []),
@@ -243,7 +234,7 @@ export const applyModifiers = (baseWords, settings) => {
 
       // 2. Handle Punctuation
       if (!hasPunctuation) {
-        word = word.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()"'?]/g, '')
+        word = word.replace(/[.,/#!$%^&*;:{}=\-_`~()"'?]/g, '')
       }
 
       result.push(word)
@@ -294,7 +285,7 @@ export const applyModifiers = (baseWords, settings) => {
 
 export const generateWords = async (count, settings = {}) => {
   // If count is not provided, fallback to settings.testLimit, then default 25
-  const limit = count || settings.testLimit || 25
+  const limit = count !== undefined ? count : settings.testLimit || 25
 
   // 1. Generate the base words (raw text)
   const base = await generateBaseWords(limit, settings.isSentenceMode, settings.difficulty)

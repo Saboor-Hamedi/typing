@@ -220,7 +220,9 @@ app.whenReady().then(() => {
   ipcMain.handle('data-set', (event, key, val) => dataStore.set(key, val))
 
   // Legacy/Default store handler for backward compatibility
-  ipcMain.handle('store-get', (event, key) => settingsStore.get(key) || dataStore.get(key))
+  ipcMain.handle('store-get', (event, key) =>
+    settingsStore.has(key) ? settingsStore.get(key) : dataStore.get(key)
+  )
   ipcMain.handle('store-set', (event, key, val) => {
     // Determine which store to use based on key
     const dataKeys = ['pb', 'history']

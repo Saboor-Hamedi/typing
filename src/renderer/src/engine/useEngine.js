@@ -148,8 +148,6 @@ export function useEngine(testMode, testLimit, activeTab) {
   useEffect(() => {
     soundEngine.setProfile(soundProfile)
     soundEngine.setHallEffect(isHallEffect)
-    soundEngine.setProfile(soundProfile)
-    soundEngine.setHallEffect(isHallEffect)
     soundEngine.setMasterVolume(soundVolume !== undefined ? soundVolume : 0.6)
     soundEngine.setCorrectSound(correctWordSound)
   }, [soundProfile, isHallEffect, soundVolume, correctWordSound])
@@ -390,14 +388,14 @@ export function useEngine(testMode, testLimit, activeTab) {
       const nativeEvent = e.nativeEvent
       const isBackspace =
         (nativeEvent && nativeEvent.inputType === 'deleteContentBackward') ||
-        value.length < userInput.length
+        value.length < latestUserInputRef.current.length
       const lastChar = value[value.length - 1]
       const getWordInfo = (pos) => wordMap.map[pos] || null
       const { targetText, wordsArray } = wordMap
 
       // Backspace Jump
       if (isBackspace) {
-        const oldPos = userInput.length
+        const oldPos = latestUserInputRef.current.length
         const info = getWordInfo(oldPos)
         if (info && oldPos === info.start && info.index > 0) {
           const prevIdx = info.index - 1
@@ -405,7 +403,7 @@ export function useEngine(testMode, testLimit, activeTab) {
           let prevStart = 0
           for (let k = 0; k < prevIdx; k++) prevStart += wordsArray[k].length + 1
 
-          const typedIncludingPadding = userInput.slice(prevStart, info.start - 1)
+          const typedIncludingPadding = latestUserInputRef.current.slice(prevStart, info.start - 1)
           const typedClean = typedIncludingPadding.trimEnd()
 
           let firstErrorOffset = -1
@@ -420,7 +418,10 @@ export function useEngine(testMode, testLimit, activeTab) {
           if (firstErrorOffset !== -1 || typedIncludingPadding.length > prevWord.length) {
             const errorIdx = firstErrorOffset === -1 ? prevWord.length : firstErrorOffset
             const jumpToPos = prevStart + errorIdx + 1
-            finalValue = userInput.slice(0, Math.min(userInput.length, jumpToPos))
+            finalValue = latestUserInputRef.current.slice(
+              0,
+              Math.min(latestUserInputRef.current.length, jumpToPos)
+            )
 
             if (inputRef.current) {
               inputRef.current.value = finalValue
@@ -432,9 +433,9 @@ export function useEngine(testMode, testLimit, activeTab) {
 
       // Space Skip
       if (!isBackspace && lastChar === ' ') {
-        const info = getWordInfo(userInput.length)
+        const info = getWordInfo(latestUserInputRef.current.length)
         if (info) {
-          const wordTyped = value.slice(info.start, userInput.length)
+          const wordTyped = value.slice(info.start, latestUserInputRef.current.length)
           const targetWord = info.word
           const isCorrect = wordTyped.trim() === targetWord
 
@@ -442,7 +443,7 @@ export function useEngine(testMode, testLimit, activeTab) {
             const nextWordStart = info.end + 1
             if (nextWordStart <= targetText.length) {
               const padded = wordTyped.slice(0, targetWord.length).padEnd(targetWord.length, ' ')
-              finalValue = userInput.slice(0, info.start) + padded + ' '
+              finalValue = latestUserInputRef.current.slice(0, info.start) + padded + ' '
               if (inputRef.current) inputRef.current.value = finalValue
             }
           } else if (isCorrect) {
@@ -485,9 +486,7 @@ export function useEngine(testMode, testLimit, activeTab) {
       testMode,
       isSoundEnabled,
       startTime,
-      userInput,
       wordMap,
-      words,
       handleUserInput,
       finishTest,
       startTimer,

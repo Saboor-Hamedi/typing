@@ -319,6 +319,7 @@ const TypingEngine = ({
           ref={inputRef}
           type="text"
           className="hidden-input"
+          aria-label="Typing input field"
           value={userInput}
           onChange={handleInput}
           disabled={isReplaying || isLoading}

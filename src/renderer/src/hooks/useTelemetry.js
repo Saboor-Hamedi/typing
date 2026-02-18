@@ -10,10 +10,9 @@ import { PERFORMANCE, GAME, UI } from '../constants'
  * @param {number} startTime - Test start timestamp
  * @param {string} userInput - Current user input
  * @param {Array} words - Word array
- * @param {string} testMode - Test mode ('time' or 'words')
  * @returns {Object} { telemetry, addDataPoint, clearTelemetry }
  */
-export const useTelemetry = (isActive, startTime, userInput, words, testMode) => {
+export const useTelemetry = (isActive, startTime, userInput, words) => {
   const [telemetry, setTelemetry] = useState([])
   const bufferRef = useRef(new CircularBuffer(UI.MAX_HISTORY_ITEMS))
   const intervalRef = useRef(null)
@@ -119,7 +118,9 @@ export const useTelemetry = (isActive, startTime, userInput, words, testMode) =>
    */
   useEffect(() => {
     if (!isActive && !startTime) {
-      clearTelemetry()
+      // Defer to avoid synchronous state update during render/effect phase
+      const timer = setTimeout(() => clearTelemetry(), 0)
+      return () => clearTimeout(timer)
     }
   }, [isActive, startTime, clearTelemetry])
 

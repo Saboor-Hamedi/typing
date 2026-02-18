@@ -158,10 +158,6 @@
   transition: none;
 }
 
-.virtual-keyboard-overlay.collapsed .vk-content-ribbon {
-  /* No special gap needed, handled by child margins */
-}
-
 .vk-keys-container {
   overflow: hidden;
   min-height: 0; /* Required for grid animation */
@@ -193,21 +189,21 @@
 
 .virtual-keyboard-overlay.collapsed .vk-toggle-btn {
   pointer-events: auto;
-  top: -24px; /* Adjust for footer height */
+  top: -33px; /* Adjust for footer height */
 }
 
 /* CSS Cleaned up: Removed duplicate difficulty switcher styles */
 
 .vk-toggle-btn {
   position: absolute;
-  top: -24px; /* Flush with component height */
-  right: 0; /* Move to the absolute edge as requested */
+  top: -33px; /* Flush with component height */
+  right: 20px; /* Move to the absolute edge as requested */
   background: rgba(var(--bg-color-rgb), 0.7);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(var(--main-color-rgb), 0.15);
   border-bottom: none;
-  border-right: none;
-  border-radius: 6px 0 0 0;
+  /* border-right: none; */
+  border-radius: 6px 6px 0 0;
   color: var(--sub-color);
   padding: 4px 12px;
   cursor: pointer;
@@ -578,16 +574,15 @@
   opacity: 0.1;
   margin: 0 2px;
 }
-
+/* live counter */
 .vk-counter-container {
   display: flex;
   align-items: baseline;
-  gap: 8px;
   font-weight: 800;
-  background: rgba(0, 0, 0, 0.3);
+
   gap: 6px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.65rem;
+  font-size: 1rem;
   font-weight: 500;
   color: var(--sub-color);
   opacity: 0.7;
