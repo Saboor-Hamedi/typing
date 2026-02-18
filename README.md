@@ -196,7 +196,7 @@ For cloud sync functionality, create a `.env` file:
 
 ```env
 VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+PROJECT_KEY=your_supabase_anon_key
 ```
 
 ## 🧪 Testing

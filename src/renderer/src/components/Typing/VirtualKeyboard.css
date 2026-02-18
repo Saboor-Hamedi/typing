@@ -1,4 +1,7 @@
 .virtual-keyboard-overlay {
+  /* Define the responsive base unit here */
+  --vk-unit: 2.1rem;
+
   position: fixed !important;
   bottom: 0 !important;
   left: var(--sidebar-width) !important;
@@ -6,7 +9,7 @@
   display: flex;
   flex-direction: column;
   padding: 0;
-  margin-bottom: 26px;
+  bottom: 26px !important; /* Fixed bottom position instead of margin-bottom */
   /* Uniform integrated background */
   background: rgba(var(--bg-color-rgb), var(--vk-opacity, 0.65));
   /* Optimized Blur: 12px is much cheaper than 30px for GPU */
@@ -17,13 +20,27 @@
   pointer-events: auto;
   z-index: 5000;
   /* Removed top shadow as requested */
+  /* Removed top shadow as requested */
   box-shadow: none;
   width: auto;
-  will-change: transform, opacity;
   outline: none;
+  box-sizing: border-box;
   transition:
     border 0.4s ease,
     background 0.4s ease;
+}
+
+/* Responsiveness: Scale down the entire keyboard on smaller screens */
+@media (max-width: 1200px) {
+  .virtual-keyboard-overlay {
+    --vk-unit: 1.8rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .virtual-keyboard-overlay {
+    --vk-unit: 1.5rem;
+  }
 }
 
 /* Redline State: High Performance (Glow & Pulse) */
@@ -94,21 +111,103 @@
 }
 
 /* Redline Synergy: Active keys glow red instead of default */
+/* Redline Synergy: Active keys glow red instead of default */
 .virtual-keyboard-overlay.redline .vk-cell.active {
   background: #ff4500 !important;
   box-shadow: 0 0 20px rgba(255, 69, 0, 0.6);
   color: #fff !important;
 }
 
+/* Modifier Keys: Slightly darker/distinct */
+.vk-shift,
+.vk-caps,
+.vk-tab,
+.vk-enter,
+.vk-backspace {
+  font-size: calc(var(--vk-unit) * 0.35) !important; /* Smaller text for modifiers */
+  font-weight: 700;
+  background: rgba(var(--bg-color-rgb), 0.25); /* Slightly darker */
+  border-color: rgba(var(--main-color-rgb), 0.15);
+  letter-spacing: 0.5px;
+}
+
+.vk-space {
+  font-size: 0 !important; /* Hide 'Space' text for clean look */
+}
+
+/* Add a line indicator on Spacebar */
+.vk-space::after {
+  content: '';
+  width: 20%;
+  height: 2px;
+  background: rgba(var(--sub-color-rgb), 0.3);
+  border-radius: 2px;
+}
+
+/* Collapsed State: Animation moves from height to grid-rows */
+.virtual-keyboard-overlay {
+  transition:
+    border 0.4s ease,
+    background 0.4s ease; /* Removed transform transition */
+}
+
+/* Use Grid transition for smooth height animation without layout thrashing */
+.vk-content-ribbon {
+  display: flex;
+  flex-direction: column; /* Footer stays at BOTTOM */
+  transition: none;
+}
+
+.virtual-keyboard-overlay.collapsed .vk-content-ribbon {
+  /* No special gap needed, handled by child margins */
+}
+
+.vk-keys-container {
+  overflow: hidden;
+  min-height: 0; /* Required for grid animation */
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+.virtual-keyboard-overlay.collapsed .vk-keys-container {
+  opacity: 0;
+}
+
+/* Collapsed visual adjustments */
+.virtual-keyboard-overlay.collapsed {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  /* Maintain border width to prevent layout shift (1px jump) */
+  border-top: 1px solid transparent !important;
+  border-bottom: 1px solid transparent !important;
+  pointer-events: none; /* Let clicks pass through empty space */
+}
+
+.virtual-keyboard-overlay.collapsed .vk-footer-ribbon {
+  pointer-events: auto; /* Re-enable for footer */
+  background: rgba(var(--bg-color-rgb), 0.85); /* Solid backdrop for footer */
+  backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(var(--main-color-rgb), 0.2);
+  border-radius: 6px 6px 0 0;
+}
+
+.virtual-keyboard-overlay.collapsed .vk-toggle-btn {
+  pointer-events: auto;
+  top: -24px; /* Adjust for footer height */
+}
+
+/* CSS Cleaned up: Removed duplicate difficulty switcher styles */
+
 .vk-toggle-btn {
   position: absolute;
-  top: -30px;
-  right: 50px;
-  background: rgba(var(--bg-color-rgb), 0.5); /* Glassier toggle */
+  top: -24px; /* Flush with component height */
+  right: 0; /* Move to the absolute edge as requested */
+  background: rgba(var(--bg-color-rgb), 0.7);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(var(--main-color-rgb), 0.15);
   border-bottom: none;
-  border-radius: 6px 6px 0 0;
+  border-right: none;
+  border-radius: 6px 0 0 0;
   color: var(--sub-color);
   padding: 4px 12px;
   cursor: pointer;
@@ -117,13 +216,12 @@
   justify-content: center;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   z-index: 5005;
+  height: 24px;
 }
 
 .vk-toggle-btn:hover {
   background: rgba(var(--main-color-rgb), 0.15);
   color: var(--main-color);
-  top: -32px;
-  height: 32px;
 }
 
 .vk-keys-container {
@@ -134,9 +232,38 @@
 .vk-sections-wrapper {
   display: flex;
   justify-content: center;
+  align-items: stretch; /* Match heights */
+  gap: 0; /* REMOVED GAP for seamless integration */
+  padding: 1.2rem 20px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* Flex wrap support for ultra-small screens */
+@media (max-width: 800px) {
+  .vk-sections-wrapper {
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+}
+
+.vk-gauge-divider {
+  width: 1px;
+  height: 60%;
+  background: rgba(var(--main-color-rgb), 0.1);
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.05); /* Beveled edge effect */
+  margin: 0 16px;
+  align-self: center;
+  border-radius: 1px;
+}
+
+.vk-board-group {
+  display: flex;
+  justify-content: center;
   align-items: flex-start;
   gap: 0;
-  padding: 1.2rem 10px;
+  flex: 1;
 }
 
 .vk-keys-inner {
@@ -154,42 +281,47 @@
 
 .vk-numpad-divider {
   width: 1px;
-  height: 140px;
+  height: auto; /* Let it stretch naturally */
+  min-height: 140px;
   background: linear-gradient(
     to bottom,
     transparent,
     rgba(var(--main-color-rgb), 0.3),
     transparent
   );
-  margin: 0 4px; /* Reduced margin to bring sections even closer */
+  margin: 0 4px;
   align-self: center;
 }
 
 .vk-row {
   display: flex;
   gap: 6px;
-  justify-content: flex-start; /* Aligned left for robustness */
+  justify-content: flex-start;
 }
 
 .vk-cell {
-  width: 2.1rem;
-  height: 2.8rem;
+  width: var(--vk-unit);
+  height: calc(var(--vk-unit) * 1.33);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(var(--bg-color-rgb), 0.2);
-  border: 1px solid rgba(var(--main-color-rgb), 0.08);
+  /* Premium Glass Keycap */
+  background: rgba(var(--bg-color-rgb), 0.15);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(var(--main-color-rgb), 0.1);
+  border-bottom: 2px solid rgba(var(--main-color-rgb), 0.15); /* Thicker bottom for depth */
   border-radius: 6px;
   color: var(--sub-color);
-  font-size: 0.9rem;
-  font-weight: 500;
-  transition: all 0.1s ease;
+  font-size: calc(var(--vk-unit) * 0.45);
+  font-weight: 600;
+  transition: all 0.08s cubic-bezier(0.2, 0.8, 0.2, 1);
   cursor: default;
   user-select: none;
   position: relative;
   /* GPU Acceleration */
   transform: translateZ(0);
   backface-visibility: hidden;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 .vk-cell:hover {
@@ -210,32 +342,34 @@
 }
 
 /* Standardized Keyboard Alignment Units */
+/* Standardized Keyboard Alignment Units */
+/* Base unit is now variable-driven for responsiveness */
 .vk-backspace {
-  width: 4.2rem !important;
+  width: calc(var(--vk-unit) * 2) !important;
 }
 .vk-tab {
-  width: 3.15rem !important;
+  width: calc(var(--vk-unit) * 1.5) !important;
 }
 .vk-caps {
-  width: 3.67rem !important;
+  width: calc(var(--vk-unit) * 1.75) !important;
 }
 .vk-enter {
-  width: 4.73rem !important;
+  width: calc(var(--vk-unit) * 2.25) !important;
 }
 .vk-shift:first-child {
-  width: 4.73rem !important;
+  width: calc(var(--vk-unit) * 2.25) !important;
 }
 .vk-shift:last-child {
-  width: 6.3rem !important;
+  width: calc(var(--vk-unit) * 3) !important; /* Slightly wider right shift */
 }
 
 .vk-space {
-  width: 13rem !important;
+  width: calc(var(--vk-unit) * 6.2) !important;
   margin: 0 auto;
 }
 
 .vk-numpad-zero {
-  width: 4.575rem !important; /* Spans 2 units to fill the row */
+  width: calc(var(--vk-unit) * 2.1) !important; /* Spans 2 units + gap */
 }
 
 .vk-cell.active {
@@ -282,101 +416,66 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 4px 50px;
-  background: rgba(
-    var(--bg-color-rgb),
-    calc(var(--vk-opacity, 0.65) * 0.4)
-  ); /* Matching unified logic */
-  backdrop-filter: blur(calc(var(--vk-opacity, 0.65) * 10px));
-  border-top: 1px solid rgba(var(--main-color-rgb), 0.08);
-  min-height: 32px;
+  padding: 0 40px; /* Horizontal padding only */
+  background: rgba(var(--bg-color-rgb), 0.1);
+  backdrop-filter: blur(4px);
+  /* Use shadow instead of border to keep height exactly 26px */
+  box-shadow: 0 -1px 0 rgba(var(--main-color-rgb), 0.05);
+  height: 26px; /* Fixed ultra-slim height */
+  min-height: 26px;
   position: relative;
   z-index: 10;
+  margin-top: 8px; /* Stable margin when expanded */
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .vk-footer-section {
   display: flex;
-  align-items: center;
-  min-width: 120px;
+  align-items: stretch;
+  height: 100%;
+}
+
+.vk-footer-section.left {
+  flex: 1;
+  justify-content: flex-start;
+}
+
+.virtual-keyboard-overlay.collapsed .vk-footer-ribbon {
+  margin-top: 0; /* Remove margin when keys are gone */
 }
 
 .vk-footer-section.center {
-  justify-content: center;
   flex: 0 0 auto;
+  justify-content: center;
+  align-items: stretch; /* Match children to footer height */
 }
 
 .vk-footer-section.right {
+  flex: 1;
   justify-content: flex-end;
 }
 
-.vk-telemetry-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  line-height: 1;
-  transition: all 0.2s ease;
-  cursor: default;
-  padding: 4px 8px;
-  border-radius: 4px;
-}
-
-.vk-telemetry-item.align-right {
-  align-items: flex-end;
-}
-
-.vk-label {
-  font-size: 0.45rem; /* Nano-Technical label */
-  font-weight: 900;
-  letter-spacing: 2px;
-  color: var(--sub-color);
-  opacity: 0.3;
-  text-transform: uppercase;
-  transition: all 0.2s ease;
-  font-family: 'JetBrains Mono', monospace;
-}
-
-.vk-level-container {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.vk-level-txt {
-  font-size: 0.6rem;
-  font-weight: 900;
-  color: var(--main-color);
-  opacity: 0.7;
-}
-
-.vk-level-val {
-  font-size: 1.1rem;
-  font-weight: 900;
-  color: var(--main-color);
-  text-shadow: 0 0 12px rgba(var(--main-color-rgb), 0.4);
-  line-height: 1;
-}
-
+/* Opacity Control - Cleaned up */
 .vk-opacity-control {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-left: 20px;
-  padding-left: 20px;
-  border-left: 1px solid rgba(var(--main-color-rgb), 0.1);
-  height: 16px;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
 }
 
 .vk-mini-slider {
   -webkit-appearance: none;
   appearance: none;
-  width: 80px;
+  width: 60px; /* Compact slider */
   height: 2px;
-  background: rgba(var(--main-color-rgb), 0.2);
+  background: rgba(var(--sub-color-rgb), 0.2);
   border-radius: 2px;
   outline: none;
   cursor: pointer;
-  transition: all 0.3s ease;
-  opacity: 0.6;
+  transition: all 0.2s ease;
 }
 
 .vk-mini-slider::-webkit-slider-thumb {
@@ -384,48 +483,100 @@
   appearance: none;
   width: 8px;
   height: 8px;
-  border-radius: 50%;
-  background: var(--main-color);
-  border: 2px solid var(--bg-color); /* Added border for definition */
-  box-shadow: 0 0 10px rgba(var(--main-color-rgb), 0.4);
+  border-radius: 1px; /* Square/Tech thumb */
+  background: var(--sub-color);
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 .vk-mini-slider:hover::-webkit-slider-thumb {
-  transform: scale(1.4);
-  box-shadow: 0 0 15px rgba(var(--main-color-rgb), 0.8);
+  background: var(--main-color);
+  transform: scale(1.2);
 }
 
-.vk-badge-capsule {
-  font-size: 0.65rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 3px;
-  padding: 3px 12px;
-  border-radius: 5px;
-  background: rgba(var(--main-color-rgb), 0.1);
-  border: 1px solid rgba(var(--main-color-rgb), 0.25);
+/* Telemetry / Progress - Technical Data Look */
+.vk-telemetry-item {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0;
+}
+
+.vk-difficulty-switcher {
+  display: flex;
+  align-items: stretch;
+  background: transparent;
+  border: none;
+  padding: 0;
+  height: 26px; /* Explicit height */
+  gap: 0;
+}
+
+.vk-diff-btn {
+  background: transparent;
+  border: none;
+  border-left: 1px solid rgba(var(--main-color-rgb), 0.05);
+  color: var(--sub-color);
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 0 12px;
+  height: 26px; /* Match footer perfectly */
+  margin: 0;
+  cursor: pointer;
+  opacity: 0.4;
+  transition: all 0.2s ease;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.vk-diff-btn:last-child {
+  border-right: 1px solid rgba(var(--main-color-rgb), 0.05);
+}
+
+.vk-diff-btn:hover {
+  opacity: 0.8;
   color: var(--main-color);
-  box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
 }
 
-.vk-badge-capsule.beginner {
-  color: #00ffaa !important;
-  border-color: rgba(0, 255, 170, 0.35) !important;
-  background: rgba(0, 255, 170, 0.08) !important;
+.vk-diff-btn.active {
+  opacity: 1;
+  font-weight: 800;
+  background: rgba(var(--main-color-rgb), 0.1);
+  /* Use a bottom bar instead of a full border to prevent height expansion */
+  box-shadow: inset 0 -2px 0 0 currentColor;
 }
 
-.vk-badge-capsule.intermediate {
-  color: #ffd700 !important;
-  border-color: rgba(255, 215, 0, 0.35) !important;
-  background: rgba(255, 215, 0, 0.08) !important;
+.vk-diff-btn.active.beginner {
+  color: #00ffaa;
+  border-color: rgba(0, 255, 170, 0.3);
+  box-shadow: 0 0 10px rgba(0, 255, 170, 0.15);
 }
 
-.vk-badge-capsule.advanced {
-  color: #ff4500 !important;
-  border-color: rgba(255, 69, 0, 0.35) !important;
-  background: rgba(255, 69, 0, 0.08) !important;
+.vk-diff-btn.active.intermediate {
+  color: #ffd700;
+  border-color: rgba(255, 215, 0, 0.3);
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.15);
+}
+
+.vk-diff-btn.active.advanced {
+  color: #ff4500;
+  border-color: rgba(255, 69, 0, 0.3);
+  box-shadow: 0 0 10px rgba(255, 69, 0, 0.15);
+}
+
+.vk-diff-sep {
+  width: 1px;
+  height: 8px; /* Smaller and vertically centered */
+  background: var(--sub-color);
+  opacity: 0.1;
+  margin: 0 2px;
 }
 
 .vk-counter-container {
@@ -434,31 +585,25 @@
   gap: 8px;
   font-weight: 800;
   background: rgba(0, 0, 0, 0.3);
-  padding: 4px 10px;
-  border-radius: 5px;
-  border: 1px solid rgba(var(--main-color-rgb), 0.1);
+  gap: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--sub-color);
+  opacity: 0.7;
 }
 
 .vk-count-typed {
-  font-size: 1.2rem;
-  color: var(--text-color);
-  font-weight: 900;
-  line-height: 1;
+  color: var(--main-color);
+  font-weight: 700;
 }
 
 .vk-count-sep {
-  font-size: 0.75rem;
-  color: var(--sub-color);
   opacity: 0.3;
-  font-weight: 600;
-  text-transform: uppercase;
 }
 
 .vk-count-total {
-  font-size: 0.85rem;
-  color: var(--sub-color);
-  opacity: 0.6;
-  font-weight: 700;
+  opacity: 0.5;
 }
 
 /* Subtle canvas push - only when expanded */

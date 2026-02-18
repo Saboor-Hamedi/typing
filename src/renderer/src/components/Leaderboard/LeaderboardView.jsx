@@ -12,7 +12,7 @@
  */
 import { useState, useEffect, useCallback } from 'react'
 import { motion } from 'framer-motion'
-import { Trophy, Clock, Zap, Globe, User, RefreshCw } from 'lucide-react'
+import { Trophy, Clock, Zap, Globe, User, RefreshCw, WifiOff } from 'lucide-react'
 import { AVATAR_MAP } from '../../assets/avatars'
 import { supabase } from '../../utils/supabase'
 import './LeaderboardView.css'
@@ -28,10 +28,15 @@ const LeaderboardView = ({ currentUser }) => {
   const fetchScores = useCallback(
     async (opts = {}) => {
       const { silent = false } = opts
+      // Always ensure we don't get stuck in loading if silent is false
       if (!silent) setLoading(true)
+
+      console.log('[Leaderboard] Fetching scores...', { filter, silent })
+
       try {
         setError(null)
-        // Select essential columns first. We'll handle test_limit gracefully if it missing or null.
+
+        // Create the query
         let query = supabase
           .from('scores')
           .select('id, wpm, accuracy, created_at, mode, user_id')
@@ -39,26 +44,33 @@ const LeaderboardView = ({ currentUser }) => {
 
         if (filter !== 'all') {
           if (filter === 'words') {
-            // Include both normalized and legacy strings like 'words 25'
             query = query.like('mode', 'words%')
           } else {
-            // Include both normalized and legacy strings like 'time 60'
             query = query.like('mode', 'time%')
           }
         }
 
-        const { data: scoresData, error: scoresError } = await query.limit(100)
+        // Add timeout to the database request
+        // Explicitly chain .then() to ensure the request starts immediately
+        const queryPromise = query.limit(100).then((res) => res)
+
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Connection timed out (30s)')), 30000)
+        )
+
+        const { data: scoresData, error: scoresError } = await Promise.race([
+          queryPromise,
+          timeoutPromise
+        ])
+
         if (scoresError) throw scoresError
 
         // Step 2: Extract Top Unique Scores per user
         let filtered = scoresData || []
 
-        // Graceful fallback for legacy records without `test_limit`
         if ((filter === '15' || filter === '60') && filtered.length > 0) {
           filtered = filtered.filter((s) => {
-            // Prefer explicit column
             if (typeof s.test_limit === 'number') return s.test_limit === Number(filter)
-            // Legacy: parse limit from mode string like 'time 60' or 'time60'
             const match = String(s.mode).match(/time\s*(\d+)/i)
             return match ? Number(match[1]) === Number(filter) : false
           })
@@ -104,14 +116,22 @@ const LeaderboardView = ({ currentUser }) => {
         }
         setLastUpdated(new Date())
       } catch (err) {
+        // Ignore AbortError as it usually means the request was cancelled or replaced
+        if (err.name === 'AbortError' || err.message?.includes('AbortError')) {
+          console.warn('[Leaderboard] Request aborted (likely harmless)')
+          setLoading(false)
+          return
+        }
+
         console.error('Error fetching leaderboard:', err)
         setScores([])
         setError(err.message || 'Failed to load leaderboard')
       } finally {
+        // Ensure loading is cleared for non-silent requests
         if (!silent) setLoading(false)
       }
     },
-    [filter]
+    [filter, displayCount]
   )
 
   useEffect(() => {
@@ -238,7 +258,46 @@ const LeaderboardView = ({ currentUser }) => {
           {loading ? (
             <div className="lb-loading">Loading top scores...</div>
           ) : error ? (
-            <div className="lb-empty">{error}</div>
+            <div className="lb-empty lb-error-state">
+              <WifiOff size={32} className="lb-error-icon" />
+              <span>{String(error)}</span>
+              <button className="lb-retry-btn" onClick={handleRefresh}>
+                Retry Connection
+              </button>
+              <button
+                className="lb-retry-btn"
+                style={{
+                  marginTop: '0.5rem',
+                  fontSize: '0.8rem',
+                  opacity: 0.7,
+                  borderStyle: 'dashed'
+                }}
+                onClick={async () => {
+                  try {
+                    // 1. Try to simply refresh the session first (preserves login)
+                    const { error } = await supabase.auth.refreshSession()
+                    if (!error) {
+                      window.location.reload()
+                      return
+                    }
+                  } catch (e) {
+                    console.error('Refresh failed', e)
+                  }
+
+                  // 2. If refresh fails, clear only Supabase keys (preserves other app settings)
+                  Object.keys(localStorage).forEach((key) => {
+                    if (key.startsWith('sb-') || key.includes('supabase')) {
+                      localStorage.removeItem(key)
+                    }
+                  })
+
+                  // 3. Force reload to re-initialize client
+                  window.location.reload()
+                }}
+              >
+                Fix Stuck Connection (Smart Reset)
+              </button>
+            </div>
           ) : scores.length === 0 ? (
             <div className="lb-empty">No scores yet. Be the first!</div>
           ) : (

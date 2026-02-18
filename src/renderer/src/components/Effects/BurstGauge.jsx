@@ -53,18 +53,18 @@ const BurstGauge = memo(
           className={`vk-speedometer-harness ${isRedlining ? 'redline' : ''} ${isLosing ? 'losing' : ''}`}
         >
           <svg viewBox="0 0 100 100" className="vk-speedo-svg">
-            {/* Background Track */}
+            {/* Background Track - Theme Harmonized */}
             <circle
               cx="50"
               cy="50"
               r={radius}
               fill="none"
-              stroke="rgba(255,255,255,0.05)"
+              stroke="rgba(var(--sub-color-rgb), 0.15)"
               strokeWidth="4"
               strokeDasharray={`${(240 / 360) * circumference} ${circumference}`}
               strokeDashoffset={-(240 / 360 / 2) * circumference}
               transform="rotate(60 50 50)"
-              strokeLinecap="round"
+              strokeLinecap="butt"
             />
             {/* Active Track */}
             <circle
@@ -78,7 +78,7 @@ const BurstGauge = memo(
               strokeDashoffset={0}
               className="vk-speedo-active-track"
               transform="rotate(150 50 50)"
-              strokeLinecap="round"
+              strokeLinecap={wpm > 0 ? 'round' : 'butt'}
               style={{ transition: 'stroke-dasharray 0.3s cubic-bezier(0.16, 1, 0.3, 1)' }}
             />
             {/* PB Marker */}

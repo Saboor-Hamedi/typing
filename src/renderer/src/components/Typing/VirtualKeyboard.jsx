@@ -8,25 +8,20 @@ import './VirtualKeyboard.css'
 
 // Memoized footer to prevent re-renders
 const KeyboardFooter = memo(
-  ({ difficulty, currentLevel, wordProgress, opacity, onOpacityChange }) => (
+  ({ difficulty, currentLevel, wordProgress, opacity, onOpacityChange, onDifficultyChange }) => (
     <footer className="vk-footer-ribbon">
       <div className="vk-footer-section left">
-        <div className="vk-telemetry-item">
-          <span className="vk-label">RANK</span>
-          <div className="vk-level-container">
-            <span className="vk-level-txt">LVL</span>
-            <span className="vk-level-val">{currentLevel || 1}</span>
-          </div>
-        </div>
-
         {/* Subtle Opacity Slider */}
-        <div className="vk-opacity-control">
-          <span className="vk-label">GLASS</span>
+        <div
+          className="vk-opacity-control"
+          style={{ marginLeft: 0, paddingLeft: 0, borderLeft: 'none' }}
+        >
           <input
             type="range"
             min="0"
             max="1"
             step="0.01"
+            title="Adjust Keyboard Opacity"
             value={opacity}
             onChange={(e) => onOpacityChange(parseFloat(e.target.value))}
             className="vk-mini-slider"
@@ -35,22 +30,36 @@ const KeyboardFooter = memo(
       </div>
 
       <div className="vk-footer-section center">
-        <div className={`vk-badge-capsule ${difficulty || 'intermediate'}`}>
-          {difficulty === 'beginner'
-            ? 'BEGINNER'
-            : difficulty === 'advanced'
-              ? 'ADVANCED'
-              : 'INTERMEDIATE'}
+        <div className="vk-difficulty-switcher">
+          <button
+            className={`vk-diff-btn ${difficulty === 'beginner' ? 'active beginner' : ''}`}
+            onClick={() => onDifficultyChange('beginner')}
+          >
+            BEG
+          </button>
+          <div className="vk-diff-sep" />
+          <button
+            className={`vk-diff-btn ${difficulty === 'intermediate' ? 'active intermediate' : ''}`}
+            onClick={() => onDifficultyChange('intermediate')}
+          >
+            INT
+          </button>
+          <div className="vk-diff-sep" />
+          <button
+            className={`vk-diff-btn ${difficulty === 'advanced' ? 'active advanced' : ''}`}
+            onClick={() => onDifficultyChange('advanced')}
+          >
+            ADV
+          </button>
         </div>
       </div>
 
       <div className="vk-footer-section right">
         {wordProgress && (
           <div className="vk-telemetry-item align-right">
-            <span className="vk-label">PROGRESS</span>
             <div className="vk-counter-container">
               <span className="vk-count-typed">{wordProgress.typed}</span>
-              <span className="vk-count-sep">OF</span>
+              <span className="vk-count-sep">/</span>
               <span className="vk-count-total">{wordProgress.total}</span>
             </div>
           </div>
@@ -102,7 +111,7 @@ const VirtualKeyboard = ({
   liveWpm,
   pb
 }) => {
-  const { keyboardOpacity, setKeyboardOpacity } = useSettings()
+  const { keyboardOpacity, setKeyboardOpacity, setDifficulty } = useSettings()
   const [activeKeys, setActiveKeys] = useState({})
 
   useEffect(() => {
@@ -164,68 +173,71 @@ const VirtualKeyboard = ({
       <div className="vk-sections-wrapper">
         {/* Integrated Speedometer Gauge - Left Side */}
         <BurstGauge wpm={liveWpm || 0} pb={pb || 0} isEnabled={true} variant="speedometer" />
-        <div className="vk-numpad-divider" />
 
-        <div className="vk-keys-inner">
-          {KEYBOARD_LAYOUT.map((row, rIdx) => (
-            <div key={rIdx} className="vk-row">
-              {row.map((key, kIdx) => {
-                let className = 'vk-cell'
-                if (key === 'Space') className += ' vk-space'
-                if (key === 'Shift') className += ' vk-shift'
-                if (key === 'Enter') className += ' vk-enter'
-                if (key === 'Backspace') className += ' vk-backspace'
-                if (key === 'Tab') className += ' vk-tab'
-                if (key === 'Caps') className += ' vk-caps'
+        <div className="vk-gauge-divider" />
 
-                const dataKey = getMainCode(key, kIdx)
-                // Expanded matching logic: Check code, key, or dataKey directly
-                const isActive =
-                  activeKeys[dataKey] || activeKeys[key.toLowerCase()] || activeKeys[key]
+        <div className="vk-board-group">
+          <div className="vk-keys-inner">
+            {KEYBOARD_LAYOUT.map((row, rIdx) => (
+              <div key={rIdx} className="vk-row">
+                {row.map((key, kIdx) => {
+                  let className = 'vk-cell'
+                  if (key === 'Space') className += ' vk-space'
+                  if (key === 'Shift') className += ' vk-shift'
+                  if (key === 'Enter') className += ' vk-enter'
+                  if (key === 'Backspace') className += ' vk-backspace'
+                  if (key === 'Tab') className += ' vk-tab'
+                  if (key === 'Caps') className += ' vk-caps'
 
-                return (
-                  <VirtualKey
-                    key={`main-${key}-${rIdx}-${kIdx}`}
-                    label={key}
-                    dataKey={dataKey}
-                    className={className}
-                    isActive={isActive}
-                    onPress={handleKeyMouseDown}
-                    onRelease={handleKeyMouseUp}
-                    isCapsLockOn={isCapsLockOn}
-                  />
-                )
-              })}
-            </div>
-          ))}
-        </div>
+                  const dataKey = getMainCode(key, kIdx)
+                  // Expanded matching logic: Check code, key, or dataKey directly
+                  const isActive =
+                    activeKeys[dataKey] || activeKeys[key.toLowerCase()] || activeKeys[key]
 
-        <div className="vk-numpad-divider" />
+                  return (
+                    <VirtualKey
+                      key={`main-${key}-${rIdx}-${kIdx}`}
+                      label={key}
+                      dataKey={dataKey}
+                      className={className}
+                      isActive={isActive}
+                      onPress={handleKeyMouseDown}
+                      onRelease={handleKeyMouseUp}
+                      isCapsLockOn={isCapsLockOn}
+                    />
+                  )
+                })}
+              </div>
+            ))}
+          </div>
 
-        <div className="vk-numpad-inner">
-          {NUMPAD_LAYOUT.map((row, rIdx) => (
-            <div key={`num-${rIdx}`} className="vk-row">
-              {row.map((key, kIdx) => {
-                const dataKey = getNumpadCode(key)
-                const isActive = activeKeys[dataKey] || activeKeys[key]
-                let className = 'vk-cell'
-                if (key === '0') className += ' vk-numpad-zero'
+          <div className="vk-numpad-divider" />
 
-                return (
-                  <VirtualKey
-                    key={`num-${key}-${rIdx}-${kIdx}`}
-                    label={key}
-                    dataKey={dataKey}
-                    className={className}
-                    isActive={isActive}
-                    onPress={handleKeyMouseDown}
-                    onRelease={handleKeyMouseUp}
-                    isCapsLockOn={isCapsLockOn}
-                  />
-                )
-              })}
-            </div>
-          ))}
+          <div className="vk-numpad-inner">
+            {NUMPAD_LAYOUT.map((row, rIdx) => (
+              <div key={`num-${rIdx}`} className="vk-row">
+                {row.map((key, kIdx) => {
+                  const dataKey = getNumpadCode(key)
+                  const isActive = activeKeys[dataKey] || activeKeys[key]
+                  let className = 'vk-cell'
+                  if (key === '0') className += ' vk-numpad-zero'
+
+                  return (
+                    <VirtualKey
+                      key={`num-${key}-${rIdx}-${kIdx}`}
+                      label={key}
+                      dataKey={dataKey}
+                      className={className}
+                      isActive={isActive}
+                      onPress={handleKeyMouseDown}
+                      onRelease={handleKeyMouseUp}
+                      isCapsLockOn={isCapsLockOn}
+                    />
+                  )
+                })}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     )
@@ -268,9 +280,10 @@ const VirtualKeyboard = ({
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{
-                type: 'spring',
-                damping: 20,
-                stiffness: 150,
+                height: {
+                  duration: 0.3,
+                  ease: [0.4, 0, 0.2, 1]
+                } /* Standard ease for height to prevent bounce */,
                 opacity: { duration: 0.2 }
               }}
               layout={false}
@@ -286,6 +299,7 @@ const VirtualKeyboard = ({
           wordProgress={wordProgress}
           opacity={keyboardOpacity}
           onOpacityChange={setKeyboardOpacity}
+          onDifficultyChange={setDifficulty}
         />
       </div>
     </motion.div>

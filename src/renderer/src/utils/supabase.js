@@ -5,7 +5,7 @@
  * - Initializes a Supabase client for auth and data operations in the renderer.
  *
  * Configuration:
- * - Uses Vite env overrides (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) when present,
+ * - Uses Vite env overrides (`VITE_SUPABASE_URL`, `PROJECT_KEY`) when present,
  *   falling back to project defaults for development builds.
  *
  * Helpers:
@@ -15,10 +15,25 @@
 
 import { createClient } from '@supabase/supabase-js'
 
+// Load from environment variables (requires restart if changed in .env)
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://shzdlheswrasstwmwvig.supabase.co'
-const SUPABASE_ANON_KEY =
-  import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_FtRC3jIu6VNBG1vBThjThg_d1o-VvrD'
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 
+console.log('[Supabase Config] URL:', SUPABASE_URL)
+console.log(
+  '[Supabase Config] Key length:',
+  SUPABASE_ANON_KEY ? SUPABASE_ANON_KEY.length : 'MISSING'
+)
+console.log(
+  '[Supabase Config] Key start:',
+  SUPABASE_ANON_KEY ? SUPABASE_ANON_KEY.substring(0, 15) : 'N/A'
+)
+
+if (!SUPABASE_ANON_KEY) {
+  console.warn('VITE_SUPABASE_ANON_KEY is missing! Check .env')
+}
+
+// Initialize client with default settings (auto-persist enabled by default)
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 
 export const deleteUserData = async () => {

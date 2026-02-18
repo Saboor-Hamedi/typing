@@ -296,3 +296,44 @@
   color: var(--sub-color);
   font-style: italic;
 }
+
+/* Error State */
+.lb-empty.lb-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  color: #ff5f5f;
+  font-style: normal;
+  padding: 3rem 1rem;
+}
+
+.lb-error-icon {
+  opacity: 0.8;
+  color: inherit;
+}
+
+.lb-error-state span {
+  max-width: 300px;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.lb-retry-btn {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  padding: 0.6rem 1.4rem;
+  border-radius: 9999px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 0.5rem;
+  transition: all 0.2s;
+  font-family: inherit;
+}
+
+.lb-retry-btn:hover {
+  background: rgba(255, 95, 95, 0.1);
+  box-shadow: 0 0 15px rgba(255, 95, 95, 0.2);
+}
