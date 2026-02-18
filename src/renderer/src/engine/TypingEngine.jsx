@@ -49,6 +49,48 @@ const Letter = memo(
 )
 Letter.displayName = 'Letter'
 
+/**
+ * Performant Caret Component
+ * Separated to avoid TypingEngine re-renders for every coordinate update
+ */
+const Caret = memo(
+  ({
+    pos,
+    isTyping,
+    smoothCaretEnabled,
+    shouldSnap,
+    caretStyle,
+    isFireCaretEnabled,
+    isLoading,
+    isInputFocused,
+    isPaused,
+    isManuallyPaused,
+    innerRef
+  }) => {
+    if (!pos) return null
+
+    return (
+      <div
+        ref={innerRef}
+        className={`caret blinking ${isTyping ? 'typing' : ''} ${smoothCaretEnabled ? 'smooth' : ''} ${shouldSnap ? 'snap' : ''} style-${caretStyle} ${isFireCaretEnabled ? 'style-fire' : ''}`}
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          zIndex: 10,
+          mixBlendMode: caretStyle === 'block' ? 'exclusion' : 'normal',
+          borderRadius: caretStyle === 'block' ? '2px' : '1px',
+          width: pos.width || (caretStyle === 'block' ? 7 : 2),
+          height: pos.height || '1.2em',
+          transform: `translate3d(${pos.left || 0}px, ${pos.top || 0}px, 0)${isTyping && smoothCaretEnabled ? ' scaleX(1.1)' : ''}`,
+          opacity: isLoading || !isInputFocused || isPaused || isManuallyPaused ? 0 : 1
+        }}
+      />
+    )
+  }
+)
+Caret.displayName = 'Caret'
+
 const Word = memo(
   ({
     word,
@@ -216,6 +258,28 @@ const TypingEngine = ({
     isOvertakeFlashEnabled
   } = engine
 
+  // --- Caret Snapping Logic (Fixes Rubber-banding) ---
+  const [shouldSnap, setShouldSnap] = useState(false)
+  const lastCaretPosRef = useRef(null)
+
+  useLayoutEffect(() => {
+    if (!engine.caretPos || !smoothCaretEnabled) return
+
+    if (lastCaretPosRef.current) {
+      const dx = Math.abs(engine.caretPos.left - lastCaretPosRef.current.left)
+      const dy = Math.abs(engine.caretPos.top - lastCaretPosRef.current.top)
+
+      // Detect word jumps (dx > 80) or line wraps (dy > 10)
+      if (dy > 10 || dx > 80) {
+        setShouldSnap(true)
+        const snapTimer = setTimeout(() => setShouldSnap(false), 24)
+        return () => clearTimeout(snapTimer)
+      }
+    }
+    lastCaretPosRef.current = engine.caretPos
+  }, [engine.caretPos, smoothCaretEnabled])
+  // ---------------------------------------------------
+
   // Auto-expand keyboard if enabled but not expanded?
   // Or maybe keep user preference. Let's keep it manual.
 
@@ -376,27 +440,18 @@ const TypingEngine = ({
                 </div>
               )}
 
-              <div
-                ref={caretRef}
-                className={`caret blinking ${isTyping ? 'typing' : ''} style-${caretStyle} ${isFireCaretEnabled ? 'style-fire' : ''}`}
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  zIndex: 10,
-                  mixBlendMode: caretStyle === 'block' ? 'exclusion' : 'normal',
-                  borderRadius: caretStyle === 'block' ? '2px' : '1px',
-                  width: engine.caretPos?.width || (caretStyle === 'block' ? 7 : 2),
-                  height: engine.caretPos?.height || '1.2em',
-                  transform: `translate3d(${engine.caretPos?.left || 0}px, ${engine.caretPos?.top || 0}px, 0)${isTyping && smoothCaretEnabled ? ' scaleX(1.1)' : ''}`,
-                  transition: smoothCaretEnabled
-                    ? 'transform 0.06s cubic-bezier(0.165, 0.84, 0.44, 1), height 0.06s ease, width 0.06s ease'
-                    : 'none',
-                  opacity:
-                    !engine.caretPos || isLoading || !isInputFocused || isPaused || isManuallyPaused
-                      ? 0
-                      : 1
-                }}
+              <Caret
+                innerRef={caretRef}
+                pos={engine.caretPos}
+                isTyping={isTyping}
+                smoothCaretEnabled={smoothCaretEnabled}
+                shouldSnap={shouldSnap}
+                caretStyle={caretStyle}
+                isFireCaretEnabled={isFireCaretEnabled}
+                isLoading={isLoading}
+                isInputFocused={isInputFocused}
+                isPaused={isPaused}
+                isManuallyPaused={isManuallyPaused}
               />
 
               <div className="word-wrapper" key={engine.wordSetId}>
@@ -499,7 +554,7 @@ const TypingEngine = ({
                 isExpanded={isKeyboardExpanded}
                 onToggleExpanded={() => setIsKeyboardExpanded(!isKeyboardExpanded)}
                 isCapsLockOn={isCapsLockOn}
-                isRedlining={liveWpm > pb && pb > 0}
+                isRedlining={liveWpm >= 60 || (liveWpm > pb && pb > 0)}
                 isLosing={lag > 5}
                 liveWpm={liveWpm}
                 pb={pb}

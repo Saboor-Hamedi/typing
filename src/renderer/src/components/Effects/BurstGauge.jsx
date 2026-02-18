@@ -39,7 +39,7 @@ const BurstGauge = memo(
     }, [])
 
     const isLosing = lag > 5
-    const isRedlining = wpm > pb && pb > 0
+    const isRedlining = wpm >= 60 || (wpm > pb && pb > 0)
 
     if (variant === 'speedometer') {
       const angle = Math.min((wpm / maxWpm) * 240 - 120, 120) // -120 to 120 deg

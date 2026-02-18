@@ -45,9 +45,9 @@
 
 /* Redline State: High Performance (Glow & Pulse) */
 .virtual-keyboard-overlay.redline {
-  border-top: 1px solid rgba(255, 69, 0, 0.8);
-  box-shadow: 0 0 30px rgba(255, 69, 0, 0.15);
-  background: rgba(var(--bg-color-rgb), 0.8) !important;
+  border-top: 1px solid rgba(255, 75, 0, 0.4);
+  box-shadow: 0 0 40px rgba(255, 69, 0, 0.1);
+  background: rgba(var(--bg-color-rgb), 0.85) !important;
 }
 
 .virtual-keyboard-overlay.redline::after {
@@ -58,20 +58,20 @@
   right: 0;
   bottom: 0;
   pointer-events: none;
-  background: linear-gradient(to bottom, rgba(255, 69, 0, 0.05), transparent);
+  background: linear-gradient(to bottom, rgba(255, 75, 0, 0.04), transparent);
   z-index: -1;
   animation: vk-red-pulse 2s infinite ease-in-out;
 }
 
 @keyframes vk-red-pulse {
   0% {
-    opacity: 0.3;
+    opacity: 0.15;
   }
   50% {
-    opacity: 0.8;
+    opacity: 0.45;
   }
   100% {
-    opacity: 0.3;
+    opacity: 0.15;
   }
 }
 
@@ -110,12 +110,18 @@
   }
 }
 
-/* Redline Synergy: Active keys glow red instead of default */
-/* Redline Synergy: Active keys glow red instead of default */
+/* Redline Synergy: All keys get a subtle reddish vibe */
+.virtual-keyboard-overlay.redline .vk-cell {
+  background: rgba(255, 75, 0, 0.12); /* Slightly more visible tint */
+  border-color: rgba(255, 75, 0, 0.15);
+}
+
 .virtual-keyboard-overlay.redline .vk-cell.active {
-  background: #ff4500 !important;
-  box-shadow: 0 0 20px rgba(255, 69, 0, 0.6);
-  color: #fff !important;
+  background: rgba(255, 75, 0, 0.35) !important;
+  box-shadow: 0 0 20px rgba(255, 75, 0, 0.4);
+  color: #ffa500 !important; /* Vivid Orange for readability */
+  border-color: rgba(255, 75, 0, 0.7) !important;
+  transform: scale(0.98); /* Slight physical press effect */
 }
 
 /* Modifier Keys: Slightly darker/distinct */

@@ -130,12 +130,13 @@
   padding-bottom: 2rem;
 }
 
-.typing-canvas:has(.typing) .letter {
+/* removed forced transition disable to allow smooth color fading */
+
+.typing-canvas:has(.typing) .caret:not(.smooth) {
   transition: none !important;
 }
 
 .typing-canvas:has(.typing) .caret {
-  transition: none !important;
   animation-play-state: paused !important;
 }
 
@@ -202,7 +203,10 @@
   white-space: pre;
   margin: 0;
   padding: 0;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    color 0.08s linear,
+    background 0.08s linear,
+    opacity 0.08s linear;
   font-variant-numeric: tabular-nums;
   font-variant-ligatures: none;
   font-kerning: none;
@@ -214,7 +218,6 @@
 .letter.active {
   color: var(--main-color);
   text-shadow: 0 0 15px rgba(var(--main-color-rgb), 0.4);
-  transform: scale(1.05); /* Slight elevation */
 }
 
 .letter.correct {
@@ -269,7 +272,15 @@
 }
 
 .caret.smooth {
-  transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1);
+  /* Ultra-high response glide for 120+ WPM precision */
+  transition:
+    transform 0.06s linear,
+    height 0.1s ease-out,
+    width 0.1s ease-out;
+}
+
+.caret.snap {
+  transition: none !important;
 }
 
 .caret.blinking:not(.typing) {

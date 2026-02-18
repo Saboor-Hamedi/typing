@@ -94,13 +94,25 @@
   padding-bottom: 4rem;
 }
 
-.typing-canvas:has(.typing) .letter {
+/* removed forced transition disable to allow smooth color fading */
+
+.typing-canvas:has(.typing) .caret:not(.smooth) {
   transition: none !important;
 }
 
 .typing-canvas:has(.typing) .caret {
-  transition: none !important;
   animation-play-state: paused !important;
+}
+
+.caret.smooth {
+  transition:
+    transform 0.06s linear,
+    height 0.1s ease-out,
+    width 0.1s ease-out;
+}
+
+.caret.snap {
+  transition: none !important;
 }
 
 .typing-container::-webkit-scrollbar {

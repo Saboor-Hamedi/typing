@@ -608,15 +608,15 @@ export function useEngine(testMode, testLimit, activeTab) {
         const roundedTop = Math.round(top_rel)
 
         setCaretPos({
-          left: Math.round(left),
-          top: Math.round(caretY) - 1,
-          height: Math.round(h) + 2,
+          left: left,
+          top: caretY - 1,
+          height: h + 2,
           width: caretStyle === 'block' ? 7 : 2
         })
 
         if (Math.abs(roundedTop - activeLineTop) > 20) {
           setActiveLineTop(roundedTop)
-          const containerScrollTop = Math.round(top_abs)
+          const containerScrollTop = top_abs
           if (isCenteredScrolling) {
             const targetScroll =
               containerScrollTop - container.clientHeight / 2 + targetRect.height / 2
@@ -628,13 +628,15 @@ export function useEngine(testMode, testLimit, activeTab) {
             })
           }
         }
-      } else if (retryCount < 60) {
+      } else if (retryCount < 10) {
         retryCount++
-        retryTimer = setTimeout(updateCaret, 16)
+        retryTimer = requestAnimationFrame(updateCaret)
       }
     }
     updateCaret()
-    return () => clearTimeout(retryTimer)
+    return () => {
+      cancelAnimationFrame(retryTimer)
+    }
   }, [userInput, isFinished, words, caretStyle, isFireCaretEnabled, isCenteredScrolling])
 
   // -- LIVE METRICS --
