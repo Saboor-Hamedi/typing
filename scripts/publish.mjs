@@ -77,7 +77,7 @@ function updateCargoLock(next) {
   const file = path.join(root, 'src-tauri/Cargo.lock')
   const source = fs.readFileSync(file, 'utf8')
   const updated = source.replace(
-    /(\[\[package\]\]\nname = "typingzone"\nversion = ")[^"]+("\n)/,
+    /(\[\[package\]\]\r?\nname = "typingzone"\r?\nversion = ")[^"]+("\r?\n)/,
     `$1${next}$2`
   )
   if (updated === source) throw new Error('Could not update src-tauri/Cargo.lock')
