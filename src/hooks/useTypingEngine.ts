@@ -16,6 +16,7 @@ interface EngineConfig {
   punctuation: boolean
   numbers: boolean
   sound: boolean
+  soundVolume: number
 }
 
 export interface TypingEngine {
@@ -66,7 +67,8 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
     difficulty: settings.difficulty,
     punctuation: settings.punctuation,
     numbers: settings.numbers,
-    sound: settings.sound
+    sound: settings.sound,
+    soundVolume: settings.soundVolume
   })
 
   useEffect(() => {
@@ -77,7 +79,8 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
       difficulty: settings.difficulty,
       punctuation: settings.punctuation,
       numbers: settings.numbers,
-      sound: settings.sound
+      sound: settings.sound,
+      soundVolume: settings.soundVolume
     }
   }, [
     settings.mode,
@@ -86,7 +89,8 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
     settings.difficulty,
     settings.punctuation,
     settings.numbers,
-    settings.sound
+    settings.sound,
+    settings.soundVolume
   ])
 
   const finish = useCallback((endTime: number) => {
@@ -104,9 +108,7 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
     const totalCorrect = totalCorrectRef.current
     const wpm = Math.round(totalCorrect / 5 / minutes)
     const rawWpm = Math.round(totalTyped / 5 / minutes)
-    const accuracy = totalTyped
-      ? Math.round((totalCorrect / totalTyped) * 1000) / 10
-      : 100
+    const accuracy = totalTyped ? Math.round((totalCorrect / totalTyped) * 1000) / 10 : 100
 
     const finalSample: TestSample = {
       t: Math.round(duration * 10) / 10,
@@ -118,8 +120,7 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
     samplesRef.current = allSamples
     setSamples(allSamples)
 
-    const modeLimit =
-      cfg.mode === 'time' ? cfg.timeLimit : cfg.mode === 'words' ? cfg.wordLimit : 0
+    const modeLimit = cfg.mode === 'time' ? cfg.timeLimit : cfg.mode === 'words' ? cfg.wordLimit : 0
 
     const finished: FinishedResult = {
       wpm,
@@ -173,8 +174,7 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
         const quote = await getQuote(cfg.difficulty)
         nextWords = quote.split(/\s+/).filter(Boolean)
       } else {
-        const count =
-          cfg.mode === 'time' ? Math.max(200, cfg.timeLimit * 5) : cfg.wordLimit
+        const count = cfg.mode === 'time' ? Math.max(200, cfg.timeLimit * 5) : cfg.wordLimit
         const pool = await getWords(cfg.difficulty, count)
         nextWords = decorateWords(pool, cfg)
       }
@@ -226,7 +226,9 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
       totalTypedRef.current += 1
       if (isCorrect) totalCorrectRef.current += 1
       else errorsRef.current += 1
-      if (configRef.current.sound) playClick(isCorrect ? 'key' : 'error')
+      if (configRef.current.sound) {
+        playClick(isCorrect ? 'key' : 'error', configRef.current.soundVolume)
+      }
 
       const next = current + char
       const nextTyped = [...typedRef.current]
@@ -258,7 +260,7 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
     totalTypedRef.current += 1
     if (current === target) totalCorrectRef.current += 1
     else errorsRef.current += 1
-    if (configRef.current.sound) playClick('space')
+    if (configRef.current.sound) playClick('space', configRef.current.soundVolume)
 
     const isLast = idx === wordsRef.current.length - 1
     if (isLast) {
@@ -281,7 +283,7 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
       nextTyped[idx] = current.slice(0, -1)
       typedRef.current = nextTyped
       setTypedWords(nextTyped)
-      if (configRef.current.sound) playClick('key')
+      if (configRef.current.sound) playClick('key', configRef.current.soundVolume)
     } else if (idx > 0) {
       activeRef.current = idx - 1
       setActiveIndex(idx - 1)
@@ -366,8 +368,7 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
     }
   }, [elapsed, status, typedWords])
 
-  const timeLeft =
-    settings.mode === 'time' ? Math.max(0, settings.timeLimit - elapsed) : 0
+  const timeLeft = settings.mode === 'time' ? Math.max(0, settings.timeLimit - elapsed) : 0
 
   const progress = {
     done: Math.min(activeIndex, words.length),

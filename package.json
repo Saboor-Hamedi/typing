@@ -4,10 +4,32 @@
   "version": "2.0.0",
   "type": "module",
   "description": "A fast, beautiful typing trainer built with Tauri, React and TypeScript.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Saboor-Hamedi/typing.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Saboor-Hamedi/typing/issues"
+  },
+  "homepage": "https://github.com/Saboor-Hamedi/typing#readme",
+  "keywords": [
+    "typing",
+    "typing-test",
+    "tauri",
+    "react",
+    "typescript",
+    "rust",
+    "sqlite",
+    "wpm",
+    "keyboard",
+    "desktop-app"
+  ],
   "scripts": {
     "dev": "node scripts/tauri.mjs dev",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "publish": "node scripts/publish.mjs",
     "tauri": "node scripts/tauri.mjs",
     "tauri:dev": "node scripts/tauri.mjs dev",
     "tauri:build": "node scripts/tauri.mjs build",
@@ -15,6 +37,8 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.2.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "clsx": "^2.1.1",
     "framer-motion": "^12.4.0",
     "lucide-react": "^0.468.0",

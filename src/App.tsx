@@ -1,14 +1,46 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import TitleBar from './components/TitleBar'
 import Sidebar from './components/Sidebar'
 import TypingTest from './components/typing/TypingTest'
 import DashboardView from './components/views/DashboardView'
 import HistoryView from './components/views/HistoryView'
 import SettingsView from './components/views/SettingsView'
+import { useSettings } from './context/SettingsContext'
+import { playClick } from './lib/sound'
 import type { View } from './types'
 
 export default function App() {
   const [view, setView] = useState<View>('type')
+  const { settings, update } = useSettings()
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return
+      const key = event.key.toLowerCase()
+      if (key === 'p') {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
+      if (key === 'm') {
+        event.preventDefault()
+        event.stopPropagation()
+        const next = !settings.sound
+        update({ sound: next })
+        if (next) playClick('key', settings.soundVolume)
+      }
+    }
+    const onContextMenu = (event: MouseEvent) => {
+      event.preventDefault()
+    }
+
+    window.addEventListener('keydown', onKeyDown, true)
+    document.addEventListener('contextmenu', onContextMenu, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      document.removeEventListener('contextmenu', onContextMenu, true)
+    }
+  }, [settings.sound, settings.soundVolume, update])
 
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-bg text-text">

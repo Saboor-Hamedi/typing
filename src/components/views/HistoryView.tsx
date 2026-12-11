@@ -91,7 +91,7 @@ export default function HistoryView() {
           { label: 'avg wpm', value: String(Math.round(stats.avg_wpm)) },
           { label: 'avg accuracy', value: `${stats.avg_accuracy.toFixed(1)}%` }
         ].map((item) => (
-          <div key={item.label} className="card px-4 py-4">
+          <div key={item.label} className="rounded-xl bg-elevated/20 px-4 py-4">
             <div className="tnum text-2xl font-semibold text-text">{item.value}</div>
             <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.16em] text-sub">
               {item.label}
@@ -101,7 +101,7 @@ export default function HistoryView() {
       </div>
 
       {trend.length > 1 && (
-        <div className="card fade-up mt-5 p-5">
+        <div className="fade-up mt-5 rounded-2xl bg-elevated/20 p-5">
           <div className="mb-1 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-text">Speed over time</h2>
             <span className="text-[11px] text-sub">{formatDuration(stats.total_seconds)} typed</span>
@@ -110,7 +110,7 @@ export default function HistoryView() {
         </div>
       )}
 
-      <div className="card fade-up mt-5 overflow-hidden">
+      <div className="fade-up mt-5 overflow-hidden rounded-2xl bg-elevated/15">
         {results.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">

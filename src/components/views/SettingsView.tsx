@@ -2,19 +2,22 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BookOpen, Check, Monitor, RefreshCw, Sparkles, Volume2 } from 'lucide-react'
 import { useSettings } from '../../context/SettingsContext'
 import { THEMES } from '../../lib/themes'
-import {
-  clearHistory,
-  getQuoteCount,
-  importGutenbergQuotes,
-  isTauri
-} from '../../lib/api'
+import { clearHistory, getQuoteCount, importGutenbergQuotes, isTauri } from '../../lib/api'
 import { playClick } from '../../lib/sound'
 import { cn } from '../../lib/utils'
 import type { CaretStyle, Difficulty } from '../../types'
 
-function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+function Section({
+  title,
+  subtitle,
+  children
+}: {
+  title: string
+  subtitle?: string
+  children: ReactNode
+}) {
   return (
-    <section className="card p-5">
+    <section className="rounded-2xl bg-elevated/15 p-5">
       <header className="mb-4">
         <h2 className="text-sm font-semibold text-text">{title}</h2>
         {subtitle && <p className="mt-1 text-[11px] text-sub">{subtitle}</p>}
@@ -42,7 +45,7 @@ function Toggle({
         onChange(!checked)
         event.currentTarget.blur()
       }}
-      className="flex items-center justify-between gap-4 rounded-xl border border-line/60 bg-elevated/25 px-4 py-3 text-left transition-colors hover:border-line"
+      className="flex items-center justify-between gap-4 rounded-xl bg-elevated/25 px-4 py-3 text-left transition-colors hover:bg-elevated/40"
     >
       <span className="min-w-0">
         <span className="block text-xs font-medium text-text">{label}</span>
@@ -142,10 +145,10 @@ export default function SettingsView() {
                   key={theme.id}
                   onClick={() => update({ theme: theme.id })}
                   className={cn(
-                    'group relative overflow-hidden rounded-xl border p-3 text-left transition-all',
+                    'group relative overflow-hidden rounded-xl p-3 text-left transition-all',
                     active
-                      ? 'border-accent/70 bg-accent-soft'
-                      : 'border-line/60 bg-elevated/30 hover:border-line'
+                      ? 'bg-accent-soft ring-1 ring-inset ring-accent/40'
+                      : 'bg-elevated/25 hover:bg-elevated/40'
                   )}
                 >
                   <div className="flex items-center gap-1.5">
@@ -173,7 +176,7 @@ export default function SettingsView() {
         </Section>
 
         <Section title="Typing feel" subtitle="Caret and feedback.">
-          <div className="rounded-xl border border-line/60 bg-elevated/25 px-4 py-3">
+          <div className="rounded-xl bg-elevated/25 px-4 py-3">
             <div className="mb-2 text-xs font-medium text-text">Caret style</div>
             <div className="seg w-full">
               {CARET_STYLES.map((style) => (
@@ -209,7 +212,7 @@ export default function SettingsView() {
         </Section>
 
         <Section title="Test" subtitle="Content and audio.">
-          <div className="rounded-xl border border-line/60 bg-elevated/25 px-4 py-3">
+          <div className="rounded-xl bg-elevated/25 px-4 py-3">
             <div className="mb-2 text-xs font-medium text-text">Default difficulty</div>
             <div className="flex flex-wrap gap-1.5">
               {DIFFICULTIES.map((diff) => (
@@ -230,17 +233,58 @@ export default function SettingsView() {
             checked={settings.sound}
             onChange={(value) => {
               update({ sound: value })
-              if (value) playClick('key')
+              if (value) playClick('key', settings.soundVolume)
             }}
           />
-          <div className="flex items-center gap-2 rounded-xl border border-line/60 bg-elevated/25 px-4 py-3 text-[11px] text-sub">
+          <div
+            className={cn(
+              'rounded-xl bg-elevated/25 px-4 py-3 transition-opacity',
+              !settings.sound && 'opacity-50'
+            )}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-text">Volume</span>
+              <span className="tnum text-[11px] font-semibold text-accent">
+                {settings.soundVolume}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={300}
+              step={5}
+              value={settings.soundVolume}
+              disabled={!settings.sound}
+              aria-label="Key sound volume"
+              onChange={(event) => {
+                const next = Number(event.target.value)
+                update({ soundVolume: next })
+                if (settings.sound) playClick('key', next)
+              }}
+              className="volume-slider mt-3 w-full"
+              style={{
+                background: `linear-gradient(to right, var(--c-accent) ${Math.min(
+                  100,
+                  settings.soundVolume / 3
+                )}%, var(--c-line) ${Math.min(100, settings.soundVolume / 3)}%)`
+              }}
+            />
+            <div className="mt-1.5 flex justify-between text-[9px] text-faint">
+              <span>live preview</span>
+              <span>up to 300%</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 rounded-xl bg-elevated/25 px-4 py-3 text-[11px] text-sub">
             <Volume2 size={14} className="text-accent" />
             Audio is generated in real time — no files, no downloads.
           </div>
         </Section>
 
-        <Section title="Quote library" subtitle="Real prose from Project Gutenberg, saved in your local database.">
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-line/60 bg-elevated/25 px-4 py-3">
+        <Section
+          title="Quote library"
+          subtitle="Real prose from Project Gutenberg, saved in your local database."
+        >
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-elevated/25 px-4 py-3">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-soft text-accent">
                 <BookOpen size={16} />
@@ -278,7 +322,7 @@ export default function SettingsView() {
               Reset all settings
             </button>
           </div>
-          <div className="mt-1 space-y-2 rounded-xl border border-line/60 bg-elevated/25 px-4 py-3 text-[11px] text-sub">
+          <div className="mt-1 space-y-2 rounded-xl bg-elevated/25 px-4 py-3 text-[11px] text-sub">
             <div className="flex items-center gap-2">
               <Monitor size={13} className="text-accent" /> Tauri 2 · React 19 · TypeScript
             </div>
@@ -286,7 +330,9 @@ export default function SettingsView() {
               <Sparkles size={13} className="text-accent" /> Rust + SQLite local backend
             </div>
             <div className="pt-1 text-faint">
-              {isTauri() ? 'Desktop mode — native storage active.' : 'Browser preview — localStorage fallback.'}
+              {isTauri()
+                ? 'Desktop mode — native storage active.'
+                : 'Browser preview — localStorage fallback.'}
             </div>
           </div>
         </Section>

@@ -8,3 +8,7 @@ dist-ssr
 src-tauri/target
 src-tauri/gen
 legacy/node_modules
+.tauri/
+*.key
+*.key.pub
+*.pem

@@ -14,6 +14,7 @@ export interface Settings {
   caretStyle: CaretStyle
   smoothCaret: boolean
   sound: boolean
+  soundVolume: number
   blindMode: boolean
   liveWpm: boolean
 }
@@ -71,6 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   caretStyle: 'line',
   smoothCaret: true,
   sound: false,
+  soundVolume: 100,
   blindMode: false,
   liveWpm: true
 }

@@ -131,7 +131,7 @@ body {
   margin: 0;
   background-color: var(--c-bg);
   color: var(--c-text);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow: hidden;
@@ -179,13 +179,23 @@ body {
   transition: background 0.5s ease;
 }
 .ambient::before {
-  top: -18vw;
-  right: -8vw;
+  bottom: -26vw;
+  left: 50%;
+  top: auto;
+  right: auto;
+  width: 72vw;
+  height: 42vw;
+  transform: translateX(-50%);
+  opacity: 0.14;
 }
 .ambient::after {
-  bottom: -22vw;
-  left: -10vw;
-  opacity: 0.1;
+  bottom: auto;
+  left: auto;
+  right: -14vw;
+  top: -16vw;
+  width: 34vw;
+  height: 34vw;
+  opacity: 0.07;
 }
 .ambient-grid {
   position: absolute;
@@ -232,7 +242,6 @@ body {
   cursor: pointer;
   white-space: nowrap;
   background: transparent;
-  font-family: var(--font-mono);
 }
 .pill:hover {
   color: var(--c-text);
@@ -240,12 +249,12 @@ body {
 }
 .pill[data-active='true'] {
   color: var(--c-bg);
-  background: var(--c-accent);
+  background: linear-gradient(to top, var(--c-accent), color-mix(in srgb, var(--c-accent) 82%, white));
   font-weight: 600;
 }
 .pill[data-active='true']:hover {
   color: var(--c-bg);
-  background: var(--c-accent);
+  background: linear-gradient(to top, var(--c-accent), color-mix(in srgb, var(--c-accent) 82%, white));
 }
 .pill:disabled {
   opacity: 0.35;
@@ -280,6 +289,38 @@ body {
   border-color: var(--c-line);
 }
 
+.volume-slider {
+  height: 4px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--c-accent);
+  border: 2px solid color-mix(in srgb, var(--c-bg) 70%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c-accent) 55%, transparent);
+  cursor: pointer;
+}
+.volume-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--c-accent);
+  border: 2px solid color-mix(in srgb, var(--c-bg) 70%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c-accent) 55%, transparent);
+  cursor: pointer;
+}
+.volume-slider:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-accent) 40%, transparent);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -294,14 +335,13 @@ body {
   background: var(--c-elevated);
   color: var(--c-text);
   transition: all 0.15s ease;
-  font-family: var(--font-mono);
 }
 .btn:hover {
   border-color: var(--c-faint);
   transform: translateY(-1px);
 }
 .btn-accent {
-  background: var(--c-accent);
+  background: linear-gradient(to top, var(--c-accent), color-mix(in srgb, var(--c-accent) 84%, white));
   color: var(--c-bg);
   border-color: transparent;
 }
@@ -321,11 +361,51 @@ body {
   line-height: 1.72;
   letter-spacing: 0.008em;
   overflow: hidden;
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0, 'calt' 0;
+  user-select: none;
 }
 .typing-track {
   position: relative;
+  z-index: 1;
   transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
+}
+.focus-lane {
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  border-radius: 10px;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--c-accent) 8%, transparent) 10%,
+    color-mix(in srgb, var(--c-accent) 5%, transparent) 90%,
+    transparent
+  );
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease,
+    height 120ms linear;
+  will-change: transform;
+}
+.focus-lane::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 58%;
+  width: 2px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--c-accent) 55%, transparent),
+    transparent
+  );
 }
 .typing-spotlight {
   pointer-events: none;
@@ -382,10 +462,15 @@ body {
   background: var(--c-accent);
   box-shadow: 0 0 12px color-mix(in srgb, var(--c-accent) 55%, transparent);
   pointer-events: none;
+  opacity: 0;
   z-index: 5;
+  will-change: transform;
 }
 .caret.smooth {
-  transition: left 55ms linear, top 55ms linear, height 80ms linear;
+  transition:
+    transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 90ms linear,
+    opacity 160ms ease;
 }
 .caret.blink {
   animation: caret-blink 1s steps(1) infinite;
