@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "TypingZone",
+  "version": "2.0.0",
+  "identifier": "com.typingzone.app",
+  "build": {
+    "beforeDevCommand": "node scripts/dev-server.mjs",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "TypingZone",
+        "width": 1200,
+        "height": 780,
+        "minWidth": 900,
+        "minHeight": 620,
+        "decorations": false,
+        "transparent": false,
+        "center": true,
+        "resizable": true,
+        "backgroundColor": "#0b0c0f"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
+    ],
+    "resources": ["resources/words.json"],
+    "category": "Productivity",
+    "shortDescription": "A fast, beautiful typing trainer"
+  }
+}

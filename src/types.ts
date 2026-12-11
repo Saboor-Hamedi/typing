@@ -1,0 +1,79 @@
+export type Mode = 'time' | 'words' | 'quote'
+export type Difficulty = 'beginner' | 'intermediate' | 'advanced' | 'mixed'
+export type CaretStyle = 'line' | 'block' | 'underline'
+export type View = 'type' | 'history' | 'dashboard' | 'settings'
+
+export interface Settings {
+  theme: string
+  mode: Mode
+  timeLimit: number
+  wordLimit: number
+  difficulty: Difficulty
+  punctuation: boolean
+  numbers: boolean
+  caretStyle: CaretStyle
+  smoothCaret: boolean
+  sound: boolean
+  blindMode: boolean
+  liveWpm: boolean
+}
+
+export interface TestSample {
+  t: number
+  wpm: number
+  raw: number
+  errors: number
+}
+
+export interface TestResult {
+  id: number
+  wpm: number
+  raw_wpm: number
+  accuracy: number
+  mode: string
+  mode_limit: number
+  errors: number
+  duration: number
+  created_at: string
+}
+
+export interface HistoryStats {
+  total_tests: number
+  avg_wpm: number
+  best_wpm: number
+  avg_accuracy: number
+  total_seconds: number
+  total_words: number
+}
+
+export interface FinishedResult {
+  wpm: number
+  rawWpm: number
+  accuracy: number
+  errors: number
+  duration: number
+  samples: TestSample[]
+  mode: Mode
+  modeLimit: number
+  correctChars: number
+  incorrectChars: number
+  totalChars: number
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'carbon',
+  mode: 'words',
+  timeLimit: 30,
+  wordLimit: 25,
+  difficulty: 'mixed',
+  punctuation: false,
+  numbers: false,
+  caretStyle: 'line',
+  smoothCaret: true,
+  sound: false,
+  blindMode: false,
+  liveWpm: true
+}
+
+export const TIME_LIMITS = [15, 30, 60, 120]
+export const WORD_LIMITS = [10, 25, 50, 100]

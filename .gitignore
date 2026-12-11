@@ -1,7 +1,10 @@
 node_modules
 dist
-out
-.DS_Store
-.eslintcache
+dist-ssr
+*.local
 *.log*
+.DS_Store
 .env
+src-tauri/target
+src-tauri/gen
+legacy/node_modules
