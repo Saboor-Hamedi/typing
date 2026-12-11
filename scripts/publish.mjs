@@ -181,9 +181,35 @@ if (!workflowRun) {
 }
 
 console.log(`Watching ${workflowRun.url}`)
-try {
-  run('gh', ['run', 'watch', String(workflowRun.databaseId), '--exit-status', '--interval', '15'])
-} catch {
+
+let result = null
+for (let attempt = 0; attempt < 360; attempt += 1) {
+  try {
+    const view = JSON.parse(
+      capture('gh', [
+        'run',
+        'view',
+        String(workflowRun.databaseId),
+        '--json',
+        'status,conclusion,url'
+      ])
+    )
+    if (view.status === 'completed') {
+      result = view
+      break
+    }
+  } catch {
+    result = null
+  }
+  await sleep(10000)
+}
+
+if (!result) {
+  console.error(`Release ${tag} did not finish in time. Open ${workflowRun.url} for details.`)
+  process.exit(1)
+}
+
+if (result.conclusion !== 'success') {
   console.error(`Release ${tag} failed. Open ${workflowRun.url} for details.`)
   process.exit(1)
 }
