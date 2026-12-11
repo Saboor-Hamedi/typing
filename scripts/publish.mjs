@@ -11,18 +11,40 @@ if (!['patch', 'minor', 'major'].includes(kind)) {
   process.exit(1)
 }
 
+const env = { ...process.env }
+
 const capture = (command, args) =>
   execFileSync(command, args, {
     cwd: root,
     encoding: 'utf8',
+    env,
     stdio: ['ignore', 'pipe', 'pipe']
   }).trim()
 
 const run = (command, args) =>
   execFileSync(command, args, {
     cwd: root,
+    env,
     stdio: 'inherit'
   })
+
+const ghAuthenticated = () => {
+  try {
+    execFileSync('gh', ['auth', 'status'], { cwd: root, env, stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+if (!ghAuthenticated()) {
+  delete env.GH_TOKEN
+  delete env.GITHUB_TOKEN
+  if (!ghAuthenticated()) {
+    console.error('GitHub CLI is not authenticated. Run `gh auth login` first.')
+    process.exit(1)
+  }
+}
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -122,19 +144,23 @@ console.log(`Pushed ${tag}. Waiting for the Release workflow...`)
 
 let workflowRun = null
 for (let attempt = 0; attempt < 36; attempt += 1) {
-  const runs = JSON.parse(
-    capture('gh', [
-      'run',
-      'list',
-      '--workflow',
-      'release.yml',
-      '--limit',
-      '20',
-      '--json',
-      'databaseId,headBranch,status,conclusion,url'
-    ])
-  )
-  workflowRun = runs.find((item) => item.headBranch === tag)
+  try {
+    const runs = JSON.parse(
+      capture('gh', [
+        'run',
+        'list',
+        '--workflow',
+        'release.yml',
+        '--limit',
+        '20',
+        '--json',
+        'databaseId,headBranch,status,conclusion,url'
+      ])
+    )
+    workflowRun = runs.find((item) => item.headBranch === tag)
+  } catch {
+    workflowRun = null
+  }
   if (workflowRun) break
   await sleep(5000)
 }
