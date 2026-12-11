@@ -30,6 +30,18 @@ const run = (command, args) =>
     stdio: 'inherit'
   })
 
+const runNpm = (args) => {
+  if (process.env.npm_execpath) {
+    run(process.execPath, [process.env.npm_execpath, ...args])
+    return
+  }
+  if (process.platform === 'win32') {
+    run('cmd.exe', ['/d', '/s', '/c', 'npm', ...args])
+    return
+  }
+  run('npm', args)
+}
+
 const ghAuthenticated = () => {
   try {
     execFileSync('gh', ['auth', 'status'], { cwd: root, env, stdio: 'ignore' })
