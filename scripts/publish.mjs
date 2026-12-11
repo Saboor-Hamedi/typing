@@ -133,8 +133,8 @@ const readme = fs.readFileSync(readmePath, 'utf8')
 fs.writeFileSync(readmePath, readme.replace(/version-\d+\.\d+\.\d+-blue/, `version-${next}-blue`))
 
 console.log('Running checks...')
-run('npm', ['run', 'typecheck'])
-run('npm', ['run', 'build'])
+runNpm(['run', 'typecheck'])
+runNpm(['run', 'build'])
 
 const files = [
   'package.json',
