@@ -12,6 +12,8 @@ if (!['patch', 'minor', 'major'].includes(kind)) {
 }
 
 const env = { ...process.env }
+delete env.GH_TOKEN
+delete env.GITHUB_TOKEN
 
 const capture = (command, args) =>
   execFileSync(command, args, {
@@ -38,12 +40,8 @@ const ghAuthenticated = () => {
 }
 
 if (!ghAuthenticated()) {
-  delete env.GH_TOKEN
-  delete env.GITHUB_TOKEN
-  if (!ghAuthenticated()) {
-    console.error('GitHub CLI is not authenticated. Run `gh auth login` first.')
-    process.exit(1)
-  }
+  console.error('GitHub CLI is not authenticated. Run `gh auth login` first.')
+  process.exit(1)
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
