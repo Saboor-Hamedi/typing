@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Clock3, Crosshair, Gauge, Sparkles } from 'lucide-react'
-import { getHistory, getStats } from '../../lib/api'
-import type { HistoryStats, TestResult } from '../../types'
+import { clearKeyStats, getHistory, getKeyStats, getStats } from '../../lib/api'
+import type { HistoryStats, KeyStatRecord, TestResult } from '../../types'
 import { formatDuration, timeAgo } from '../../lib/utils'
+import KeyboardHeatmap from '../dashboard/KeyboardHeatmap'
 
 interface DashboardViewProps {
   onStart: () => void
+  onPracticeWeakKeys: (keys: string[]) => void
 }
 
 function Sparkline({ values }: { values: number[] }) {
@@ -84,23 +86,31 @@ function Metric({
   )
 }
 
-export default function DashboardView({ onStart }: DashboardViewProps) {
+export default function DashboardView({ onStart, onPracticeWeakKeys }: DashboardViewProps) {
   const [stats, setStats] = useState<HistoryStats | null>(null)
   const [results, setResults] = useState<TestResult[]>([])
+  const [keyStats, setKeyStats] = useState<KeyStatRecord[]>([])
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([getStats(), getHistory(30)])
-      .then(([nextStats, nextResults]) => {
+    Promise.all([getStats(), getHistory(30), getKeyStats()])
+      .then(([nextStats, nextResults, nextKeyStats]) => {
         if (cancelled) return
         setStats(nextStats)
         setResults(nextResults)
+        setKeyStats(nextKeyStats)
       })
       .catch(() => undefined)
     return () => {
       cancelled = true
     }
   }, [])
+
+  const handleResetKeyStats = async () => {
+    if (!window.confirm('Clear your recorded keyboard accuracy heatmap?')) return
+    await clearKeyStats()
+    setKeyStats([])
+  }
 
   const recent = useMemo(() => [...results].reverse(), [results])
   const spark = useMemo(() => recent.slice(-18).map((result) => result.wpm), [recent])
@@ -232,6 +242,12 @@ export default function DashboardView({ onStart }: DashboardViewProps) {
           </div>
         </section>
       </div>
+
+      <KeyboardHeatmap
+        stats={keyStats}
+        onPracticeWeakKeys={onPracticeWeakKeys}
+        onReset={() => void handleResetKeyStats()}
+      />
     </div>
   )
 }

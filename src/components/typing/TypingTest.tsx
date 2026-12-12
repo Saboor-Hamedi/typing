@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   Check,
+  Crosshair,
   Eye,
   EyeOff,
   Target,
@@ -17,8 +18,9 @@ import { useTypingEngine } from '../../hooks/useTypingEngine'
 import { isTauri } from '../../lib/api'
 import { CARET_STYLES } from '../../lib/carets'
 import { LEVEL_COUNT, getLevel, levelTier, type LevelDefinition } from '../../lib/levels'
-import { playClick } from '../../lib/sound'
+import { SOUND_PROFILES, playClick } from '../../lib/sound'
 import { cn } from '../../lib/utils'
+import type { SoundProfile } from '../../types'
 import LevelArt from '../levels/LevelArt'
 import CaretPreview from './CaretPreview'
 import ConfigBar from './ConfigBar'
@@ -31,6 +33,8 @@ interface TypingTestProps {
   level?: LevelDefinition | null
   onExitLevel?: () => void
   onStartLevel?: (level: LevelDefinition) => void
+  weakKeys?: string[] | null
+  onExitWeakKeys?: () => void
   zen?: boolean
 }
 
@@ -119,6 +123,8 @@ export default function TypingTest({
   level,
   onExitLevel,
   onStartLevel,
+  weakKeys,
+  onExitWeakKeys,
   zen = false
 }: TypingTestProps) {
   const { settings, update } = useSettings()
@@ -134,7 +140,17 @@ export default function TypingTest({
           numbers: level.numbers,
           key: `level-${level.level}`
         }
-      : undefined
+      : weakKeys && weakKeys.length > 0
+        ? {
+            mode: 'words',
+            wordLimit: 35,
+            difficulty: 'mixed',
+            punctuation: false,
+            numbers: false,
+            weakKeys,
+            key: `weak-${weakKeys.join('')}`
+          }
+        : undefined
   )
   const inputRef = useRef<HTMLInputElement>(null)
   const volumeRef = useRef<HTMLDivElement>(null)
@@ -228,8 +244,8 @@ export default function TypingTest({
     }
   }, [volumeOpen, caretOpen])
 
-  const previewVolume = (value: number) => {
-    if (settings.sound) playClick('key', value)
+  const previewVolume = (value: number, profile: SoundProfile = settings.soundProfile) => {
+    if (settings.sound) playClick('key', value, profile)
   }
 
   const restart = useCallback(() => {
@@ -256,7 +272,7 @@ export default function TypingTest({
         className="pointer-events-none absolute left-1/2 top-0 h-px w-px -translate-x-1/2 opacity-0"
       />
 
-      {!zen && (
+      {!zen && !finished && (
         <>
           <div className="relative mb-5 flex h-7 items-center justify-center gap-3 text-[10px] font-medium uppercase tracking-[0.22em] text-faint">
             <span className="h-px w-8 bg-gradient-to-r from-transparent to-line" />
@@ -270,6 +286,8 @@ export default function TypingTest({
                 <>
                   level {level.level} · {level.difficulty} · {level.wordCount} words
                 </>
+              ) : weakKeys && weakKeys.length > 0 ? (
+                <>weak-key drill · 35 words</>
               ) : (
                 <>
                   {settings.mode} · {settings.difficulty} ·{' '}
@@ -304,6 +322,34 @@ export default function TypingTest({
               onExit={onExitLevel}
               onNext={() => onStartLevel?.(getLevel(level.level + 1))}
             />
+          ) : weakKeys && weakKeys.length > 0 ? (
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/60 bg-surface/80 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <Crosshair size={15} />
+                </span>
+                <span className="text-xs font-semibold text-text">Targeting weak keys</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {weakKeys.map((key) => (
+                    <kbd
+                      key={key}
+                      className="rounded-md border border-accent/40 bg-accent-soft px-2 py-0.5 font-mono text-[11px] font-bold uppercase text-accent"
+                    >
+                      {key}
+                    </kbd>
+                  ))}
+                </div>
+              </div>
+              {onExitWeakKeys && (
+                <button
+                  type="button"
+                  onClick={onExitWeakKeys}
+                  className="text-[11px] font-medium text-sub transition-colors hover:text-text"
+                >
+                  Back to free typing
+                </button>
+              )}
+            </div>
           ) : (
             <div className="mb-8 flex min-h-[44px] items-center justify-center">
               <ConfigBar onRestart={restart} dim={engine.status === 'running'} />
@@ -313,7 +359,13 @@ export default function TypingTest({
       )}
 
       {finished && engine.result ? (
-        <ResultsPanel result={engine.result} onRestart={restart} onHistory={onNavigateHistory} />
+        <div className="flex flex-1 items-center justify-center">
+          <ResultsPanel
+            result={engine.result}
+            onRestart={restart}
+            onHistory={onNavigateHistory}
+          />
+        </div>
       ) : (
         <>
           <div
@@ -358,6 +410,16 @@ export default function TypingTest({
                 {engine.capsLock ? 'sentence case' : 'capitalize'}
                 <span className="mx-2 opacity-40">·</span>
                 <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">ctrl .</kbd> zen
+                <span className="mx-2 opacity-40">·</span>
+                <kbd
+                  className={cn(
+                    'rounded px-1.5 py-0.5 transition-colors',
+                    settings.blindMode ? 'bg-accent font-semibold text-black' : 'bg-elevated/60 text-sub'
+                  )}
+                >
+                  ctrl e
+                </kbd>{' '}
+                blind
               </span>
               <div className="flex items-center gap-1">
                 <div ref={caretRef} className="relative">
@@ -448,11 +510,12 @@ export default function TypingTest({
                     aria-label="Key sound volume"
                     aria-expanded={volumeOpen}
                     onClick={() => {
+                      setCaretOpen(false)
                       const nextOpen = !volumeOpen
                       setVolumeOpen(nextOpen)
                       if (nextOpen) {
                         if (!settings.sound) update({ sound: true })
-                        playClick('key', settings.soundVolume)
+                        playClick('key', settings.soundVolume, settings.soundProfile)
                       }
                     }}
                   >
@@ -501,13 +564,42 @@ export default function TypingTest({
                         <span>quiet</span>
                         <span>300%</span>
                       </div>
+                      <div className="mt-3 border-t border-line/40 pt-2.5">
+                        <div className="mb-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
+                          Switch profile
+                        </div>
+                        <div className="grid grid-cols-2 gap-1">
+                          {SOUND_PROFILES.map((profile) => {
+                            const active = settings.soundProfile === profile.id
+                            return (
+                              <button
+                                key={profile.id}
+                                type="button"
+                                onClick={() => {
+                                  update({ sound: true, soundProfile: profile.id })
+                                  playClick('key', settings.soundVolume, profile.id)
+                                  focusTyping()
+                                }}
+                                className={cn(
+                                  'rounded-lg border px-2 py-1 text-[10px] font-semibold transition-colors',
+                                  active
+                                    ? 'border-accent/60 bg-accent-soft text-accent'
+                                    : 'border-line/50 bg-bg/40 text-sub hover:text-text'
+                                )}
+                              >
+                                {profile.label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
                       <div className="mt-3 flex items-center justify-between border-t border-line/40 pt-2.5">
                         <button
                           className="text-[11px] font-medium text-sub transition-colors hover:text-text"
                           onClick={() => {
                             const next = !settings.sound
                             update({ sound: next })
-                            if (next) playClick('key', settings.soundVolume)
+                            if (next) playClick('key', settings.soundVolume, settings.soundProfile)
                           }}
                         >
                           {settings.sound ? 'Mute' : 'Unmute'}
@@ -528,7 +620,11 @@ export default function TypingTest({
                 </div>
                 <button
                   className="icon-btn"
-                  title={settings.blindMode ? 'Disable blind mode' : 'Enable blind mode'}
+                  title={
+                    settings.blindMode
+                      ? 'Disable blind mode (Ctrl/⌘ E)'
+                      : 'Enable blind mode (Ctrl/⌘ E)'
+                  }
                   onClick={(event) => {
                     update({ blindMode: !settings.blindMode })
                     event.currentTarget.blur()

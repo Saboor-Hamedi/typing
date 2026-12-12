@@ -1,7 +1,7 @@
 {
   "name": "typingzone",
   "private": true,
-  "version": "2.0.2",
+  "version": "2.0.3",
   "type": "module",
   "description": "A fast, beautiful typing trainer built with Tauri, React and TypeScript.",
   "license": "MIT",
@@ -25,18 +25,25 @@
     "keyboard",
     "desktop-app"
   ],
+  "engines": {
+    "node": ">=20.10"
+  },
   "scripts": {
     "dev": "node scripts/tauri.mjs dev",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/system.test.mjs",
+    "test": "node --import tsx --test tests/system.test.mjs",
+    "test:rust": "node scripts/cargo.mjs test",
     "publish": "node scripts/publish.mjs",
     "tauri": "node scripts/tauri.mjs",
     "tauri:dev": "node scripts/tauri.mjs dev",
     "tauri:build": "node scripts/tauri.mjs build",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@tauri-apps/api": "^2.2.0",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
@@ -55,6 +62,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "prettier": "^3.4.2",
     "tailwindcss": "^4.0.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.2",
     "vite": "^6.0.5"
   }

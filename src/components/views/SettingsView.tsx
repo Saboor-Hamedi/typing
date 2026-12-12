@@ -11,7 +11,7 @@ import {
   resetQuoteLibrary,
   type LibraryCounts
 } from '../../lib/api'
-import { playClick } from '../../lib/sound'
+import { SOUND_PROFILES, playClick } from '../../lib/sound'
 import { cn } from '../../lib/utils'
 import CaretPreview from '../typing/CaretPreview'
 import type { Difficulty } from '../../types'
@@ -280,9 +280,46 @@ export default function SettingsView() {
             checked={settings.sound}
             onChange={(value) => {
               update({ sound: value })
-              if (value) playClick('key', settings.soundVolume)
+              if (value) playClick('key', settings.soundVolume, settings.soundProfile)
             }}
           />
+          <div
+            className={cn(
+              'rounded-xl bg-elevated/25 px-4 py-3 transition-opacity',
+              !settings.sound && 'opacity-50'
+            )}
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-medium text-text">Switch sound profile</span>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
+                {SOUND_PROFILES.find((p) => p.id === settings.soundProfile)?.label ?? 'Thock'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {SOUND_PROFILES.map((profile) => {
+                const active = settings.soundProfile === profile.id
+                return (
+                  <button
+                    key={profile.id}
+                    type="button"
+                    onClick={() => {
+                      update({ sound: true, soundProfile: profile.id })
+                      playClick('key', settings.soundVolume, profile.id)
+                    }}
+                    className={cn(
+                      'rounded-xl border px-3 py-2 text-left transition-all',
+                      active
+                        ? 'border-accent/60 bg-accent-soft text-accent'
+                        : 'border-line/50 bg-bg/35 text-sub hover:border-line hover:text-text'
+                    )}
+                  >
+                    <div className="text-[11px] font-semibold">{profile.label}</div>
+                    <div className="mt-0.5 text-[9px] text-faint">{profile.hint}</div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
           <div
             className={cn(
               'rounded-xl bg-elevated/25 px-4 py-3 transition-opacity',
@@ -306,7 +343,7 @@ export default function SettingsView() {
               onChange={(event) => {
                 const next = Number(event.target.value)
                 update({ soundVolume: next })
-                if (settings.sound) playClick('key', next)
+                if (settings.sound) playClick('key', next, settings.soundProfile)
               }}
               className="volume-slider mt-3 w-full"
               style={{

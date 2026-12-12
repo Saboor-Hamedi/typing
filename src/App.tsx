@@ -14,18 +14,29 @@ import type { View } from './types'
 export default function App() {
   const [view, setView] = useState<View>('type')
   const [activeLevel, setActiveLevel] = useState<LevelDefinition | null>(null)
+  const [weakDrillKeys, setWeakDrillKeys] = useState<string[] | null>(null)
   const [zen, setZen] = useState(false)
   const { settings, update } = useSettings()
   const zenActive = zen && view === 'type'
 
   const navigate = (next: View) => {
     setActiveLevel(null)
+    setWeakDrillKeys(null)
     setZen(false)
     setView(next)
   }
 
   const openLevel = (level: LevelDefinition) => {
+    setWeakDrillKeys(null)
     setActiveLevel(level)
+    setView('type')
+  }
+
+  const startWeakDrill = (keys: string[]) => {
+    if (!keys.length) return
+    setActiveLevel(null)
+    setWeakDrillKeys(keys)
+    setZen(false)
     setView('type')
   }
 
@@ -43,7 +54,13 @@ export default function App() {
         event.stopPropagation()
         const next = !settings.sound
         update({ sound: next })
-        if (next) playClick('key', settings.soundVolume)
+        if (next) playClick('key', settings.soundVolume, settings.soundProfile)
+        return
+      }
+      if (key === 'e') {
+        event.preventDefault()
+        event.stopPropagation()
+        update({ blindMode: !settings.blindMode })
         return
       }
       if (key === '.' || event.code === 'Period') {
@@ -74,7 +91,7 @@ export default function App() {
       window.removeEventListener('keydown', onKeyDown, true)
       document.removeEventListener('contextmenu', onContextMenu, true)
     }
-  }, [settings.sound, settings.soundVolume, update, view, zen])
+  }, [settings.sound, settings.soundVolume, settings.soundProfile, settings.blindMode, update, view, zen])
 
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-bg text-text">
@@ -97,17 +114,30 @@ export default function App() {
             {view === 'type' && (
               <div className="flex flex-1 items-center justify-center">
                 <TypingTest
-                  key={activeLevel ? `level-${activeLevel.level}` : 'free'}
+                  key={
+                    activeLevel
+                      ? `level-${activeLevel.level}`
+                      : weakDrillKeys
+                        ? `weak-${weakDrillKeys.join('')}`
+                        : 'free'
+                  }
                   onNavigateHistory={() => navigate('history')}
                   level={activeLevel}
                   onExitLevel={() => navigate('levels')}
                   onStartLevel={openLevel}
+                  weakKeys={weakDrillKeys}
+                  onExitWeakKeys={() => setWeakDrillKeys(null)}
                   zen={zenActive}
                 />
               </div>
             )}
             {view === 'levels' && <LevelsView onPlay={openLevel} />}
-            {view === 'dashboard' && <DashboardView onStart={() => navigate('type')} />}
+            {view === 'dashboard' && (
+              <DashboardView
+                onStart={() => navigate('type')}
+                onPracticeWeakKeys={startWeakDrill}
+              />
+            )}
             {view === 'history' && <HistoryView />}
             {view === 'settings' && <SettingsView />}
           </div>

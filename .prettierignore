@@ -1,6 +1,24 @@
-out
+# Build output
 dist
-pnpm-lock.yaml
-LICENSE.md
-tsconfig.json
-tsconfig.*.json
+dist-ssr
+src-tauri/target
+src-tauri/gen
+
+# Dependencies
+node_modules
+legacy/node_modules
+
+# Generated / vendored data
+package-lock.json
+src-tauri/Cargo.lock
+public/level-pics
+src/data/words.json
+src/data/texts.json
+
+# Archived Electron implementation (not built, not maintained)
+legacy
+
+# Local state
+.perch
+.agent
+*.log

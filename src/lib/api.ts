@@ -4,7 +4,9 @@ import type {
   TestResult,
   HistoryStats,
   LevelAttempt,
-  LevelRecord
+  LevelRecord,
+  KeyStatDelta,
+  KeyStatRecord
 } from '../types'
 import { emitIssue } from './issueBus.ts'
 import { LEVELS, LEVEL_COUNT, getLevel } from './levels.ts'
@@ -45,6 +47,7 @@ function finiteOr(value: number, fallback = 0): number {
 const LS_RESULTS = 'tz.results'
 const LS_SETTINGS = 'tz.settings'
 const LS_LEVELS = 'tz.levels'
+const LS_KEY_STATS = 'tz.keyStats'
 
 function readLocalResults(): TestResult[] {
   try {
@@ -440,4 +443,100 @@ export async function loadAllSettings(): Promise<Partial<Settings>> {
     }
   }
   return out as Partial<Settings>
+}
+
+function readLocalKeyStats(): Record<string, { hits: number; misses: number }> {
+  try {
+    const raw = localStorage.getItem(LS_KEY_STATS)
+    const parsed = raw ? (JSON.parse(raw) as Record<string, { hits: number; misses: number }>) : {}
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+export async function recordKeyStats(entries: KeyStatDelta[]): Promise<void> {
+  const clean = entries
+    .map((entry) => ({
+      key: entry.key.toLowerCase(),
+      hits: Math.max(0, Math.round(finiteOr(entry.hits))),
+      misses: Math.max(0, Math.round(finiteOr(entry.misses)))
+    }))
+    .filter((entry) => entry.key.length === 1 && (entry.hits > 0 || entry.misses > 0))
+  if (!clean.length) return
+
+  if (isTauri()) {
+    try {
+      await invokeCommand<void>('record_key_stats', { entries: clean })
+      return
+    } catch (error) {
+      reportInvokeFailure('Failed to record key stats', error)
+      return
+    }
+  }
+
+  const map = readLocalKeyStats()
+  for (const entry of clean) {
+    const prev = map[entry.key] ?? { hits: 0, misses: 0 }
+    map[entry.key] = {
+      hits: prev.hits + entry.hits,
+      misses: prev.misses + entry.misses
+    }
+  }
+  localStorage.setItem(LS_KEY_STATS, JSON.stringify(map))
+}
+
+export async function getKeyStats(): Promise<KeyStatRecord[]> {
+  if (isTauri()) {
+    try {
+      return await invokeCommand<KeyStatRecord[]>('get_key_stats')
+    } catch (error) {
+      reportInvokeFailure('Failed to load key stats', error)
+      throw error
+    }
+  }
+
+  const map = readLocalKeyStats()
+  return Object.entries(map)
+    .filter(([, v]) => v.hits + v.misses > 0)
+    .map(([key, v]) => {
+      const total = v.hits + v.misses
+      return {
+        key,
+        hits: v.hits,
+        misses: v.misses,
+        accuracy: Math.round((v.hits / total) * 1000) / 10
+      }
+    })
+    .sort((a, b) => a.accuracy - b.accuracy || b.misses - a.misses || a.key.localeCompare(b.key))
+}
+
+export async function getWeakKeyWords(keys: string[], count = 35): Promise<string[]> {
+  const cleanKeys = keys
+    .map((k) => k.toLowerCase().slice(0, 1))
+    .filter((k) => /^[a-z]$/.test(k))
+    .slice(0, 8)
+
+  if (isTauri()) {
+    try {
+      return await invokeCommand<string[]>('get_weak_key_words', { keys: cleanKeys, count })
+    } catch (error) {
+      reportInvokeFailure('get_weak_key_words failed, using fallback', error)
+    }
+  }
+  const { fallbackWeakKeyWords } = await import('./words.ts')
+  return fallbackWeakKeyWords(cleanKeys, count)
+}
+
+export async function clearKeyStats(): Promise<void> {
+  if (isTauri()) {
+    try {
+      await invokeCommand<void>('clear_key_stats')
+      return
+    } catch (error) {
+      reportInvokeFailure('Failed to clear key stats', error)
+      throw error
+    }
+  }
+  localStorage.removeItem(LS_KEY_STATS)
 }

@@ -113,5 +113,36 @@ export function fallbackQuote(difficulty: Difficulty): string {
   return pool[Math.floor(Math.random() * pool.length)]
 }
 
+export function fallbackWeakKeyWords(keys: string[], count: number): string[] {
+  const target = keys.map((k) => k.toLowerCase()).filter((k) => /^[a-z]$/.test(k))
+  if (!target.length) return fallbackWords('mixed', count)
+
+  const scored = mixed
+    .map((word) => {
+      let score = 0
+      for (const ch of word) {
+        if (target.includes(ch)) score += 1
+      }
+      return { word, score }
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+
+  if (!scored.length) return fallbackWords('mixed', count)
+  const top = scored.slice(0, Math.max(40, count * 3)).map((item) => item.word)
+  const out: string[] = []
+  let last = ''
+  for (let i = 0; i < count; i += 1) {
+    let pick = top[Math.floor(Math.random() * top.length)]
+    let guard = 0
+    while (pick === last && guard++ < 6 && top.length > 1) {
+      pick = top[Math.floor(Math.random() * top.length)]
+    }
+    last = pick
+    out.push(pick)
+  }
+  return out
+}
+
 export const FALLBACK_POOL_SIZE = mixed.length
 export const FALLBACK_QUOTE_COUNT = quotes.easy.length + quotes.medium.length + quotes.hard.length

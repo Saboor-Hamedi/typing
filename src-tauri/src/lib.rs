@@ -102,6 +102,21 @@ struct HistoryPage {
 }
 
 #[derive(Debug, Deserialize)]
+struct KeyStatDelta {
+    key: String,
+    hits: i64,
+    misses: i64,
+}
+
+#[derive(Debug, Serialize)]
+struct KeyStatRecord {
+    key: String,
+    hits: i64,
+    misses: i64,
+    accuracy: f64,
+}
+
+#[derive(Debug, Deserialize)]
 struct GutendexPage {
     results: Vec<GutendexBook>,
 }
@@ -1036,6 +1051,13 @@ fn init_db(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
          CREATE TABLE IF NOT EXISTS settings (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
+         );
+
+         CREATE TABLE IF NOT EXISTS key_stats (
+            key TEXT PRIMARY KEY CHECK (length(key) = 1),
+            hits INTEGER NOT NULL DEFAULT 0,
+            misses INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL
          );",
     )?;
 
@@ -1790,6 +1812,180 @@ fn save_level_attempt(
     record_level_attempt_with_vault(&conn, &state.vault, level, wpm, accuracy)
 }
 
+fn is_trackable_key(ch: char) -> bool {
+    ch.is_ascii_lowercase()
+        || ch.is_ascii_digit()
+        || matches!(ch, '\'' | '-' | '.' | ',' | ';' | ':' | '!' | '?')
+}
+
+fn upsert_key_stats(conn: &Connection, entries: &[KeyStatDelta]) -> Result<(), String> {
+    let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    {
+        let mut stmt = tx
+            .prepare(
+                "INSERT INTO key_stats (key, hits, misses, updated_at)
+                 VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(key) DO UPDATE SET
+                    hits = hits + excluded.hits,
+                    misses = misses + excluded.misses,
+                    updated_at = excluded.updated_at",
+            )
+            .map_err(|e| e.to_string())?;
+
+        for entry in entries.iter().take(64) {
+            let mut chars = entry.key.chars();
+            let Some(ch) = chars.next() else {
+                continue;
+            };
+            if chars.next().is_some() {
+                continue;
+            }
+            let normalized = ch.to_ascii_lowercase();
+            if !is_trackable_key(normalized) {
+                continue;
+            }
+            let hits = entry.hits.clamp(0, 5000);
+            let misses = entry.misses.clamp(0, 5000);
+            if hits == 0 && misses == 0 {
+                continue;
+            }
+            stmt.execute(params![normalized.to_string(), hits, misses, now])
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
+
+fn read_key_stats(conn: &Connection) -> Result<Vec<KeyStatRecord>, String> {
+    let mut stmt = conn
+        .prepare("SELECT key, hits, misses FROM key_stats WHERE (hits + misses) > 0")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| {
+            let key: String = row.get(0)?;
+            let hits: i64 = row.get(1)?;
+            let misses: i64 = row.get(2)?;
+            let total = (hits + misses).max(1) as f64;
+            let accuracy = ((hits as f64 / total) * 1000.0).round() / 10.0;
+            Ok(KeyStatRecord {
+                key,
+                hits,
+                misses,
+                accuracy,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| e.to_string())?);
+    }
+    out.sort_by(|a, b| {
+        a.accuracy
+            .total_cmp(&b.accuracy)
+            .then_with(|| b.misses.cmp(&a.misses))
+            .then_with(|| a.key.cmp(&b.key))
+    });
+    Ok(out)
+}
+
+fn pick_weak_key_words(
+    conn: &Connection,
+    keys: &[String],
+    count: i64,
+) -> Result<Vec<String>, String> {
+    let target_count = count.clamp(5, 200) as usize;
+    let target_chars: Vec<char> = keys
+        .iter()
+        .filter_map(|k| k.chars().next())
+        .map(|c| c.to_ascii_lowercase())
+        .filter(|c| c.is_ascii_lowercase())
+        .take(8)
+        .collect();
+
+    let mut stmt = conn
+        .prepare("SELECT word FROM words ORDER BY RANDOM() LIMIT 800")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+
+    let mut pool = Vec::new();
+    for row in rows {
+        pool.push(row.map_err(|e| e.to_string())?.to_ascii_lowercase());
+    }
+
+    if !target_chars.is_empty() {
+        let mut matched: Vec<(usize, String)> = pool
+            .iter()
+            .filter_map(|word| {
+                let score = word.chars().filter(|c| target_chars.contains(c)).count();
+                (score > 0).then(|| (score, word.clone()))
+            })
+            .collect();
+        matched.sort_by(|a, b| b.0.cmp(&a.0));
+
+        if !matched.is_empty() {
+            let top: Vec<String> = matched
+                .into_iter()
+                .take((target_count * 3).max(40))
+                .map(|(_, w)| w)
+                .collect();
+            let mut out = Vec::with_capacity(target_count);
+            for i in 0..target_count {
+                out.push(top[i % top.len()].clone());
+            }
+            return Ok(out);
+        }
+    }
+
+    if pool.is_empty() {
+        return Ok(vec![
+            "practice".to_string(),
+            "rhythm".to_string(),
+            "steady".to_string(),
+            "focus".to_string(),
+        ]);
+    }
+
+    let mut out = Vec::with_capacity(target_count);
+    for i in 0..target_count {
+        out.push(pool[i % pool.len()].clone());
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+fn record_key_stats(state: State<'_, AppState>, entries: Vec<KeyStatDelta>) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    upsert_key_stats(&conn, &entries)
+}
+
+#[tauri::command]
+fn get_key_stats(state: State<'_, AppState>) -> Result<Vec<KeyStatRecord>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    read_key_stats(&conn)
+}
+
+#[tauri::command]
+fn get_weak_key_words(
+    state: State<'_, AppState>,
+    keys: Vec<String>,
+    count: i64,
+) -> Result<Vec<String>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    pick_weak_key_words(&conn, &keys, count)
+}
+
+#[tauri::command]
+fn clear_key_stats(state: State<'_, AppState>) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    conn.execute("DELETE FROM key_stats", [])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn get_setting(state: State<'_, AppState>, key: String) -> Result<Option<String>, String> {
     validate_setting_key(&key)?;
@@ -1872,6 +2068,10 @@ pub fn run() {
             get_stats,
             get_levels,
             save_level_attempt,
+            record_key_stats,
+            get_key_stats,
+            get_weak_key_words,
+            clear_key_stats,
             get_setting,
             set_setting,
             get_all_settings
@@ -2156,5 +2356,42 @@ mod tests {
         assert_eq!(map_quote_difficulty("intermediate"), Some("medium"));
         assert_eq!(map_quote_difficulty("advanced"), Some("hard"));
         assert_eq!(map_quote_difficulty("mixed"), None);
+    }
+
+    #[test]
+    fn key_stats_record_aggregate_and_pick_weak_words() {
+        let (conn, _vault) = setup_memory_db();
+        upsert_key_stats(
+            &conn,
+            &[
+                KeyStatDelta {
+                    key: "P".into(),
+                    hits: 6,
+                    misses: 4,
+                },
+                KeyStatDelta {
+                    key: "e".into(),
+                    hits: 19,
+                    misses: 1,
+                },
+                KeyStatDelta {
+                    key: " ".into(),
+                    hits: 10,
+                    misses: 0,
+                },
+            ],
+        )
+        .unwrap();
+
+        let stats = read_key_stats(&conn).unwrap();
+        assert_eq!(stats.len(), 2);
+        assert_eq!(stats[0].key, "p");
+        assert_eq!(stats[0].accuracy, 60.0);
+        assert_eq!(stats[1].key, "e");
+        assert_eq!(stats[1].accuracy, 95.0);
+
+        let drill = pick_weak_key_words(&conn, &["p".into()], 20).unwrap();
+        assert_eq!(drill.len(), 20);
+        assert!(drill.iter().all(|w| w.contains('p')));
     }
 }

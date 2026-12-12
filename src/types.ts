@@ -1,6 +1,7 @@
 export type Mode = 'time' | 'words' | 'quote'
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced' | 'mixed'
 export type CaretStyle = 'line' | 'block' | 'outline' | 'underline' | 'pill' | 'comet'
+export type SoundProfile = 'thock' | 'clicky' | 'typewriter' | 'soft'
 export type View = 'type' | 'levels' | 'history' | 'dashboard' | 'settings'
 
 export interface Settings {
@@ -15,6 +16,7 @@ export interface Settings {
   smoothCaret: boolean
   sound: boolean
   soundVolume: number
+  soundProfile: SoundProfile
   blindMode: boolean
   liveWpm: boolean
 }
@@ -78,6 +80,19 @@ export interface FinishedResult {
   totalChars: number
 }
 
+export interface KeyStatDelta {
+  key: string
+  hits: number
+  misses: number
+}
+
+export interface KeyStatRecord {
+  key: string
+  hits: number
+  misses: number
+  accuracy: number
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'carbon',
   mode: 'words',
@@ -90,6 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   smoothCaret: true,
   sound: false,
   soundVolume: 100,
+  soundProfile: 'thock',
   blindMode: false,
   liveWpm: true
 }

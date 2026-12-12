@@ -4,11 +4,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { LEVELS, LEVEL_COUNT, getLevel, levelImageSrc } from '../src/lib/levels.ts'
-import { saveLevelAttempt, getLevels, saveResult } from '../src/lib/api.ts'
+import {
+  saveLevelAttempt,
+  getLevels,
+  saveResult,
+  recordKeyStats,
+  getKeyStats,
+  getWeakKeyWords,
+  clearKeyStats
+} from '../src/lib/api.ts'
 import { decorateWords } from '../src/lib/modifiers.ts'
 import { fallbackWords, fallbackTimeWords, fallbackQuote } from '../src/lib/words.ts'
 import { CARET_STYLES } from '../src/lib/carets.ts'
 import { applySentenceCase, applySentenceCaseToRemaining } from '../src/lib/capitalize.ts'
+import { SOUND_PROFILES } from '../src/lib/sound.ts'
 
 function createMemoryStorage() {
   const store = new Map()
@@ -188,4 +197,38 @@ test('sentence capitalization only capitalizes start and after full stop, never 
     'Ready?',
     'Yes.'
   ])
+})
+
+test('offline fonts, sound profiles, and weak-key stats & drills work cleanly', async () => {
+  const css = fs.readFileSync(path.resolve('src/index.css'), 'utf8')
+  assert.equal(css.includes('fonts.googleapis.com'), false)
+
+  const conf = fs.readFileSync(path.resolve('src-tauri/tauri.conf.json'), 'utf8')
+  assert.equal(conf.includes('fonts.googleapis.com'), false)
+  assert.equal(conf.includes('fonts.gstatic.com'), false)
+
+  assert.deepEqual(
+    SOUND_PROFILES.map((p) => p.id),
+    ['thock', 'clicky', 'typewriter', 'soft']
+  )
+
+  globalThis.localStorage = createMemoryStorage()
+  globalThis.window = {}
+
+  await recordKeyStats([
+    { key: 'P', hits: 7, misses: 3 },
+    { key: 'e', hits: 19, misses: 1 }
+  ])
+  const stats = await getKeyStats()
+  assert.equal(stats[0].key, 'p')
+  assert.equal(stats[0].accuracy, 70)
+  assert.equal(stats[1].key, 'e')
+  assert.equal(stats[1].accuracy, 95)
+
+  const drill = await getWeakKeyWords(['p'], 25)
+  assert.equal(drill.length, 25)
+  assert.ok(drill.every((w) => w.includes('p')))
+
+  await clearKeyStats()
+  assert.equal((await getKeyStats()).length, 0)
 })

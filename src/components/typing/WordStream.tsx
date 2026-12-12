@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSettings } from '../../context/SettingsContext'
 import { cn } from '../../lib/utils'
 import type { TypingEngine } from '../../hooks/useTypingEngine'
@@ -8,23 +8,31 @@ interface WordStreamProps {
 }
 
 const Word = memo(function Word({
+  index,
   word,
   typed,
   isActive,
   isDone,
-  wordRef
+  registerWord
 }: {
+  index: number
   word: string
   typed: string
   isActive: boolean
   isDone: boolean
-  wordRef: (node: HTMLSpanElement | null) => void
+  registerWord: (index: number, node: HTMLSpanElement | null) => void
 }) {
   const chars = Array.from(word)
-  const extras = typed.length > word.length ? Array.from(typed.slice(word.length)) : []
+  const hasError = isDone && typed !== word
 
   return (
-    <span ref={wordRef} className="word" data-active={isActive}>
+    <span
+      ref={(node) => registerWord(index, node)}
+      className="word"
+      data-active={isActive}
+      data-done={isDone}
+      data-error={hasError}
+    >
       {chars.map((ch, ci) => {
         const typedChar = typed[ci]
         let cls = 'char'
@@ -39,11 +47,6 @@ const Word = memo(function Word({
           </span>
         )
       })}
-      {extras.map((ch, ci) => (
-        <span key={`x-${ci}`} className="char extra" data-char="true">
-          {ch}
-        </span>
-      ))}
     </span>
   )
 })
@@ -60,6 +63,10 @@ export default function WordStream({ engine }: WordStreamProps) {
   const wordNodesRef = useRef<(HTMLSpanElement | null)[]>([])
   const lineHeightRef = useRef(0)
   const [resizeTick, setResizeTick] = useState(0)
+
+  const registerWord = useCallback((index: number, node: HTMLSpanElement | null) => {
+    wordNodesRef.current[index] = node
+  }, [])
 
   useEffect(() => {
     const el = windowRef.current
@@ -199,13 +206,12 @@ export default function WordStream({ engine }: WordStreamProps) {
           return (
             <Word
               key={wi}
+              index={wi}
               word={word}
               typed={typed}
               isActive={isActive}
               isDone={isDone}
-              wordRef={(node) => {
-                wordNodesRef.current[wi] = node
-              }}
+              registerWord={registerWord}
             />
           )
         })}
