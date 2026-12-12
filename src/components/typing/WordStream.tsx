@@ -11,18 +11,20 @@ const Word = memo(function Word({
   word,
   typed,
   isActive,
-  isDone
+  isDone,
+  wordRef
 }: {
   word: string
   typed: string
   isActive: boolean
   isDone: boolean
+  wordRef: (node: HTMLSpanElement | null) => void
 }) {
   const chars = Array.from(word)
   const extras = typed.length > word.length ? Array.from(typed.slice(word.length)) : []
 
   return (
-    <span className="word" data-active={isActive}>
+    <span ref={wordRef} className="word" data-active={isActive}>
       {chars.map((ch, ci) => {
         const typedChar = typed[ci]
         let cls = 'char'
@@ -46,19 +48,26 @@ const Word = memo(function Word({
   )
 })
 
+const WIDE_CARETS = new Set(['block', 'outline', 'underline', 'pill'])
+
 export default function WordStream({ engine }: WordStreamProps) {
   const { settings } = useSettings()
-  const { words, typedWords, activeIndex, status } = engine
+  const { words, typedWords, activeIndex, status, switching } = engine
   const windowRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const laneRef = useRef<HTMLSpanElement>(null)
   const caretRef = useRef<HTMLSpanElement>(null)
+  const wordNodesRef = useRef<(HTMLSpanElement | null)[]>([])
+  const lineHeightRef = useRef(0)
   const [resizeTick, setResizeTick] = useState(0)
 
   useEffect(() => {
     const el = windowRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => setResizeTick((t) => t + 1))
+    const observer = new ResizeObserver(() => {
+      lineHeightRef.current = 0
+      setResizeTick((t) => t + 1)
+    })
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
@@ -66,7 +75,10 @@ export default function WordStream({ engine }: WordStreamProps) {
   useEffect(() => {
     let cancelled = false
     document.fonts?.ready.then(() => {
-      if (!cancelled) setResizeTick((t) => t + 1)
+      if (!cancelled) {
+        lineHeightRef.current = 0
+        setResizeTick((t) => t + 1)
+      }
     })
     return () => {
       cancelled = true
@@ -85,60 +97,42 @@ export default function WordStream({ engine }: WordStreamProps) {
       lane.style.opacity = '0'
     }
 
-    const active = track.querySelector<HTMLElement>('.word[data-active="true"]')
+    const active = wordNodesRef.current[activeIndex]
     if (!active) {
       hide()
       return
     }
 
-    const chars = active.querySelectorAll<HTMLElement>('[data-char="true"]')
+    const chars = active.children as HTMLCollectionOf<HTMLElement>
     const typed = typedWords[activeIndex] ?? ''
-    let anchorRect: DOMRect | null = null
-    let anchorHeight = 0
+    const charCount = chars.length
 
-    if (chars.length === 0) {
-      anchorRect = active.getBoundingClientRect()
-      anchorHeight = anchorRect.height
-    } else if (typed.length < chars.length) {
-      const span = chars[typed.length]
-      const node = span.firstChild
-      const spanRect = span.getBoundingClientRect()
-      if (node) {
-        const range = document.createRange()
-        range.setStart(node, 0)
-        range.collapse(true)
-        anchorRect = range.getBoundingClientRect()
-        if (anchorRect.height === 0) anchorRect = spanRect
+    let left = active.offsetLeft
+    let top = active.offsetTop
+    let charWidth = 14
+    let charHeight = active.offsetHeight
+
+    if (charCount > 0) {
+      if (typed.length < charCount) {
+        const span = chars[typed.length]
+        left = active.offsetLeft + span.offsetLeft
+        top = active.offsetTop + span.offsetTop
+        charWidth = span.offsetWidth || charWidth
+        charHeight = span.offsetHeight || charHeight
       } else {
-        anchorRect = spanRect
+        const last = chars[charCount - 1]
+        left = active.offsetLeft + last.offsetLeft + last.offsetWidth
+        top = active.offsetTop + last.offsetTop
+        charWidth = last.offsetWidth || charWidth
+        charHeight = last.offsetHeight || charHeight
       }
-      anchorHeight = spanRect.height
-    } else {
-      const span = chars[chars.length - 1]
-      const node = span.firstChild
-      const spanRect = span.getBoundingClientRect()
-      if (node) {
-        const range = document.createRange()
-        range.setStart(node, node.textContent?.length ?? 0)
-        range.collapse(true)
-        anchorRect = range.getBoundingClientRect()
-        if (anchorRect.height === 0) anchorRect = spanRect
-      } else {
-        anchorRect = spanRect
-      }
-      anchorHeight = spanRect.height
     }
 
-    if (!anchorRect) {
-      hide()
-      return
+    if (!lineHeightRef.current) {
+      lineHeightRef.current = parseFloat(getComputedStyle(win).lineHeight) || charHeight || 36
     }
-
-    const trackRect = track.getBoundingClientRect()
-    const lineHeight = parseFloat(getComputedStyle(win).lineHeight) || anchorHeight || 32
-    const contentTop = anchorRect.top - trackRect.top
-    const contentLeft = anchorRect.left - trackRect.left
-    const lineIndex = Math.round(contentTop / lineHeight)
+    const lineHeight = lineHeightRef.current
+    const lineIndex = Math.round(top / lineHeight)
     const windowLines = Math.max(1, Math.round(win.clientHeight / lineHeight))
     const totalLines = Math.max(1, Math.ceil(track.scrollHeight / lineHeight))
     const nextOffset = totalLines <= windowLines ? 0 : Math.max(0, lineIndex - 1) * lineHeight
@@ -150,38 +144,68 @@ export default function WordStream({ engine }: WordStreamProps) {
     lane.style.height = `${lineHeight}px`
     lane.style.opacity = status === 'finished' ? '0' : '1'
 
-    const underline = settings.caretStyle === 'underline'
-    const caretTop = underline
-      ? contentTop - nextOffset + anchorHeight - 2
-      : contentTop - nextOffset
-    caret.style.transform = `translate3d(${contentLeft}px, ${caretTop}px, 0)`
-    caret.style.height = underline ? '2px' : `${anchorHeight || lineHeight}px`
-    caret.style.opacity = '1'
+    const style = settings.caretStyle
+    const caretTop =
+      style === 'underline'
+        ? top - nextOffset + charHeight - 2
+        : style === 'line' || style === 'comet'
+          ? top - nextOffset + Math.round(charHeight * 0.1)
+          : top - nextOffset + 1
+    const caretHeight =
+      style === 'underline'
+        ? 2.5
+        : style === 'line' || style === 'comet'
+          ? Math.max(18, Math.round(charHeight * 0.8))
+          : Math.max(20, charHeight - 2)
+
+    caret.style.transform = `translate3d(${left}px, ${caretTop}px, 0)`
+    caret.style.height = `${caretHeight}px`
+    if (WIDE_CARETS.has(style)) {
+      caret.style.width = `${Math.max(10, charWidth)}px`
+    } else {
+      caret.style.width = ''
+    }
+    caret.style.opacity = status === 'finished' ? '0' : '1'
   }, [typedWords, activeIndex, words, status, resizeTick, settings.caretStyle])
+
+  const isFreshStart = status === 'idle' && activeIndex === 0 && (typedWords[0] ?? '').length === 0
 
   const caretClass = cn(
     'caret',
-    settings.caretStyle === 'block' && 'block',
-    settings.caretStyle === 'underline' && 'underline',
-    settings.smoothCaret && 'smooth',
-    status !== 'running' && 'blink'
+    `caret-${settings.caretStyle}`,
+    settings.smoothCaret && !isFreshStart && 'smooth',
+    status === 'running' ? 'active' : 'blink'
   )
 
   return (
-    <div ref={windowRef} className="typing-window" aria-label="Typing test">
+    <div
+      ref={windowRef}
+      className={cn('typing-window', status === 'running' && 'is-running')}
+      aria-label="Typing test"
+    >
       <span ref={laneRef} className="focus-lane" aria-hidden="true" />
-      <div ref={trackRef} className={cn('typing-track', settings.blindMode && 'stream-blind')}>
+      <div
+        ref={trackRef}
+        className={cn(
+          'typing-track transition-opacity duration-150',
+          switching && 'opacity-50',
+          settings.blindMode && 'stream-blind'
+        )}
+      >
         {words.map((word, wi) => {
           const typed = typedWords[wi] ?? ''
           const isActive = wi === activeIndex && status !== 'finished'
           const isDone = wi < activeIndex || (wi === activeIndex && status === 'finished')
           return (
             <Word
-              key={`${wi}-${word}`}
+              key={wi}
               word={word}
               typed={typed}
               isActive={isActive}
               isDone={isDone}
+              wordRef={(node) => {
+                wordNodesRef.current[wi] = node
+              }}
             />
           )
         })}

@@ -29,6 +29,7 @@
     "dev": "node scripts/tauri.mjs dev",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/system.test.mjs",
     "publish": "node scripts/publish.mjs",
     "tauri": "node scripts/tauri.mjs",
     "tauri:dev": "node scripts/tauri.mjs dev",

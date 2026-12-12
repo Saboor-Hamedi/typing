@@ -27,64 +27,77 @@ export default function ConfigBar({ onRestart, dim }: ConfigBarProps) {
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center justify-center gap-x-3 gap-y-2 transition-opacity duration-300',
+        'flex min-h-[40px] flex-wrap items-center justify-center gap-x-2 gap-y-1.5 transition-opacity duration-200 lg:flex-nowrap',
         dim ? 'pointer-events-none opacity-0' : 'opacity-100'
       )}
     >
-      <div className="seg">
+      <div className="seg shrink-0">
         {MODES.map((mode) => (
           <button
             key={mode.id}
-            className="pill"
+            type="button"
+            className="pill !px-2.5 !py-1 !text-[11px]"
             data-active={settings.mode === mode.id}
-            onClick={() => update({ mode: mode.id })}
+            onClick={(event) => {
+              update({ mode: mode.id })
+              event.currentTarget.blur()
+            }}
           >
             {mode.label}
           </button>
         ))}
       </div>
 
-      <span className="hidden h-4 w-px bg-line sm:block" />
-
-      {settings.mode === 'time' && (
-        <div className="flex items-center gap-1">
-          {TIME_LIMITS.map((limit) => (
-            <button
-              key={limit}
-              className="pill"
-              data-active={settings.timeLimit === limit}
-              onClick={() => update({ timeLimit: limit })}
-            >
-              {limit}s
-            </button>
-          ))}
-        </div>
+      {settings.mode !== 'quote' && (
+        <>
+          <span className="hidden h-4 w-px shrink-0 bg-line sm:block" />
+          <div className="flex shrink-0 items-center gap-0.5">
+            {settings.mode === 'time'
+              ? TIME_LIMITS.map((limit) => (
+                  <button
+                    key={limit}
+                    type="button"
+                    className="pill tnum !px-2.5 !py-1 !text-[11px]"
+                    data-active={settings.timeLimit === limit}
+                    onClick={(event) => {
+                      update({ timeLimit: limit })
+                      event.currentTarget.blur()
+                    }}
+                  >
+                    {limit}s
+                  </button>
+                ))
+              : WORD_LIMITS.map((limit) => (
+                  <button
+                    key={limit}
+                    type="button"
+                    className="pill tnum !px-2.5 !py-1 !text-[11px]"
+                    data-active={settings.wordLimit === limit}
+                    onClick={(event) => {
+                      update({ wordLimit: limit })
+                      event.currentTarget.blur()
+                    }}
+                  >
+                    {limit}
+                  </button>
+                ))}
+          </div>
+        </>
       )}
 
-      {settings.mode === 'words' && (
-        <div className="flex items-center gap-1">
-          {WORD_LIMITS.map((limit) => (
-            <button
-              key={limit}
-              className="pill"
-              data-active={settings.wordLimit === limit}
-              onClick={() => update({ wordLimit: limit })}
-            >
-              {limit}
-            </button>
-          ))}
-        </div>
-      )}
+      <span className="hidden h-4 w-px shrink-0 bg-line sm:block" />
 
-      <span className="hidden h-4 w-px bg-line sm:block" />
-
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-0.5">
         {DIFFICULTIES.map((diff) => (
           <button
             key={diff.id}
-            className="pill"
+            type="button"
+            className="pill !px-2.5 !py-1 !text-[11px]"
             data-active={settings.difficulty === diff.id}
-            onClick={() => update({ difficulty: diff.id })}
+            onClick={(event) => {
+              update({ difficulty: diff.id })
+              event.currentTarget.blur()
+            }}
           >
             {diff.label}
           </button>
@@ -93,19 +106,27 @@ export default function ConfigBar({ onRestart, dim }: ConfigBarProps) {
 
       {settings.mode !== 'quote' && (
         <>
-          <span className="hidden h-4 w-px bg-line sm:block" />
-          <div className="flex items-center gap-1">
+          <span className="hidden h-4 w-px shrink-0 bg-line sm:block" />
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
-              className="pill"
+              type="button"
+              className="pill !px-2.5 !py-1 !text-[11px]"
               data-active={settings.punctuation}
-              onClick={() => update({ punctuation: !settings.punctuation })}
+              onClick={(event) => {
+                update({ punctuation: !settings.punctuation })
+                event.currentTarget.blur()
+              }}
             >
               punctuation
             </button>
             <button
-              className="pill"
+              type="button"
+              className="pill !px-2.5 !py-1 !text-[11px]"
               data-active={settings.numbers}
-              onClick={() => update({ numbers: !settings.numbers })}
+              onClick={(event) => {
+                update({ numbers: !settings.numbers })
+                event.currentTarget.blur()
+              }}
             >
               numbers
             </button>
@@ -114,12 +135,16 @@ export default function ConfigBar({ onRestart, dim }: ConfigBarProps) {
       )}
 
       <button
-        className="icon-btn ml-1"
-        onClick={onRestart}
+        type="button"
+        className="icon-btn ml-0.5 shrink-0"
+        onClick={(event) => {
+          onRestart()
+          event.currentTarget.blur()
+        }}
         title="Restart test (Tab)"
         aria-label="Restart test"
       >
-        <RotateCcw size={16} />
+        <RotateCcw size={15} />
       </button>
     </div>
   )

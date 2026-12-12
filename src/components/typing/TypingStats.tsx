@@ -34,17 +34,18 @@ function Stat({
 
 export default function TypingStats({ engine }: { engine: TypingEngine }) {
   const { settings } = useSettings()
-  const isTime = settings.mode === 'time'
+  const isTime = engine.mode === 'time'
   const progressValue = isTime
     ? formatTime(engine.timeLeft)
     : `${engine.progress.done}/${engine.progress.total}`
   const ratio = isTime
-    ? engine.elapsed / Math.max(1, settings.timeLimit)
+    ? engine.elapsed / Math.max(1, engine.timeLimit)
     : engine.progress.done / Math.max(1, engine.progress.total)
+  const pct = Math.min(100, Math.max(0, ratio * 100))
 
   return (
-    <div className="mt-10">
-      <div className="flex flex-wrap items-end gap-x-10 gap-y-5">
+    <div className="mt-9">
+      <div className="grid grid-cols-2 items-end gap-x-8 gap-y-5 sm:grid-cols-4">
         {settings.liveWpm ? (
           <Stat label="wpm" value={engine.wpm} accent big />
         ) : (
@@ -55,10 +56,10 @@ export default function TypingStats({ engine }: { engine: TypingEngine }) {
         <Stat label="errors" value={engine.errors} />
       </div>
 
-      <div className="mt-6 h-[2px] w-full overflow-hidden rounded-full bg-line/40">
+      <div className="mt-6 h-[3px] w-full overflow-hidden rounded-full bg-line/40">
         <div
-          className="h-full rounded-full bg-accent/80 transition-[width] duration-200 ease-out"
-          style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%` }}
+          className="h-full rounded-full bg-gradient-to-r from-accent/70 to-accent shadow-[0_0_12px_color-mix(in_srgb,var(--c-accent)_45%,transparent)] transition-[width] duration-150 ease-out"
+          style={{ width: `${pct}%` }}
         />
       </div>
     </div>

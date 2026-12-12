@@ -89,8 +89,9 @@ export function getLevel(level: number): LevelDefinition {
 }
 
 export function levelImageSrc(imageName: string): string {
-  const safe = imageName.replace(/[^a-zA-Z0-9._-]/g, '')
-  return `${import.meta.env.BASE_URL}level-pics/${safe}`
+  const safe = imageName.replace(/[^a-zA-Z0-9._-]/g, '').replace(/^\.+/, '')
+  const base = import.meta.env?.BASE_URL ?? '/'
+  return `${base}level-pics/${safe}`
 }
 
 export function levelTier(level: number): string {

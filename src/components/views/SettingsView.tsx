@@ -1,11 +1,20 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { BookOpen, Check, Monitor, RefreshCw, Sparkles, Volume2 } from 'lucide-react'
+import { BookOpen, Check, Monitor, RefreshCw, Sparkles, Trash2, Volume2 } from 'lucide-react'
 import { useSettings } from '../../context/SettingsContext'
+import { CARET_STYLES } from '../../lib/carets'
 import { THEMES } from '../../lib/themes'
-import { clearHistory, getQuoteCount, importGutenbergQuotes, isTauri } from '../../lib/api'
+import {
+  clearHistory,
+  getLibraryCounts,
+  importGutenbergQuotes,
+  isTauri,
+  resetQuoteLibrary,
+  type LibraryCounts
+} from '../../lib/api'
 import { playClick } from '../../lib/sound'
 import { cn } from '../../lib/utils'
-import type { CaretStyle, Difficulty } from '../../types'
+import CaretPreview from '../typing/CaretPreview'
+import type { Difficulty } from '../../types'
 
 function Section({
   title,
@@ -17,7 +26,7 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section className="rounded-2xl bg-elevated/15 p-5">
+    <section className="rounded-2xl border border-line/50 bg-surface/75 p-5">
       <header className="mb-4">
         <h2 className="text-sm font-semibold text-text">{title}</h2>
         {subtitle && <p className="mt-1 text-[11px] text-sub">{subtitle}</p>}
@@ -68,12 +77,6 @@ function Toggle({
   )
 }
 
-const CARET_STYLES: { id: CaretStyle; label: string }[] = [
-  { id: 'line', label: 'Line' },
-  { id: 'block', label: 'Block' },
-  { id: 'underline', label: 'Underline' }
-]
-
 const DIFFICULTIES: { id: Difficulty; label: string }[] = [
   { id: 'mixed', label: 'Mixed' },
   { id: 'beginner', label: 'Beginner' },
@@ -84,14 +87,15 @@ const DIFFICULTIES: { id: Difficulty; label: string }[] = [
 export default function SettingsView() {
   const { settings, update, reset } = useSettings()
   const [status, setStatus] = useState('')
-  const [quoteCount, setQuoteCount] = useState<number | null>(null)
+  const [counts, setCounts] = useState<LibraryCounts | null>(null)
   const [syncing, setSyncing] = useState(false)
+  const [resettingLibrary, setResettingLibrary] = useState(false)
 
   useEffect(() => {
     let cancelled = false
-    getQuoteCount()
-      .then((count) => {
-        if (!cancelled) setQuoteCount(count)
+    getLibraryCounts()
+      .then((next) => {
+        if (!cancelled) setCounts(next)
       })
       .catch(() => undefined)
     return () => {
@@ -109,19 +113,47 @@ export default function SettingsView() {
   const handleGutenbergSync = async () => {
     if (syncing) return
     setSyncing(true)
-    setStatus('Reaching Project Gutenberg...')
+    setStatus('Fetching up to 500 clean lowercase entries per mode from Project Gutenberg...')
     try {
-      const result = await importGutenbergQuotes(60)
-      setQuoteCount(result.total)
+      const result = await importGutenbergQuotes(500)
+      setCounts({
+        time: result.time_total,
+        words: result.words_total,
+        quotes: result.quotes_total
+      })
       setStatus(
         result.imported > 0
-          ? `Imported ${result.imported} new quotes · ${result.total} saved locally.`
-          : `Library is already up to date · ${result.total} quotes.`
+          ? `Imported +${result.time_imported} time · +${result.words_imported} words · +${result.quotes_imported} quotes.`
+          : `Library is already up to date (${result.time_total} time · ${result.words_total} words · ${result.quotes_total} quotes).`
       )
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Project Gutenberg import failed.')
     } finally {
       setSyncing(false)
+    }
+  }
+
+  const handleResetLibrary = async () => {
+    if (resettingLibrary) return
+    if (
+      !window.confirm(
+        'Reset all saved time, word, and quote pools back to the built-in clean lowercase library?'
+      )
+    ) {
+      return
+    }
+    setResettingLibrary(true)
+    setStatus('Rebuilding the clean lowercase library...')
+    try {
+      const next = await resetQuoteLibrary()
+      setCounts(next)
+      setStatus(
+        `Clean library restored · ${next.time} time · ${next.words} words · ${next.quotes} quotes.`
+      )
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not reset the text library.')
+    } finally {
+      setResettingLibrary(false)
     }
   }
 
@@ -177,18 +209,33 @@ export default function SettingsView() {
 
         <Section title="Typing feel" subtitle="Caret and feedback.">
           <div className="rounded-xl bg-elevated/25 px-4 py-3">
-            <div className="mb-2 text-xs font-medium text-text">Caret style</div>
-            <div className="seg w-full">
-              {CARET_STYLES.map((style) => (
-                <button
-                  key={style.id}
-                  className="pill flex-1 justify-center"
-                  data-active={settings.caretStyle === style.id}
-                  onClick={() => update({ caretStyle: style.id })}
-                >
-                  {style.label}
-                </button>
-              ))}
+            <div className="mb-2.5 flex items-center justify-between">
+              <span className="text-xs font-medium text-text">Caret style</span>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
+                {CARET_STYLES.find((s) => s.id === settings.caretStyle)?.label ?? 'Beam'}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {CARET_STYLES.map((style) => {
+                const active = settings.caretStyle === style.id
+                return (
+                  <button
+                    key={style.id}
+                    type="button"
+                    onClick={() => update({ caretStyle: style.id })}
+                    className={cn(
+                      'flex flex-col items-center gap-1 rounded-xl border px-2.5 py-2.5 transition-all',
+                      active
+                        ? 'border-accent/60 bg-accent-soft text-accent'
+                        : 'border-line/50 bg-bg/35 text-sub hover:border-line hover:text-text'
+                    )}
+                  >
+                    <CaretPreview style={style.id} />
+                    <span className="text-[11px] font-semibold">{style.label}</span>
+                    <span className="text-[9px] text-faint">{style.hint}</span>
+                  </button>
+                )
+              })}
             </div>
           </div>
           <Toggle
@@ -281,34 +328,66 @@ export default function SettingsView() {
         </Section>
 
         <Section
-          title="Quote library"
-          subtitle="Real prose from Project Gutenberg, saved in your local database."
+          title="Text library"
+          subtitle="Clean lowercase pools for Time, Words, and Quote modes — sync 500 each from Gutenberg."
         >
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: 'Time', value: counts?.time },
+              { label: 'Words', value: counts?.words },
+              { label: 'Quotes', value: counts?.quotes }
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-xl border border-line/45 bg-elevated/25 px-3 py-2.5 text-center"
+              >
+                <div className="tnum text-base font-semibold text-accent">
+                  {item.value === undefined ? '—' : item.value.toLocaleString()}
+                </div>
+                <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-sub">
+                  {item.label}
+                </div>
+              </div>
+            ))}
+          </div>
           <div className="flex items-center justify-between gap-3 rounded-xl bg-elevated/25 px-4 py-3">
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-soft text-accent">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
                 <BookOpen size={16} />
               </span>
               <div>
-                <div className="text-xs font-medium text-text">Project Gutenberg</div>
+                <div className="text-xs font-medium text-text">Project Gutenberg sync</div>
                 <div className="text-[11px] text-sub">
-                  {quoteCount === null ? 'Counting quotes…' : `${quoteCount} quotes saved locally`}
+                  Fetches 500 clean lowercase items for each mode
                 </div>
               </div>
             </div>
             <button
-              className="btn btn-accent"
-              disabled={syncing || !isTauri()}
+              className="btn btn-accent shrink-0"
+              disabled={syncing || resettingLibrary || !isTauri()}
               onClick={() => void handleGutenbergSync()}
-              title={isTauri() ? 'Fetch new quotes' : 'Only available in the desktop app'}
+              title={
+                isTauri()
+                  ? 'Fetch up to 500 clean lowercase items for Time, Words, and Quotes'
+                  : 'Only available in the desktop app'
+              }
             >
               <RefreshCw size={14} className={syncing ? 'animate-spin' : undefined} />
-              {syncing ? 'Syncing' : 'Sync'}
+              {syncing ? 'Syncing' : 'Sync 500 each'}
             </button>
           </div>
+          <button
+            className="btn justify-start text-sub"
+            disabled={resettingLibrary || syncing || !isTauri()}
+            onClick={() => void handleResetLibrary()}
+            title="Reset saved pools and restore the built-in clean lowercase texts"
+          >
+            <Trash2 size={14} />
+            {resettingLibrary ? 'Rebuilding library…' : 'Reset & reseed clean texts'}
+          </button>
           <p className="text-[11px] text-faint">
-            Quotes are fetched from the Gutenberg catalog and stored in SQLite. Word tests always
-            stay offline.
+            All time, word, and quote texts stay clean lowercase by default. Press Caps Lock while
+            typing to switch into capitalized mode.
           </p>
           {status && <p className="text-[11px] text-accent">{status}</p>}
         </Section>

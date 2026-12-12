@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode
 } from 'react'
@@ -16,6 +17,7 @@ interface LevelProgressValue {
   levels: LevelRecord[] | null
   loading: boolean
   byLevel: Map<number, LevelRecord>
+  tamperedLevels: number[]
   completedCount: number
   remainingCount: number
   progress: number
@@ -27,6 +29,7 @@ interface LevelProgressValue {
 }
 
 const LevelProgressContext = createContext<LevelProgressValue | null>(null)
+const preloadedImages = new Set<string>()
 
 function emptyRecord(level: number): LevelRecord {
   return {
@@ -35,7 +38,8 @@ function emptyRecord(level: number): LevelRecord {
     best_wpm: 0,
     best_accuracy: 0,
     attempts: 0,
-    completed_at: null
+    completed_at: null,
+    tampered: false
   }
 }
 
@@ -57,12 +61,23 @@ function replaceRecord(levels: LevelRecord[], record: LevelRecord): LevelRecord[
 export function LevelProgressProvider({ children }: { children: ReactNode }) {
   const [levels, setLevels] = useState<LevelRecord[] | null>(null)
   const [loading, setLoading] = useState(false)
+  const levelsRef = useRef<LevelRecord[] | null>(null)
+  levelsRef.current = levels
 
   const refresh = useCallback(async () => {
     setLoading(true)
     try {
       const next = await getLevels()
       setLevels(next)
+      const tampered = next.filter((item) => item.tampered).map((item) => item.level)
+      if (tampered.length > 0) {
+        emitIssue({
+          level: 'error',
+          message: `Level integrity check failed for level${tampered.length > 1 ? 's' : ''} ${tampered.join(', ')}.`,
+          source: 'levels',
+          detail: 'Encrypted level records failed AES-GCM authentication and were locked.'
+        })
+      }
     } catch (error) {
       setLevels((previous) => previous ?? LEVELS.map((level) => emptyRecord(level.level)))
       emitIssue({
@@ -85,14 +100,22 @@ export function LevelProgressProvider({ children }: { children: ReactNode }) {
     [levels]
   )
 
+  const tamperedLevels = useMemo(
+    () => (levels ?? []).filter((record) => record.tampered).map((record) => record.level),
+    [levels]
+  )
+
   const completedCount = useMemo(
-    () => (levels ?? []).filter((record) => record.completed_at).length,
+    () => (levels ?? []).filter((record) => record.completed_at && !record.tampered).length,
     [levels]
   )
 
   const currentLevel = useMemo(
     () =>
-      LEVELS.find((level) => !byLevel.get(level.level)?.completed_at) ?? LEVELS[LEVEL_COUNT - 1],
+      LEVELS.find((level) => {
+        const record = byLevel.get(level.level)
+        return !record?.completed_at || Boolean(record.tampered)
+      }) ?? LEVELS[LEVEL_COUNT - 1],
     [byLevel]
   )
 
@@ -100,41 +123,44 @@ export function LevelProgressProvider({ children }: { children: ReactNode }) {
     for (let offset = 0; offset < 3; offset += 1) {
       const level = LEVELS[currentLevel.level - 1 + offset]
       if (!level) continue
+      const src = levelImageSrc(level.imageName)
+      if (preloadedImages.has(src)) continue
+      preloadedImages.add(src)
       const image = new Image()
       image.decoding = 'async'
-      image.src = levelImageSrc(level.imageName)
+      image.src = src
     }
   }, [currentLevel])
 
-  const recordAttempt = useCallback(
-    async (attempt: LevelAttempt) => {
-      const previousRecord = byLevel.get(attempt.level)
-      const optimistic = applyAttempt(previousRecord, attempt)
+  const recordAttempt = useCallback(async (attempt: LevelAttempt) => {
+    const previousSnapshot = levelsRef.current
+    const previousRecord = previousSnapshot?.find((item) => item.level === attempt.level)
+    const optimistic = applyAttempt(previousRecord, attempt)
 
+    setLevels((previous) => {
+      const base = previous ?? LEVELS.map((level) => emptyRecord(level.level))
+      return replaceRecord(base, optimistic)
+    })
+
+    try {
+      const saved = await saveLevelAttempt(attempt)
       setLevels((previous) => {
         const base = previous ?? LEVELS.map((level) => emptyRecord(level.level))
-        return replaceRecord(base, optimistic)
+        return replaceRecord(base, saved)
       })
-
-      try {
-        const saved = await saveLevelAttempt(attempt)
-        setLevels((previous) => {
-          const base = previous ?? LEVELS.map((level) => emptyRecord(level.level))
-          return replaceRecord(base, saved)
-        })
-        return saved
-      } catch (error) {
-        emitIssue({
-          level: 'warning',
-          message: 'Level progress could not be saved.',
-          source: 'levels',
-          detail: error instanceof Error ? error.stack : String(error)
-        })
-        return optimistic
-      }
-    },
-    [byLevel]
-  )
+      return saved
+    } catch (error) {
+      // Roll back optimistic state whenever the encrypted backend rejects the attempt.
+      setLevels(previousSnapshot)
+      emitIssue({
+        level: 'warning',
+        message: 'Level progress could not be saved.',
+        source: 'levels',
+        detail: error instanceof Error ? error.message : String(error)
+      })
+      throw error
+    }
+  }, [])
 
   const getRecord = useCallback((level: number) => byLevel.get(level), [byLevel])
 
@@ -143,6 +169,7 @@ export function LevelProgressProvider({ children }: { children: ReactNode }) {
       levels,
       loading,
       byLevel,
+      tamperedLevels,
       completedCount,
       remainingCount: LEVEL_COUNT - completedCount,
       progress: Math.round((completedCount / LEVEL_COUNT) * 100),
@@ -152,7 +179,17 @@ export function LevelProgressProvider({ children }: { children: ReactNode }) {
       recordAttempt,
       refresh
     }),
-    [levels, loading, byLevel, completedCount, currentLevel, getRecord, recordAttempt, refresh]
+    [
+      levels,
+      loading,
+      byLevel,
+      tamperedLevels,
+      completedCount,
+      currentLevel,
+      getRecord,
+      recordAttempt,
+      refresh
+    ]
   )
 
   return <LevelProgressContext.Provider value={value}>{children}</LevelProgressContext.Provider>

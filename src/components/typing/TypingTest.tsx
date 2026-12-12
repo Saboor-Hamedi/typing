@@ -1,13 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, Eye, EyeOff, Target, Volume1, Volume2, VolumeX, X } from 'lucide-react'
+import {
+  ArrowRight,
+  Check,
+  Eye,
+  EyeOff,
+  Target,
+  TextCursor,
+  Volume1,
+  Volume2,
+  VolumeX,
+  X
+} from 'lucide-react'
 import { useLevelProgress } from '../../context/LevelProgressContext'
 import { useSettings } from '../../context/SettingsContext'
 import { useTypingEngine } from '../../hooks/useTypingEngine'
 import { isTauri } from '../../lib/api'
+import { CARET_STYLES } from '../../lib/carets'
 import { LEVEL_COUNT, getLevel, levelTier, type LevelDefinition } from '../../lib/levels'
 import { playClick } from '../../lib/sound'
 import { cn } from '../../lib/utils'
 import LevelArt from '../levels/LevelArt'
+import CaretPreview from './CaretPreview'
 import ConfigBar from './ConfigBar'
 import WordStream from './WordStream'
 import TypingStats from './TypingStats'
@@ -18,6 +31,7 @@ interface TypingTestProps {
   level?: LevelDefinition | null
   onExitLevel?: () => void
   onStartLevel?: (level: LevelDefinition) => void
+  zen?: boolean
 }
 
 function LoadingStream() {
@@ -48,20 +62,24 @@ function LevelObjective({
   onNext?: () => void
 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-center gap-3 rounded-xl border border-line/50 bg-elevated/20 p-2.5">
-      <LevelArt level={level} className="h-12 w-12 shrink-0 overflow-hidden rounded-lg" />
+    <div className="mb-8 flex flex-wrap items-center gap-3.5 rounded-2xl border border-line/60 bg-surface/80 p-3">
+      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl ring-1 ring-line/60">
+        <LevelArt level={level} eager />
+      </div>
       <div className="min-w-0 flex-1">
         <div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-accent">
           level {level.level} · {levelTier(level.level)}
         </div>
-        <div className="truncate text-[12px] font-semibold text-text">{level.name}</div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-sub">
-          <span>{level.difficulty}</span>
-          <span className="text-faint">·</span>
-          <span>{level.wordCount} words</span>
-          <span className="text-faint">·</span>
-          <span className="inline-flex items-center gap-1 text-sub">
-            <Target size={12} /> {level.targetWpm} wpm / {level.targetAccuracy}%
+        <div className="mt-0.5 truncate text-[13px] font-semibold text-text">{level.name}</div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-medium text-sub">
+          <span className="rounded-full border border-line/60 bg-elevated/40 px-2 py-0.5 capitalize">
+            {level.difficulty}
+          </span>
+          <span className="tnum rounded-full border border-line/60 bg-elevated/40 px-2 py-0.5">
+            {level.wordCount} words
+          </span>
+          <span className="tnum inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-soft px-2.5 py-0.5 text-accent">
+            <Target size={11} /> Goal {level.targetWpm} wpm · {level.targetAccuracy}%
           </span>
         </div>
       </div>
@@ -100,7 +118,8 @@ export default function TypingTest({
   onNavigateHistory,
   level,
   onExitLevel,
-  onStartLevel
+  onStartLevel,
+  zen = false
 }: TypingTestProps) {
   const { settings, update } = useSettings()
   const { recordAttempt } = useLevelProgress()
@@ -119,8 +138,10 @@ export default function TypingTest({
   )
   const inputRef = useRef<HTMLInputElement>(null)
   const volumeRef = useRef<HTMLDivElement>(null)
+  const caretRef = useRef<HTMLDivElement>(null)
   const savedLevelResult = useRef<object | null>(null)
   const [volumeOpen, setVolumeOpen] = useState(false)
+  const [caretOpen, setCaretOpen] = useState(false)
   const [levelOutcome, setLevelOutcome] = useState<{ passed: boolean } | null>(null)
   const finished = engine.status === 'finished' && !!engine.result
 
@@ -141,8 +162,15 @@ export default function TypingTest({
   }, [focusTyping])
 
   useEffect(() => {
-    if (engine.loading) focusTyping()
-  }, [engine.loading, focusTyping])
+    if (zen) focusTyping()
+  }, [zen, focusTyping])
+
+  useEffect(() => {
+    if (zen) {
+      setVolumeOpen(false)
+      setCaretOpen(false)
+    }
+  }, [zen])
 
   useEffect(() => {
     savedLevelResult.current = null
@@ -170,17 +198,27 @@ export default function TypingTest({
       accuracy: result.accuracy,
       passed
     })
-      .then(() => setLevelOutcome({ passed }))
-      .catch(() => setLevelOutcome({ passed }))
+      .then((saved) => {
+        const verifiedPassed =
+          Boolean(saved.completed_at) &&
+          result.wpm >= level.targetWpm &&
+          result.accuracy >= level.targetAccuracy
+        setLevelOutcome({ passed: verifiedPassed })
+      })
+      .catch(() => setLevelOutcome({ passed: false }))
   }, [engine.result, engine.status, level, recordAttempt])
 
   useEffect(() => {
-    if (!volumeOpen) return
+    if (!volumeOpen && !caretOpen) return
     const onPointerDown = (event: PointerEvent) => {
-      if (!volumeRef.current?.contains(event.target as Node)) setVolumeOpen(false)
+      if (volumeOpen && !volumeRef.current?.contains(event.target as Node)) setVolumeOpen(false)
+      if (caretOpen && !caretRef.current?.contains(event.target as Node)) setCaretOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setVolumeOpen(false)
+      if (event.key === 'Escape') {
+        setVolumeOpen(false)
+        setCaretOpen(false)
+      }
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -188,7 +226,7 @@ export default function TypingTest({
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [volumeOpen])
+  }, [volumeOpen, caretOpen])
 
   const previewVolume = (value: number) => {
     if (settings.sound) playClick('key', value)
@@ -200,7 +238,11 @@ export default function TypingTest({
   }, [engine.restart, focusTyping])
 
   return (
-    <div className="relative mx-auto flex w-full max-w-[940px] flex-col">
+    <div
+      className={`relative mx-auto flex w-full flex-col ${
+        zen ? 'max-w-[1100px]' : 'max-w-[940px]'
+      }`}
+    >
       <input
         ref={inputRef}
         aria-hidden="true"
@@ -214,174 +256,282 @@ export default function TypingTest({
         className="pointer-events-none absolute left-1/2 top-0 h-px w-px -translate-x-1/2 opacity-0"
       />
 
-      <div className="relative mb-5 flex items-center justify-center gap-3 text-[10px] font-medium uppercase tracking-[0.22em] text-faint">
-        <span className="h-px w-8 bg-gradient-to-r from-transparent to-line" />
-        <span className="flex items-center gap-2">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              engine.status === 'running' ? 'animate-pulse bg-accent' : 'bg-faint/50'
-            }`}
-          />
-          {level ? (
-            <>
-              level {level.level} · {level.difficulty} · {level.wordCount} words
-            </>
-          ) : (
-            <>
-              {settings.mode} · {settings.difficulty} ·{' '}
-              {settings.mode === 'time'
-                ? `${settings.timeLimit}s`
-                : settings.mode === 'words'
-                  ? `${settings.wordLimit} words`
-                  : 'quote'}
-            </>
-          )}
-        </span>
-        <span className="h-px w-8 bg-gradient-to-l from-transparent to-line" />
-        {settings.liveWpm && (
-          <span className="absolute right-0 top-1/2 hidden -translate-y-1/2 items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[9px] font-semibold tracking-[0.14em] text-accent sm:flex">
-            <span
-              className={`h-1 w-1 rounded-full ${
-                engine.status === 'running' ? 'animate-pulse bg-accent' : 'bg-accent/40'
-              }`}
-            />
-            <span className="tnum text-[10px]">{engine.wpm}</span>
-            wpm
-          </span>
-        )}
-      </div>
+      {!zen && (
+        <>
+          <div className="relative mb-5 flex h-7 items-center justify-center gap-3 text-[10px] font-medium uppercase tracking-[0.22em] text-faint">
+            <span className="h-px w-8 bg-gradient-to-r from-transparent to-line" />
+            <span className="flex items-center gap-2">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  engine.status === 'running' ? 'animate-pulse bg-accent' : 'bg-faint/50'
+                }`}
+              />
+              {level ? (
+                <>
+                  level {level.level} · {level.difficulty} · {level.wordCount} words
+                </>
+              ) : (
+                <>
+                  {settings.mode} · {settings.difficulty} ·{' '}
+                  {settings.mode === 'time'
+                    ? `${settings.timeLimit}s`
+                    : settings.mode === 'words'
+                      ? `${settings.wordLimit} words`
+                      : 'quote'}
+                </>
+              )}
+            </span>
+            <span className="h-px w-8 bg-gradient-to-l from-transparent to-line" />
+            <div className="absolute right-0 top-1/2 hidden -translate-y-1/2 items-center gap-2 sm:flex">
+              {engine.capsLock && (
+                <span className="flex items-center gap-1 rounded-full border border-accent/40 bg-accent px-2.5 py-0.5 text-[9px] font-bold tracking-[0.14em] text-black">
+                  CAPS · SENTENCE
+                </span>
+              )}
+              {settings.liveWpm && (
+                <span className="flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[9px] font-semibold tracking-[0.14em] text-accent">
+                  <span
+                    className={`h-1 w-1 rounded-full ${
+                      engine.status === 'running' ? 'animate-pulse bg-accent' : 'bg-accent/40'
+                    }`}
+                  />
+                  <span className="tnum text-[10px]">{engine.wpm}</span>
+                  wpm
+                </span>
+              )}
+            </div>
+          </div>
 
-      {level ? (
-        <LevelObjective
-          level={level}
-          outcome={levelOutcome}
-          onExit={onExitLevel}
-          onNext={() => onStartLevel?.(getLevel(level.level + 1))}
-        />
-      ) : (
-        <div className="mb-9 flex justify-center">
-          <ConfigBar onRestart={restart} dim={engine.status === 'running'} />
-        </div>
+          {level ? (
+            <LevelObjective
+              level={level}
+              outcome={levelOutcome}
+              onExit={onExitLevel}
+              onNext={() => onStartLevel?.(getLevel(level.level + 1))}
+            />
+          ) : (
+            <div className="mb-8 flex min-h-[44px] items-center justify-center">
+              <ConfigBar onRestart={restart} dim={engine.status === 'running'} />
+            </div>
+          )}
+        </>
       )}
 
       {finished && engine.result ? (
         <ResultsPanel result={engine.result} onRestart={restart} onHistory={onNavigateHistory} />
       ) : (
         <>
-          <div className="relative cursor-text" onClick={focusTyping}>
+          <div
+            className="typing-canvas cursor-text"
+            data-running={engine.status === 'running'}
+            onClick={focusTyping}
+          >
             <div className="typing-spotlight" />
             {engine.loading ? <LoadingStream /> : <WordStream engine={engine} />}
           </div>
 
-          <TypingStats engine={engine} />
+          {!zen && <TypingStats engine={engine} />}
 
-          <div className="mt-5 flex items-center justify-between text-[11px] text-faint">
-            <span>
-              <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">tab</kbd> restart
-              <span className="mx-2 opacity-40">·</span>
-              <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">esc</kbd> finish
-            </span>
-            <div className="flex items-center gap-1">
-              <div ref={volumeRef} className="relative">
+          {!zen && (
+            <div className="mt-5 flex items-center justify-between text-[11px] text-faint">
+              <span>
+                <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">tab</kbd> restart
+                <span className="mx-2 opacity-40">·</span>
+                <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">esc</kbd> finish
+                <span className="mx-2 opacity-40">·</span>
+                <kbd
+                  className={cn(
+                    'rounded px-1.5 py-0.5 transition-colors',
+                    engine.capsLock ? 'bg-accent font-semibold text-black' : 'bg-elevated/60 text-sub'
+                  )}
+                >
+                  caps
+                </kbd>{' '}
+                {engine.capsLock ? 'sentence case' : 'capitalize'}
+                <span className="mx-2 opacity-40">·</span>
+                <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">ctrl .</kbd> zen
+              </span>
+              <div className="flex items-center gap-1">
+                <div ref={caretRef} className="relative">
+                  <button
+                    className={cn(
+                      'icon-btn',
+                      caretOpen && 'border-accent/40 bg-accent-soft text-accent'
+                    )}
+                    title={`Caret style · ${
+                      CARET_STYLES.find((c) => c.id === settings.caretStyle)?.label ?? 'Beam'
+                    }`}
+                    aria-label="Caret style"
+                    aria-expanded={caretOpen}
+                    onClick={() => {
+                      setVolumeOpen(false)
+                      setCaretOpen((open) => !open)
+                    }}
+                  >
+                    <TextCursor size={15} />
+                  </button>
+
+                  {caretOpen && (
+                    <div
+                      role="dialog"
+                      aria-label="Caret style"
+                      className="pop-in absolute bottom-full right-0 z-30 mb-2 w-72 rounded-2xl border border-line/80 bg-surface/95 p-3 shadow-2xl shadow-black/50 backdrop-blur-xl"
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-faint">
+                        <span>Caret style</span>
+                        <span className="text-accent">
+                          {CARET_STYLES.find((c) => c.id === settings.caretStyle)?.label}
+                        </span>
+                      </div>
+
+                      <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                        {CARET_STYLES.map((item) => {
+                          const active = settings.caretStyle === item.id
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                update({ caretStyle: item.id })
+                                focusTyping()
+                              }}
+                              className={cn(
+                                'flex flex-col items-center gap-1 rounded-xl border px-2 py-2 transition-all',
+                                active
+                                  ? 'border-accent/60 bg-accent-soft text-accent'
+                                  : 'border-line/50 bg-elevated/30 text-sub hover:border-line hover:text-text'
+                              )}
+                            >
+                              <CaretPreview style={item.id} />
+                              <span className="text-[10px] font-semibold">{item.label}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      <div className="mt-2.5 flex items-center justify-between border-t border-line/40 pt-2.5">
+                        <span className="text-[11px] text-sub">Smooth glide</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            update({ smoothCaret: !settings.smoothCaret })
+                            focusTyping()
+                          }}
+                          className={cn(
+                            'rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition-colors',
+                            settings.smoothCaret
+                              ? 'bg-accent text-black'
+                              : 'border border-line bg-elevated text-sub'
+                          )}
+                        >
+                          {settings.smoothCaret ? 'On' : 'Instant'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div ref={volumeRef} className="relative">
+                  <button
+                    className="icon-btn"
+                    title={
+                      settings.sound ? `Key sounds · ${settings.soundVolume}%` : 'Key sounds muted'
+                    }
+                    aria-label="Key sound volume"
+                    aria-expanded={volumeOpen}
+                    onClick={() => {
+                      const nextOpen = !volumeOpen
+                      setVolumeOpen(nextOpen)
+                      if (nextOpen) {
+                        if (!settings.sound) update({ sound: true })
+                        playClick('key', settings.soundVolume)
+                      }
+                    }}
+                  >
+                    {settings.sound ? (
+                      settings.soundVolume <= 60 ? (
+                        <Volume1 size={15} />
+                      ) : (
+                        <Volume2 size={15} />
+                      )
+                    ) : (
+                      <VolumeX size={15} />
+                    )}
+                  </button>
+
+                  {volumeOpen && (
+                    <div
+                      role="dialog"
+                      aria-label="Key sound volume"
+                      className="absolute bottom-full right-0 z-30 mb-2 w-60 rounded-xl border border-line/80 bg-elevated/95 p-3 shadow-2xl shadow-black/40 backdrop-blur"
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-faint">
+                        <span>Key volume</span>
+                        <span className="tnum text-accent">{settings.soundVolume}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={300}
+                        step={5}
+                        value={settings.soundVolume}
+                        aria-label="Key sound volume"
+                        onChange={(event) => {
+                          const next = Number(event.target.value)
+                          update({ soundVolume: next })
+                          previewVolume(next)
+                        }}
+                        className="volume-slider mt-3 w-full"
+                        style={{
+                          background: `linear-gradient(to right, var(--c-accent) ${Math.min(
+                            100,
+                            settings.soundVolume / 3
+                          )}%, var(--c-line) ${Math.min(100, settings.soundVolume / 3)}%)`
+                        }}
+                      />
+                      <div className="mt-1.5 flex justify-between text-[9px] text-faint">
+                        <span>quiet</span>
+                        <span>300%</span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between border-t border-line/40 pt-2.5">
+                        <button
+                          className="text-[11px] font-medium text-sub transition-colors hover:text-text"
+                          onClick={() => {
+                            const next = !settings.sound
+                            update({ sound: next })
+                            if (next) playClick('key', settings.soundVolume)
+                          }}
+                        >
+                          {settings.sound ? 'Mute' : 'Unmute'}
+                        </button>
+                        <button
+                          className="text-[11px] font-medium text-accent transition-opacity hover:opacity-80"
+                          onClick={() => {
+                            update({ soundVolume: 100 })
+                            previewVolume(100)
+                          }}
+                        >
+                          Reset to 100%
+                        </button>
+                      </div>
+                      <div className="mt-2 text-[9px] text-faint">Ctrl/⌘ M toggles key sounds</div>
+                    </div>
+                  )}
+                </div>
                 <button
                   className="icon-btn"
-                  title={
-                    settings.sound ? `Key sounds · ${settings.soundVolume}%` : 'Key sounds muted'
-                  }
-                  aria-label="Key sound volume"
-                  aria-expanded={volumeOpen}
-                  onClick={() => {
-                    const nextOpen = !volumeOpen
-                    setVolumeOpen(nextOpen)
-                    if (nextOpen) {
-                      if (!settings.sound) update({ sound: true })
-                      playClick('key', settings.soundVolume)
-                    }
+                  title={settings.blindMode ? 'Disable blind mode' : 'Enable blind mode'}
+                  onClick={(event) => {
+                    update({ blindMode: !settings.blindMode })
+                    event.currentTarget.blur()
+                    focusTyping()
                   }}
                 >
-                  {settings.sound ? (
-                    settings.soundVolume <= 60 ? (
-                      <Volume1 size={15} />
-                    ) : (
-                      <Volume2 size={15} />
-                    )
-                  ) : (
-                    <VolumeX size={15} />
-                  )}
+                  {settings.blindMode ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
-
-                {volumeOpen && (
-                  <div
-                    role="dialog"
-                    aria-label="Key sound volume"
-                    className="absolute bottom-full right-0 z-30 mb-2 w-60 rounded-xl border border-line/80 bg-elevated/95 p-3 shadow-2xl shadow-black/40 backdrop-blur"
-                  >
-                    <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-faint">
-                      <span>Key volume</span>
-                      <span className="tnum text-accent">{settings.soundVolume}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={300}
-                      step={5}
-                      value={settings.soundVolume}
-                      aria-label="Key sound volume"
-                      onChange={(event) => {
-                        const next = Number(event.target.value)
-                        update({ soundVolume: next })
-                        previewVolume(next)
-                      }}
-                      className="volume-slider mt-3 w-full"
-                      style={{
-                        background: `linear-gradient(to right, var(--c-accent) ${Math.min(
-                          100,
-                          settings.soundVolume / 3
-                        )}%, var(--c-line) ${Math.min(100, settings.soundVolume / 3)}%)`
-                      }}
-                    />
-                    <div className="mt-1.5 flex justify-between text-[9px] text-faint">
-                      <span>quiet</span>
-                      <span>300%</span>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-line/40 pt-2.5">
-                      <button
-                        className="text-[11px] font-medium text-sub transition-colors hover:text-text"
-                        onClick={() => {
-                          const next = !settings.sound
-                          update({ sound: next })
-                          if (next) playClick('key', settings.soundVolume)
-                        }}
-                      >
-                        {settings.sound ? 'Mute' : 'Unmute'}
-                      </button>
-                      <button
-                        className="text-[11px] font-medium text-accent transition-opacity hover:opacity-80"
-                        onClick={() => {
-                          update({ soundVolume: 100 })
-                          previewVolume(100)
-                        }}
-                      >
-                        Reset to 100%
-                      </button>
-                    </div>
-                    <div className="mt-2 text-[9px] text-faint">Ctrl/⌘ M toggles key sounds</div>
-                  </div>
-                )}
               </div>
-              <button
-                className="icon-btn"
-                title={settings.blindMode ? 'Disable blind mode' : 'Enable blind mode'}
-                onClick={(event) => {
-                  update({ blindMode: !settings.blindMode })
-                  event.currentTarget.blur()
-                  focusTyping()
-                }}
-              >
-                {settings.blindMode ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
             </div>
-          </div>
+          )}
         </>
       )}
     </div>

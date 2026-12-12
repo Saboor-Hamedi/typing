@@ -1,6 +1,6 @@
 export type Mode = 'time' | 'words' | 'quote'
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced' | 'mixed'
-export type CaretStyle = 'line' | 'block' | 'underline'
+export type CaretStyle = 'line' | 'block' | 'outline' | 'underline' | 'pill' | 'comet'
 export type View = 'type' | 'levels' | 'history' | 'dashboard' | 'settings'
 
 export interface Settings {
@@ -17,7 +17,6 @@ export interface Settings {
   soundVolume: number
   blindMode: boolean
   liveWpm: boolean
-  profileImage: string | null
 }
 
 export interface TestSample {
@@ -46,6 +45,7 @@ export interface LevelRecord {
   best_accuracy: number
   attempts: number
   completed_at: string | null
+  tampered?: boolean
 }
 
 export interface LevelAttempt {
@@ -91,8 +91,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: false,
   soundVolume: 100,
   blindMode: false,
-  liveWpm: true,
-  profileImage: null
+  liveWpm: true
 }
 
 export const TIME_LIMITS = [15, 30, 60, 120]

@@ -1,0 +1,191 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+
+import { LEVELS, LEVEL_COUNT, getLevel, levelImageSrc } from '../src/lib/levels.ts'
+import { saveLevelAttempt, getLevels, saveResult } from '../src/lib/api.ts'
+import { decorateWords } from '../src/lib/modifiers.ts'
+import { fallbackWords, fallbackTimeWords, fallbackQuote } from '../src/lib/words.ts'
+import { CARET_STYLES } from '../src/lib/carets.ts'
+import { applySentenceCase, applySentenceCaseToRemaining } from '../src/lib/capitalize.ts'
+
+function createMemoryStorage() {
+  const store = new Map()
+  return {
+    getItem(key) {
+      return store.has(key) ? store.get(key) : null
+    },
+    setItem(key, value) {
+      store.set(key, String(value))
+    },
+    removeItem(key) {
+      store.delete(key)
+    },
+    clear() {
+      store.clear()
+    }
+  }
+}
+
+test('level images are lightweight valid WebP and unused source JPEGs are removed', () => {
+  const publicDir = path.resolve('public/level-pics')
+  const unusedSrcDir = path.resolve('src/level-pics')
+  assert.equal(fs.existsSync(unusedSrcDir), false, 'src/level-pics should be removed')
+
+  let totalBytes = 0
+  for (let i = 1; i <= LEVEL_COUNT; i += 1) {
+    const file = path.join(publicDir, `level-${i}.webp`)
+    assert.equal(fs.existsSync(file), true, `Missing level-${i}.webp`)
+    const buf = fs.readFileSync(file)
+    assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF')
+    assert.equal(buf.subarray(8, 12).toString('ascii'), 'WEBP')
+    assert.ok(buf.length > 1000 && buf.length < 70 * 1024, `Unexpected size for level-${i}.webp`)
+    totalBytes += buf.length
+  }
+
+  assert.ok(
+    totalBytes < 1024 * 1024,
+    `All 30 level WebPs should total < 1 MB (got ${Math.round(totalBytes / 1024)} KB)`
+  )
+})
+
+test('level definitions match Rust targets and sanitize image names', () => {
+  assert.equal(LEVELS.length, 30)
+  for (let level = 1; level <= 30; level += 1) {
+    const def = getLevel(level)
+    const expectedWpm =
+      level <= 10
+        ? 10 + (level - 1) * 2
+        : level <= 20
+          ? 30 + (level - 11) * 3
+          : 60 + (level - 21) * 3
+    const expectedAcc = level <= 10 ? 90 + Math.floor((level - 1) / 2) : level <= 20 ? 95 : 97
+    assert.equal(def.targetWpm, expectedWpm)
+    assert.equal(def.targetAccuracy, expectedAcc)
+  }
+
+  assert.equal(levelImageSrc('../../etc/passwd'), '/level-pics/etcpasswd')
+  assert.equal(levelImageSrc('level-1.webp'), '/level-pics/level-1.webp')
+})
+
+test('tauri.conf.json enables strict CSP and drops duplicate words.json resource', () => {
+  const conf = JSON.parse(fs.readFileSync(path.resolve('src-tauri/tauri.conf.json'), 'utf8'))
+  const csp = conf.app?.security?.csp
+  assert.equal(typeof csp, 'string')
+  assert.ok(csp.includes("default-src 'self'"))
+  assert.ok(csp.includes("object-src 'none'"))
+  assert.equal(conf.bundle?.resources, undefined)
+})
+
+test('browser preview enforces level locking, targets, and rejects invalid inputs', async () => {
+  globalThis.localStorage = createMemoryStorage()
+  globalThis.window = {}
+
+  await assert.rejects(
+    () => saveLevelAttempt({ level: 0, wpm: 50, accuracy: 99, passed: true }),
+    /Invalid level/
+  )
+  await assert.rejects(
+    () => saveLevelAttempt({ level: 31, wpm: 50, accuracy: 99, passed: true }),
+    /Invalid level/
+  )
+  await assert.rejects(
+    () => saveLevelAttempt({ level: 2, wpm: 50, accuracy: 99, passed: true }),
+    /Level locked/
+  )
+
+  // Failing attempt does not unlock level 2 even if client claims passed: true
+  const failed = await saveLevelAttempt({ level: 1, wpm: 5, accuracy: 80, passed: true })
+  assert.equal(failed.completed_at, null)
+  await assert.rejects(
+    () => saveLevelAttempt({ level: 2, wpm: 50, accuracy: 99, passed: true }),
+    /Level locked/
+  )
+
+  // Passing level 1 unlocks level 2
+  const passed = await saveLevelAttempt({ level: 1, wpm: 25, accuracy: 96, passed: false })
+  assert.ok(passed.completed_at)
+  const lvl2 = await saveLevelAttempt({ level: 2, wpm: 25, accuracy: 96, passed: true })
+  assert.ok(lvl2.completed_at)
+
+  const all = await getLevels()
+  assert.equal(all.length, 30)
+  assert.ok(all[0].completed_at)
+  assert.ok(all[1].completed_at)
+  assert.equal(all[2].completed_at, null)
+
+  // NaN / Infinity values are sanitized safely
+  const saved = await saveResult({
+    wpm: Number.NaN,
+    raw_wpm: Number.POSITIVE_INFINITY,
+    accuracy: 150,
+    mode: 'words',
+    mode_limit: 25,
+    errors: -5,
+    duration: Number.NaN
+  })
+  assert.equal(saved.wpm, 0)
+  assert.equal(saved.raw_wpm, 0)
+  assert.equal(saved.accuracy, 100)
+  assert.equal(saved.errors, 0)
+  assert.equal(saved.duration, 0)
+})
+
+test('all text pools and modifiers stay clean lowercase by default', () => {
+  const words = fallbackWords('mixed', 40)
+  assert.equal(words.length, 40)
+  assert.ok(words.every((w) => w === w.toLowerCase() && /^[a-z]+$/.test(w)))
+
+  const timeWords = fallbackTimeWords('beginner', 60)
+  assert.equal(timeWords.length, 60)
+  assert.ok(timeWords.every((w) => w === w.toLowerCase()))
+
+  const quote = fallbackQuote('advanced')
+  assert.equal(quote, quote.toLowerCase())
+
+  const decorated = decorateWords(['Hello', 'WORLD', 'Typing'], {
+    punctuation: true,
+    numbers: false
+  })
+  assert.ok(decorated.every((w) => w === w.toLowerCase()))
+})
+
+test('all 6 caret styles are registered and Cargo.toml avoids staticlib bloat', () => {
+  const ids = CARET_STYLES.map((c) => c.id)
+  assert.deepEqual(ids, ['line', 'block', 'outline', 'underline', 'pill', 'comet'])
+
+  const cargo = fs.readFileSync(path.resolve('src-tauri/Cargo.toml'), 'utf8')
+  assert.ok(cargo.includes('crate-type = ["rlib"]'))
+  assert.equal(cargo.includes('staticlib'), false)
+})
+
+test('sentence capitalization only capitalizes start and after full stop, never all-caps', () => {
+  const sample = ['the', 'quick', 'brown', 'fox.', 'it', 'jumps', 'high!', 'ready?', 'yes.']
+  assert.deepEqual(applySentenceCase(sample, false), sample)
+  assert.deepEqual(applySentenceCase(sample, true), [
+    'The',
+    'quick',
+    'brown',
+    'fox.',
+    'It',
+    'jumps',
+    'high!',
+    'Ready?',
+    'Yes.'
+  ])
+
+  // Toggling mid-test preserves already typed words and only updates remaining text
+  const mid = applySentenceCaseToRemaining(sample, ['the', 'qu'], 1, true)
+  assert.deepEqual(mid, [
+    'the',
+    'quick',
+    'brown',
+    'fox.',
+    'It',
+    'jumps',
+    'high!',
+    'Ready?',
+    'Yes.'
+  ])
+})

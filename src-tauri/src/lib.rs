@@ -1,19 +1,34 @@
-use std::collections::HashMap;
+mod crypto;
+mod validation;
+
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use aes_gcm::{
-    aead::{Aead, KeyInit},
-    Aes256Gcm, Key, Nonce,
-};
 use chrono::{SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{Manager, State};
 
+use crate::crypto::{
+    decrypt_legacy_v1_progress, random_record_id, LevelAttemptPayload, LevelProgress, LevelVault,
+    KEY_VERSION_V2,
+};
+use crate::validation::{
+    is_allowed_gutenberg_url, validate_difficulty, validate_finite_range, validate_level,
+    validate_mode, validate_setting_key, validate_setting_value, LEVEL_MAX, LEVEL_MIN,
+    MAX_DURATION_SECS, MAX_ERRORS, MAX_GUTENBERG_BOOK_BYTES, MAX_MODE_LIMIT, MAX_RAW_WPM, MAX_WPM,
+};
+
+const SCHEMA_VERSION: i64 = 3;
+const DEFAULT_PER_METHOD_IMPORT: usize = 500;
+const MAX_GUTENBERG_PAGES: usize = 4;
+const MAX_GUTENBERG_BOOKS: usize = 24;
+
 struct AppState {
     db: Mutex<Connection>,
+    vault: LevelVault,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -58,42 +73,42 @@ struct LevelRecord {
     best_accuracy: f64,
     attempts: i64,
     completed_at: Option<String>,
+    tampered: bool,
 }
 
-#[derive(Debug, Serialize, Deserialize, Default)]
-struct LevelProgress {
-    best_wpm: f64,
-    best_accuracy: f64,
-    attempts: i64,
-    completed_at: Option<String>,
+#[derive(Debug, Serialize)]
+struct LibraryCounts {
+    time: i64,
+    words: i64,
+    quotes: i64,
 }
 
-const LEVEL_KEY: &[u8; 32] = b"TypingZone-Levels-Key-2026-00001";
-
-fn encrypt_level_progress(progress: &LevelProgress) -> Result<(Vec<u8>, Vec<u8>), String> {
-    let key = Key::<Aes256Gcm>::from_slice(LEVEL_KEY);
-    let cipher = Aes256Gcm::new(key);
-    let mut nonce_bytes = [0u8; 12];
-    getrandom::fill(&mut nonce_bytes).map_err(|e| e.to_string())?;
-    let nonce = Nonce::from_slice(&nonce_bytes);
-    let plaintext = serde_json::to_vec(progress).map_err(|e| e.to_string())?;
-    let ciphertext = cipher
-        .encrypt(nonce, plaintext.as_ref())
-        .map_err(|e| e.to_string())?;
-    Ok((ciphertext, nonce_bytes.to_vec()))
+#[derive(Debug, Serialize)]
+struct QuoteImport {
+    imported: i64,
+    total: i64,
+    time_imported: i64,
+    words_imported: i64,
+    quotes_imported: i64,
+    time_total: i64,
+    words_total: i64,
+    quotes_total: i64,
 }
 
-fn decrypt_level_progress(ciphertext: &[u8], nonce_bytes: &[u8]) -> Result<LevelProgress, String> {
-    if nonce_bytes.len() != 12 {
-        return Err("Invalid level nonce".to_string());
-    }
-    let key = Key::<Aes256Gcm>::from_slice(LEVEL_KEY);
-    let cipher = Aes256Gcm::new(key);
-    let nonce = Nonce::from_slice(nonce_bytes);
-    let plaintext = cipher
-        .decrypt(nonce, ciphertext)
-        .map_err(|e| e.to_string())?;
-    serde_json::from_slice(&plaintext).map_err(|e| e.to_string())
+#[derive(Debug, Serialize)]
+struct HistoryPage {
+    results: Vec<ResultRecord>,
+    has_more: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct GutendexPage {
+    results: Vec<GutendexBook>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GutendexBook {
+    formats: HashMap<String, String>,
 }
 
 fn level_target(level: i64) -> (f64, f64) {
@@ -109,20 +124,22 @@ fn level_target(level: i64) -> (f64, f64) {
     }
 }
 
-#[derive(Debug, Serialize)]
-struct QuoteImport {
-    imported: i64,
-    total: i64,
+fn map_quote_difficulty(difficulty: &str) -> Option<&'static str> {
+    match difficulty {
+        "easy" | "beginner" => Some("easy"),
+        "medium" | "intermediate" => Some("medium"),
+        "hard" | "advanced" => Some("hard"),
+        _ => None,
+    }
 }
 
-#[derive(Debug, Deserialize)]
-struct GutendexPage {
-    results: Vec<GutendexBook>,
-}
-
-#[derive(Debug, Deserialize)]
-struct GutendexBook {
-    formats: HashMap<String, String>,
+fn map_word_difficulty(difficulty: &str) -> Option<&'static str> {
+    match difficulty {
+        "beginner" | "easy" => Some("beginner"),
+        "intermediate" | "medium" => Some("intermediate"),
+        "advanced" | "hard" => Some("advanced"),
+        _ => None,
+    }
 }
 
 fn pick_plain_text_url(formats: &HashMap<String, String>) -> Option<String> {
@@ -134,27 +151,51 @@ fn pick_plain_text_url(formats: &HashMap<String, String>) -> Option<String> {
     ];
     for key in PREFERRED {
         if let Some(url) = formats.get(key) {
-            return Some(url.clone());
+            if is_allowed_gutenberg_url(url) {
+                return Some(url.clone());
+            }
         }
     }
     formats
         .iter()
-        .find(|(key, _)| key.starts_with("text/plain"))
+        .find(|(key, url)| key.starts_with("text/plain") && is_allowed_gutenberg_url(url))
         .map(|(_, url)| url.clone())
 }
 
-fn normalize_sentence(raw: &str) -> String {
-    raw.split_whitespace().collect::<Vec<_>>().join(" ")
+fn normalize_quote(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut last_space = false;
+    for ch in raw.chars() {
+        let mapped = match ch {
+            '\u{00a0}' | '\t' | '\n' | '\r' => ' ',
+            '\u{2018}' | '\u{2019}' | '\u{02bc}' => '\'',
+            '\u{201c}' | '\u{201d}' => '"',
+            '\u{2013}' | '\u{2014}' => '-',
+            '\u{2026}' => '.',
+            c if c.is_control() => ' ',
+            c => c,
+        };
+        if mapped == ' ' {
+            if !last_space && !out.is_empty() {
+                out.push(' ');
+            }
+            last_space = true;
+        } else {
+            out.push(mapped);
+            last_space = false;
+        }
+    }
+    out.trim().to_string()
 }
 
 fn is_quote_candidate(text: &str) -> bool {
     let length = text.chars().count();
-    if !(45..=190).contains(&length) {
+    if !(45..=320).contains(&length) || !text.is_ascii() {
         return false;
     }
 
     let words: Vec<&str> = text.split_whitespace().collect();
-    if words.len() < 7 || words.len() > 32 {
+    if words.len() < 7 || words.len() > 70 {
         return false;
     }
     if !text.ends_with('.') && !text.ends_with('!') && !text.ends_with('?') {
@@ -164,27 +205,121 @@ fn is_quote_candidate(text: &str) -> bool {
     let lowered = text.to_ascii_lowercase();
     if lowered.contains("gutenberg")
         || lowered.contains("chapter")
+        || lowered.contains("contents")
         || lowered.contains("illustration")
+        || lowered.contains("transcriber")
         || lowered.contains("http")
+        || lowered.contains("www.")
+        || lowered.contains("end of the project")
+        || lowered.contains("start of the project")
     {
         return false;
     }
-    if text.contains('_') || text.contains('*') {
+    if text.contains('_')
+        || text.contains('*')
+        || text.contains('[')
+        || text.contains(']')
+        || text.contains('{')
+        || text.contains('}')
+        || text.contains('\\')
+        || text.contains('|')
+        || text.contains('~')
+        || text.contains('^')
+        || text.contains("  ")
+    {
         return false;
     }
     if text.chars().filter(|c| c.is_ascii_digit()).count() > 3 {
         return false;
     }
 
-    let letters: Vec<char> = text.chars().filter(|c| c.is_alphabetic()).collect();
-    if !letters.is_empty()
-        && letters.iter().filter(|c| c.is_uppercase()).count() * 2 > letters.len()
-    {
+    let letters: Vec<char> = text.chars().filter(|c| c.is_ascii_alphabetic()).collect();
+    if letters.is_empty() {
+        return false;
+    }
+    if letters.iter().filter(|c| c.is_ascii_uppercase()).count() * 2 > letters.len() {
         return false;
     }
 
-    let first = text.chars().next().unwrap_or(' ');
-    first.is_alphabetic() || matches!(first, '"' | '\'' | '“' | '‘')
+    let Some(first_alpha) = text.chars().find(|c| c.is_ascii_alphabetic()) else {
+        return false;
+    };
+    first_alpha.is_ascii_uppercase() || first_alpha.is_ascii_lowercase()
+}
+
+fn strip_to_clean_lowercase_words(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut last_space = true;
+    for ch in raw.chars() {
+        let mapped = match ch {
+            'a'..='z' => Some(ch),
+            'A'..='Z' => Some(ch.to_ascii_lowercase()),
+            '\u{2018}' | '\u{2019}' | '\u{02bc}' | '\'' => Some('\''),
+            _ => None,
+        };
+        match mapped {
+            Some(c) => {
+                out.push(c);
+                last_space = false;
+            }
+            None => {
+                if !last_space {
+                    out.push(' ');
+                    last_space = true;
+                }
+            }
+        }
+    }
+    out.split_whitespace()
+        .map(|w| w.trim_matches('\''))
+        .filter(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_lowercase() || c == '\''))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn clean_quote_text(raw: &str) -> Option<String> {
+    let normalized = normalize_quote(raw);
+    is_quote_candidate(&normalized).then(|| normalized.to_ascii_lowercase())
+}
+
+fn clean_time_passage(raw: &str) -> Option<String> {
+    let cleaned = strip_to_clean_lowercase_words(raw);
+    let words: Vec<&str> = cleaned.split_whitespace().collect();
+    if words.len() < 12 || words.len() > 80 {
+        return None;
+    }
+    let lowered = cleaned.as_str();
+    if lowered.contains("gutenberg")
+        || lowered.contains("chapter")
+        || lowered.contains("contents")
+        || lowered.contains("illustration")
+        || lowered.contains("transcriber")
+    {
+        return None;
+    }
+    Some(cleaned)
+}
+
+fn clean_single_word(raw: &str) -> Option<String> {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    if trimmed.len() < 2 || trimmed.len() > 14 {
+        return None;
+    }
+    if !trimmed.chars().all(|c| c.is_ascii_lowercase()) {
+        return None;
+    }
+    Some(trimmed)
+}
+
+fn classify_word_difficulty(word: &str) -> &'static str {
+    let len = word.len();
+    if len <= 4 {
+        "beginner"
+    } else if len <= 7 {
+        "intermediate"
+    } else {
+        "advanced"
+    }
 }
 
 fn classify_quote(text: &str) -> &'static str {
@@ -201,8 +336,64 @@ fn classify_quote(text: &str) -> &'static str {
     }
 }
 
-fn extract_quotes(text: &str, max: usize) -> Vec<String> {
-    let mut body = text;
+fn classify_time_difficulty(text: &str) -> &'static str {
+    match classify_quote(text) {
+        "easy" => "beginner",
+        "medium" => "intermediate",
+        _ => "advanced",
+    }
+}
+
+fn is_noise_line(line: &str) -> bool {
+    let lowered = line.to_ascii_lowercase();
+    lowered.starts_with("chapter")
+        || lowered.starts_with("contents")
+        || lowered.starts_with("book ")
+        || lowered.starts_with("part ")
+        || lowered.starts_with("volume ")
+        || lowered.contains("project gutenberg")
+        || lowered.contains("transcriber")
+        || lowered.contains("[illustration]")
+        || lowered.starts_with("***")
+}
+
+fn split_quote_sentences(text: &str) -> Vec<String> {
+    let mut sentences = Vec::new();
+    let mut current = String::new();
+    for ch in text.chars() {
+        current.push(ch);
+        if matches!(ch, '.' | '!' | '?') {
+            let candidate = normalize_quote(&current);
+            if candidate.chars().any(|c| c.is_ascii_alphanumeric()) {
+                sentences.push(candidate);
+            }
+            current.clear();
+        } else if current.len() > 600 {
+            current.clear();
+        }
+    }
+    let tail = normalize_quote(&current);
+    if tail.chars().any(|c| c.is_ascii_alphanumeric()) {
+        sentences.push(tail);
+    }
+    sentences
+}
+
+fn push_quote(candidate: &str, quotes: &mut Vec<String>, seen: &mut HashSet<String>) -> bool {
+    let Some(text) = clean_quote_text(candidate) else {
+        return false;
+    };
+    if seen.insert(text.clone()) {
+        quotes.push(text);
+        true
+    } else {
+        false
+    }
+}
+
+fn strip_gutenberg_wrappers(text: &str) -> String {
+    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut body = normalized.as_str();
     if let Some(start) = body.find("*** START OF THE PROJECT GUTENBERG EBOOK") {
         if let Some(newline) = body[start..].find('\n') {
             body = &body[start + newline + 1..];
@@ -211,37 +402,137 @@ fn extract_quotes(text: &str, max: usize) -> Vec<String> {
     if let Some(end) = body.find("*** END OF THE PROJECT GUTENBERG EBOOK") {
         body = &body[..end];
     }
+    body.to_string()
+}
 
-    let mut quotes = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-    let mut current = String::new();
-
-    for ch in body.chars() {
-        match ch {
-            '\r' => continue,
-            '\n' | '\t' => current.push(' '),
-            _ => current.push(ch),
-        }
-        if current.len() > 500 {
-            current.clear();
+fn extract_paragraphs(body: &str) -> Vec<String> {
+    let mut paragraphs = Vec::new();
+    let mut current = Vec::new();
+    for line in body.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            if !current.is_empty() {
+                paragraphs.push(current.join(" "));
+                current.clear();
+            }
             continue;
         }
-        if matches!(ch, '.' | '!' | '?') {
-            let candidate = normalize_sentence(&current);
-            if is_quote_candidate(&candidate) {
-                let key = candidate.to_lowercase();
-                if seen.insert(key) {
-                    quotes.push(candidate);
-                    if quotes.len() >= max {
-                        break;
-                    }
-                }
+        if is_noise_line(line) {
+            continue;
+        }
+        current.push(line.to_string());
+    }
+    if !current.is_empty() {
+        paragraphs.push(current.join(" "));
+    }
+    paragraphs
+}
+
+fn extract_quotes(text: &str, max: usize) -> Vec<String> {
+    if max == 0 {
+        return Vec::new();
+    }
+    let body = strip_gutenberg_wrappers(text);
+    let paragraphs = extract_paragraphs(&body);
+
+    let mut quotes = Vec::new();
+    let mut seen = HashSet::new();
+
+    'outer: for paragraph in paragraphs {
+        if push_quote(&paragraph, &mut quotes, &mut seen) {
+            if quotes.len() >= max {
+                break;
             }
-            current.clear();
+            continue;
+        }
+
+        let mut chunk = String::new();
+        for sentence in split_quote_sentences(&paragraph) {
+            if chunk.is_empty() {
+                chunk = sentence;
+            } else if chunk.len() + 1 + sentence.len() <= 320 {
+                chunk.push(' ');
+                chunk.push_str(&sentence);
+            } else {
+                if push_quote(&chunk, &mut quotes, &mut seen) && quotes.len() >= max {
+                    break 'outer;
+                }
+                chunk = sentence;
+            }
+
+            if chunk.len() >= 180 {
+                if push_quote(&chunk, &mut quotes, &mut seen) && quotes.len() >= max {
+                    break 'outer;
+                }
+                chunk.clear();
+            }
+        }
+        if push_quote(&chunk, &mut quotes, &mut seen) && quotes.len() >= max {
+            break;
         }
     }
 
     quotes
+}
+
+fn extract_time_passages(text: &str, max: usize, seen: &mut HashSet<String>) -> Vec<String> {
+    if max == 0 {
+        return Vec::new();
+    }
+    let body = strip_gutenberg_wrappers(text);
+    let paragraphs = extract_paragraphs(&body);
+    let mut passages = Vec::new();
+
+    for paragraph in paragraphs {
+        if passages.len() >= max {
+            break;
+        }
+        let cleaned = strip_to_clean_lowercase_words(&paragraph);
+        let words: Vec<&str> = cleaned.split_whitespace().collect();
+        if words.len() < 12 {
+            continue;
+        }
+        for chunk in words.chunks(32) {
+            if passages.len() >= max {
+                break;
+            }
+            if chunk.len() < 12 {
+                continue;
+            }
+            let joined = chunk.join(" ");
+            if let Some(valid) = clean_time_passage(&joined) {
+                if seen.insert(valid.clone()) {
+                    passages.push(valid);
+                }
+            }
+        }
+    }
+
+    passages
+}
+
+fn extract_clean_words(text: &str, max: usize, seen: &mut HashSet<String>) -> Vec<String> {
+    if max == 0 {
+        return Vec::new();
+    }
+    let body = strip_gutenberg_wrappers(text);
+    let paragraphs = extract_paragraphs(&body);
+    let mut words = Vec::new();
+
+    'outer: for paragraph in paragraphs {
+        for raw_token in paragraph.split(|c: char| !c.is_ascii_alphabetic()) {
+            if let Some(word) = clean_single_word(raw_token) {
+                if seen.insert(word.clone()) {
+                    words.push(word);
+                    if words.len() >= max {
+                        break 'outer;
+                    }
+                }
+            }
+        }
+    }
+
+    words
 }
 
 fn collect_strings(value: &Value, out: &mut Vec<String>) {
@@ -266,99 +557,448 @@ fn collect_strings(value: &Value, out: &mut Vec<String>) {
     }
 }
 
-fn seed(conn: &Connection) -> rusqlite::Result<()> {
+fn seed_words(conn: &Connection) -> rusqlite::Result<()> {
     let data: Value =
         serde_json::from_str(include_str!("../resources/words.json")).unwrap_or(Value::Null);
 
-    let mut beginner = Vec::new();
-    let mut intermediate = Vec::new();
-    let mut advanced = Vec::new();
-    collect_strings(&data["beginner"], &mut beginner);
-    collect_strings(&data["intermediate"], &mut intermediate);
-    collect_strings(&data["advanced"], &mut advanced);
-
-    let mut easy = Vec::new();
-    let mut medium = Vec::new();
-    let mut hard = Vec::new();
-    collect_strings(&data["sentences"]["easy"], &mut easy);
-    collect_strings(&data["sentences"]["medium"], &mut medium);
-    collect_strings(&data["sentences"]["hard"], &mut hard);
+    let mut lists = [Vec::new(), Vec::new(), Vec::new()];
+    collect_strings(&data["beginner"], &mut lists[0]);
+    collect_strings(&data["intermediate"], &mut lists[1]);
+    collect_strings(&data["advanced"], &mut lists[2]);
 
     let tx = conn.unchecked_transaction()?;
-
     {
         let mut insert_word =
             tx.prepare("INSERT OR IGNORE INTO words (word, difficulty) VALUES (?1, ?2)")?;
         for (difficulty, list) in [
-            ("beginner", &beginner),
-            ("intermediate", &intermediate),
-            ("advanced", &advanced),
+            ("beginner", &lists[0]),
+            ("intermediate", &lists[1]),
+            ("advanced", &lists[2]),
         ] {
-            for word in list {
-                // Keep the pool clean: single tokens only for word mode.
-                if word.split_whitespace().count() == 1 {
+            for raw in list {
+                if let Some(word) = clean_single_word(raw) {
                     insert_word.execute(params![word, difficulty])?;
                 }
             }
         }
+    }
+    tx.commit()
+}
 
-        let mut insert_quote =
-            tx.prepare("INSERT OR IGNORE INTO quotes (text, difficulty) VALUES (?1, ?2)")?;
-        for (difficulty, list) in [("easy", &easy), ("medium", &medium), ("hard", &hard)] {
-            for text in list {
+fn insert_seed_quotes_and_time(conn: &Connection) -> rusqlite::Result<()> {
+    let data: Value =
+        serde_json::from_str(include_str!("../../src/data/texts.json")).unwrap_or(Value::Null);
+
+    let mut insert_quote =
+        conn.prepare("INSERT OR IGNORE INTO quotes (text, difficulty) VALUES (?1, ?2)")?;
+    let mut insert_time =
+        conn.prepare("INSERT OR IGNORE INTO time_texts (text, difficulty) VALUES (?1, ?2)")?;
+
+    for (difficulty, time_diff, key) in [
+        ("easy", "beginner", "easy"),
+        ("medium", "intermediate", "medium"),
+        ("hard", "advanced", "hard"),
+    ] {
+        let Some(items) = data[key].as_array() else {
+            continue;
+        };
+        for item in items {
+            let Some(raw) = item.as_str() else {
+                continue;
+            };
+            if let Some(text) = clean_quote_text(raw) {
                 insert_quote.execute(params![text, difficulty])?;
+                if clean_time_passage(&text).is_some() {
+                    insert_time.execute(params![text, time_diff])?;
+                }
             }
         }
     }
-
-    tx.commit()?;
     Ok(())
 }
 
-fn migrate_level_progress(conn: &Connection) -> rusqlite::Result<()> {
-    let rows = {
-        let mut stmt = conn.prepare(
-            "SELECT level, best_wpm, best_accuracy, attempts, completed_at
-             FROM levels WHERE progress IS NULL AND nonce IS NULL",
-        )?;
+fn seed_quotes(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    insert_seed_quotes_and_time(&tx)?;
+    tx.commit()
+}
+
+fn normalize_existing_libraries_to_lowercase(conn: &Connection) -> rusqlite::Result<()> {
+    let quote_rows = {
+        let mut stmt = conn.prepare("SELECT id, text, difficulty FROM quotes")?;
         let mapped = stmt.query_map([], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
-                row.get::<_, f64>(1)?,
-                row.get::<_, f64>(2)?,
-                row.get::<_, i64>(3)?,
-                row.get::<_, Option<String>>(4)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
             ))
         })?;
         mapped.collect::<rusqlite::Result<Vec<_>>>()?
     };
 
-    for (level, best_wpm, best_accuracy, attempts, completed_at) in rows {
-        let progress = LevelProgress {
-            best_wpm,
-            best_accuracy,
-            attempts,
-            completed_at,
-        };
-        let (ciphertext, nonce) =
-            encrypt_level_progress(&progress).map_err(rusqlite::Error::InvalidParameterName)?;
-        conn.execute(
-            "UPDATE levels SET progress = ?1, nonce = ?2 WHERE level = ?3",
-            params![ciphertext, nonce, level],
-        )?;
+    let word_rows = {
+        let mut stmt = conn.prepare("SELECT id, word, difficulty FROM words")?;
+        let mapped = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })?;
+        mapped.collect::<rusqlite::Result<Vec<_>>>()?
+    };
+
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("DELETE FROM quotes", [])?;
+    {
+        let mut ins_q =
+            tx.prepare("INSERT OR IGNORE INTO quotes (text, difficulty) VALUES (?1, ?2)")?;
+        let mut ins_t =
+            tx.prepare("INSERT OR IGNORE INTO time_texts (text, difficulty) VALUES (?1, ?2)")?;
+        for (_, raw, diff) in quote_rows {
+            if let Some(cleaned) = clean_quote_text(&raw) {
+                ins_q.execute(params![cleaned, diff])?;
+                if clean_time_passage(&cleaned).is_some() {
+                    ins_t.execute(params![cleaned, classify_time_difficulty(&cleaned)])?;
+                }
+            }
+        }
     }
+
+    tx.execute("DELETE FROM words", [])?;
+    {
+        let mut ins_w =
+            tx.prepare("INSERT OR IGNORE INTO words (word, difficulty) VALUES (?1, ?2)")?;
+        for (_, raw, diff) in word_rows {
+            if let Some(cleaned) = clean_single_word(&raw) {
+                ins_w.execute(params![cleaned, diff])?;
+            }
+        }
+    }
+    tx.commit()
+}
+
+fn table_columns(conn: &Connection, table: &str) -> rusqlite::Result<HashSet<String>> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let rows = stmt.query_map([], |row| row.get::<_, String>(1))?;
+    let mut cols = HashSet::new();
+    for row in rows {
+        cols.insert(row?);
+    }
+    Ok(cols)
+}
+
+fn to_sql_err(err: impl std::fmt::Display) -> rusqlite::Error {
+    rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::new(
+        std::io::ErrorKind::InvalidData,
+        err.to_string(),
+    )))
+}
+
+fn create_v2_level_tables(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS levels (
+            level INTEGER PRIMARY KEY CHECK (level BETWEEN 1 AND 30),
+            image_name TEXT NOT NULL,
+            progress BLOB NOT NULL,
+            nonce BLOB NOT NULL,
+            key_version INTEGER NOT NULL DEFAULT 2
+         );
+
+         CREATE TABLE IF NOT EXISTS level_attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            level INTEGER NOT NULL REFERENCES levels(level) ON DELETE CASCADE,
+            record_id BLOB NOT NULL,
+            payload BLOB NOT NULL,
+            nonce BLOB NOT NULL,
+            key_version INTEGER NOT NULL DEFAULT 2
+         );
+
+         CREATE INDEX IF NOT EXISTS idx_level_attempts_level
+            ON level_attempts(level, id DESC);",
+    )
+}
+
+fn seed_missing_v2_levels(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    for level in LEVEL_MIN..=LEVEL_MAX {
+        let exists: bool = tx
+            .query_row(
+                "SELECT 1 FROM levels WHERE level = ?1",
+                params![level],
+                |_| Ok(true),
+            )
+            .optional()?
+            .unwrap_or(false);
+        if !exists {
+            let (ciphertext, nonce) = vault
+                .encrypt_level_progress(level, &LevelProgress::default())
+                .map_err(to_sql_err)?;
+            tx.execute(
+                "INSERT INTO levels (level, image_name, progress, nonce, key_version)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    level,
+                    format!("level-{level}.webp"),
+                    ciphertext,
+                    nonce,
+                    KEY_VERSION_V2
+                ],
+            )?;
+        }
+    }
+    tx.commit()
+}
+
+fn migrate_to_v2(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
+    let level_cols = table_columns(conn, "levels")?;
+    let attempt_cols = table_columns(conn, "level_attempts")?;
+
+    let mut migrated_levels: HashMap<i64, LevelProgress> = HashMap::new();
+    let has_legacy_levels = !level_cols.is_empty();
+
+    if has_legacy_levels {
+        let has_blob = level_cols.contains("progress") && level_cols.contains("nonce");
+        let has_plain = level_cols.contains("best_wpm")
+            && level_cols.contains("best_accuracy")
+            && level_cols.contains("attempts")
+            && level_cols.contains("completed_at");
+
+        if has_blob && has_plain {
+            let mut stmt = conn.prepare(
+                "SELECT level, best_wpm, best_accuracy, attempts, completed_at, progress, nonce
+                 FROM levels WHERE level BETWEEN 1 AND 30",
+            )?;
+            let rows = stmt.query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, f64>(1)?,
+                    row.get::<_, f64>(2)?,
+                    row.get::<_, i64>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                    row.get::<_, Option<Vec<u8>>>(5)?,
+                    row.get::<_, Option<Vec<u8>>>(6)?,
+                ))
+            })?;
+            for row in rows {
+                let (level, best_wpm, best_accuracy, attempts, completed_at, ct, nonce) = row?;
+                let progress = match (ct, nonce) {
+                    (Some(ciphertext), Some(nonce_bytes)) => {
+                        if let Ok(v2) =
+                            vault.decrypt_level_progress(level, &ciphertext, &nonce_bytes)
+                        {
+                            v2
+                        } else if let Ok(v1) = decrypt_legacy_v1_progress(&ciphertext, &nonce_bytes)
+                        {
+                            v1
+                        } else {
+                            LevelProgress {
+                                best_wpm: if best_wpm.is_finite() {
+                                    best_wpm.clamp(0.0, MAX_WPM)
+                                } else {
+                                    0.0
+                                },
+                                best_accuracy: if best_accuracy.is_finite() {
+                                    best_accuracy.clamp(0.0, 100.0)
+                                } else {
+                                    0.0
+                                },
+                                attempts: attempts.max(0),
+                                completed_at,
+                            }
+                        }
+                    }
+                    _ => LevelProgress {
+                        best_wpm: if best_wpm.is_finite() {
+                            best_wpm.clamp(0.0, MAX_WPM)
+                        } else {
+                            0.0
+                        },
+                        best_accuracy: if best_accuracy.is_finite() {
+                            best_accuracy.clamp(0.0, 100.0)
+                        } else {
+                            0.0
+                        },
+                        attempts: attempts.max(0),
+                        completed_at,
+                    },
+                };
+                migrated_levels.insert(level, progress);
+            }
+        } else if has_plain {
+            let mut stmt = conn.prepare(
+                "SELECT level, best_wpm, best_accuracy, attempts, completed_at
+                 FROM levels WHERE level BETWEEN 1 AND 30",
+            )?;
+            let rows = stmt.query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, f64>(1)?,
+                    row.get::<_, f64>(2)?,
+                    row.get::<_, i64>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                ))
+            })?;
+            for row in rows {
+                let (level, best_wpm, best_accuracy, attempts, completed_at) = row?;
+                migrated_levels.insert(
+                    level,
+                    LevelProgress {
+                        best_wpm: if best_wpm.is_finite() {
+                            best_wpm.clamp(0.0, MAX_WPM)
+                        } else {
+                            0.0
+                        },
+                        best_accuracy: if best_accuracy.is_finite() {
+                            best_accuracy.clamp(0.0, 100.0)
+                        } else {
+                            0.0
+                        },
+                        attempts: attempts.max(0),
+                        completed_at,
+                    },
+                );
+            }
+        }
+    }
+
+    let mut migrated_attempts: Vec<(i64, LevelAttemptPayload)> = Vec::new();
+    let has_legacy_attempts = attempt_cols.contains("wpm") && attempt_cols.contains("passed");
+    if has_legacy_attempts {
+        let mut stmt = conn.prepare(
+            "SELECT level, wpm, accuracy, passed, created_at
+             FROM level_attempts
+             WHERE level BETWEEN 1 AND 30
+             ORDER BY id ASC",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, f64>(1)?,
+                row.get::<_, f64>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, String>(4)?,
+            ))
+        })?;
+        for row in rows {
+            let (level, wpm, accuracy, passed, created_at) = row?;
+            migrated_attempts.push((
+                level,
+                LevelAttemptPayload {
+                    wpm: if wpm.is_finite() {
+                        wpm.clamp(0.0, MAX_WPM)
+                    } else {
+                        0.0
+                    },
+                    accuracy: if accuracy.is_finite() {
+                        accuracy.clamp(0.0, 100.0)
+                    } else {
+                        0.0
+                    },
+                    passed: passed != 0,
+                    created_at,
+                },
+            ));
+        }
+    }
+
+    conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
+    let migration_result = (|| -> rusqlite::Result<()> {
+        let tx = conn.unchecked_transaction()?;
+
+        tx.execute_batch(
+            "DROP TABLE IF EXISTS level_attempts_v2;
+             DROP TABLE IF EXISTS levels_v2;
+
+             CREATE TABLE levels_v2 (
+                level INTEGER PRIMARY KEY CHECK (level BETWEEN 1 AND 30),
+                image_name TEXT NOT NULL,
+                progress BLOB NOT NULL,
+                nonce BLOB NOT NULL,
+                key_version INTEGER NOT NULL DEFAULT 2
+             );
+
+             CREATE TABLE level_attempts_v2 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                level INTEGER NOT NULL REFERENCES levels(level) ON DELETE CASCADE,
+                record_id BLOB NOT NULL,
+                payload BLOB NOT NULL,
+                nonce BLOB NOT NULL,
+                key_version INTEGER NOT NULL DEFAULT 2
+             );",
+        )?;
+
+        for level in LEVEL_MIN..=LEVEL_MAX {
+            let progress = migrated_levels.remove(&level).unwrap_or_default();
+            let (ciphertext, nonce) = vault
+                .encrypt_level_progress(level, &progress)
+                .map_err(to_sql_err)?;
+            tx.execute(
+                "INSERT INTO levels_v2 (level, image_name, progress, nonce, key_version)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    level,
+                    format!("level-{level}.webp"),
+                    ciphertext,
+                    nonce,
+                    KEY_VERSION_V2
+                ],
+            )?;
+        }
+
+        for (level, payload) in &migrated_attempts {
+            let record_id = random_record_id().map_err(to_sql_err)?;
+            let (ciphertext, nonce) = vault
+                .encrypt_level_attempt(*level, &record_id, payload)
+                .map_err(to_sql_err)?;
+            tx.execute(
+                "INSERT INTO level_attempts_v2 (level, record_id, payload, nonce, key_version)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    level,
+                    record_id.as_slice(),
+                    ciphertext,
+                    nonce,
+                    KEY_VERSION_V2
+                ],
+            )?;
+        }
+
+        tx.execute_batch(
+            "DROP TABLE IF EXISTS level_attempts;
+             DROP TABLE IF EXISTS levels;
+             ALTER TABLE levels_v2 RENAME TO levels;
+             ALTER TABLE level_attempts_v2 RENAME TO level_attempts;
+             CREATE INDEX IF NOT EXISTS idx_level_attempts_level
+                ON level_attempts(level, id DESC);
+             DELETE FROM settings WHERE key = 'settings.profileImage';",
+        )?;
+
+        tx.pragma_update(None, "user_version", 2)?;
+        tx.commit()
+    })();
+
+    conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+    migration_result?;
     Ok(())
 }
 
-fn init_db(conn: &Connection) -> rusqlite::Result<()> {
+fn init_db(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;
          PRAGMA synchronous = NORMAL;
          PRAGMA busy_timeout = 5000;
          PRAGMA temp_store = MEMORY;
-         PRAGMA foreign_keys = ON;
+         PRAGMA foreign_keys = ON;",
+    )?;
 
-         CREATE TABLE IF NOT EXISTS words (
+    let integrity: String = conn.query_row("PRAGMA quick_check(1)", [], |row| row.get(0))?;
+    if integrity != "ok" {
+        return Err(to_sql_err(format!("SQLite integrity check failed: {integrity}")));
+    }
+
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS words (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             word TEXT NOT NULL,
             difficulty TEXT NOT NULL,
@@ -371,6 +1011,14 @@ fn init_db(conn: &Connection) -> rusqlite::Result<()> {
             text TEXT NOT NULL UNIQUE,
             difficulty TEXT NOT NULL
          );
+         CREATE INDEX IF NOT EXISTS idx_quotes_difficulty ON quotes(difficulty);
+
+         CREATE TABLE IF NOT EXISTS time_texts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            text TEXT NOT NULL UNIQUE,
+            difficulty TEXT NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS idx_time_texts_difficulty ON time_texts(difficulty);
 
          CREATE TABLE IF NOT EXISTS results (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -388,63 +1036,52 @@ fn init_db(conn: &Connection) -> rusqlite::Result<()> {
          CREATE TABLE IF NOT EXISTS settings (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
-         );
-
-         CREATE TABLE IF NOT EXISTS levels (
-            level INTEGER PRIMARY KEY,
-            image_name TEXT NOT NULL,
-            best_wpm REAL NOT NULL DEFAULT 0,
-            best_accuracy REAL NOT NULL DEFAULT 0,
-            attempts INTEGER NOT NULL DEFAULT 0,
-            completed_at TEXT,
-            progress BLOB,
-            nonce BLOB
-         );
-
-         CREATE TABLE IF NOT EXISTS level_attempts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            level INTEGER NOT NULL REFERENCES levels(level) ON DELETE CASCADE,
-            wpm REAL NOT NULL,
-            accuracy REAL NOT NULL,
-            passed INTEGER NOT NULL,
-            created_at TEXT NOT NULL
-         );
-
-         CREATE INDEX IF NOT EXISTS idx_levels_incomplete
-            ON levels(level) WHERE completed_at IS NULL;
-         CREATE INDEX IF NOT EXISTS idx_levels_completed
-            ON levels(completed_at) WHERE completed_at IS NOT NULL;
-         CREATE INDEX IF NOT EXISTS idx_level_attempts_level_created
-            ON level_attempts(level, created_at DESC);
-         CREATE INDEX IF NOT EXISTS idx_level_attempts_passed
-            ON level_attempts(level, created_at DESC) WHERE passed = 1;",
+         );",
     )?;
 
-    let _ = conn.execute("ALTER TABLE levels ADD COLUMN progress BLOB", []);
-    let _ = conn.execute("ALTER TABLE levels ADD COLUMN nonce BLOB", []);
-
-    for level in 1..=30 {
-        conn.execute(
-            "INSERT OR IGNORE INTO levels (level, image_name) VALUES (?1, ?2)",
-            params![level, format!("level-{level}.webp")],
-        )?;
+    let user_version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    if user_version < 2 {
+        migrate_to_v2(conn, vault)?;
+    } else {
+        create_v2_level_tables(conn)?;
+        seed_missing_v2_levels(conn, vault)?;
     }
 
-    conn.execute(
-        "UPDATE levels
-         SET image_name = replace(image_name, '.jpg', '.webp')
-         WHERE image_name LIKE 'level-%.jpg'",
-        [],
-    )?;
-
-    migrate_level_progress(conn)?;
+    if user_version < SCHEMA_VERSION {
+        normalize_existing_libraries_to_lowercase(conn)?;
+        conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+    }
 
     let word_count: i64 = conn.query_row("SELECT COUNT(*) FROM words", [], |row| row.get(0))?;
-    let quote_count: i64 = conn.query_row("SELECT COUNT(*) FROM quotes", [], |row| row.get(0))?;
-    if word_count == 0 || quote_count == 0 {
-        seed(conn)?;
+    if word_count == 0 {
+        seed_words(conn)?;
     }
+
+    let quote_count: i64 = conn.query_row("SELECT COUNT(*) FROM quotes", [], |row| row.get(0))?;
+    let time_count: i64 =
+        conn.query_row("SELECT COUNT(*) FROM time_texts", [], |row| row.get(0))?;
+    if quote_count < 200 || time_count == 0 {
+        seed_quotes(conn)?;
+    }
+
     Ok(())
+}
+
+fn read_library_counts(conn: &Connection) -> Result<LibraryCounts, String> {
+    let time: i64 = conn
+        .query_row("SELECT COUNT(*) FROM time_texts", [], |row| row.get(0))
+        .map_err(|e| e.to_string())?;
+    let words: i64 = conn
+        .query_row("SELECT COUNT(*) FROM words", [], |row| row.get(0))
+        .map_err(|e| e.to_string())?;
+    let quotes: i64 = conn
+        .query_row("SELECT COUNT(*) FROM quotes", [], |row| row.get(0))
+        .map_err(|e| e.to_string())?;
+    Ok(LibraryCounts {
+        time,
+        words,
+        quotes,
+    })
 }
 
 #[tauri::command]
@@ -453,11 +1090,22 @@ fn get_words(
     difficulty: String,
     count: i64,
 ) -> Result<Vec<String>, String> {
+    validate_difficulty(&difficulty)?;
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     let count = count.clamp(1, 2000);
 
     let mut words = Vec::new();
-    if difficulty == "mixed" || difficulty == "all" {
+    if let Some(bucket) = map_word_difficulty(&difficulty) {
+        let mut stmt = conn
+            .prepare("SELECT word FROM words WHERE difficulty = ?1 ORDER BY RANDOM() LIMIT ?2")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![bucket, count], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            words.push(row.map_err(|e| e.to_string())?.to_ascii_lowercase());
+        }
+    } else {
         let mut stmt = conn
             .prepare("SELECT word FROM words ORDER BY RANDOM() LIMIT ?1")
             .map_err(|e| e.to_string())?;
@@ -465,22 +1113,11 @@ fn get_words(
             .query_map(params![count], |row| row.get::<_, String>(0))
             .map_err(|e| e.to_string())?;
         for row in rows {
-            words.push(row.map_err(|e| e.to_string())?);
-        }
-    } else {
-        let mut stmt = conn
-            .prepare("SELECT word FROM words WHERE difficulty = ?1 ORDER BY RANDOM() LIMIT ?2")
-            .map_err(|e| e.to_string())?;
-        let rows = stmt
-            .query_map(params![difficulty, count], |row| row.get::<_, String>(0))
-            .map_err(|e| e.to_string())?;
-        for row in rows {
-            words.push(row.map_err(|e| e.to_string())?);
+            words.push(row.map_err(|e| e.to_string())?.to_ascii_lowercase());
         }
     }
 
     if words.is_empty() {
-        // Graceful fallback so the UI never renders an empty test.
         words = [
             "the", "quick", "brown", "fox", "jumps", "over", "lazy", "dog", "typing", "rhythm",
         ]
@@ -493,24 +1130,99 @@ fn get_words(
 }
 
 #[tauri::command]
-fn get_quote(state: State<'_, AppState>, difficulty: String) -> Result<String, String> {
+fn get_time_words(
+    state: State<'_, AppState>,
+    difficulty: String,
+    count: i64,
+) -> Result<Vec<String>, String> {
+    validate_difficulty(&difficulty)?;
     let conn = state.db.lock().map_err(|e| e.to_string())?;
-    let query = if difficulty == "mixed" || difficulty == "all" {
-        "SELECT text FROM quotes ORDER BY RANDOM() LIMIT 1"
-    } else {
-        "SELECT text FROM quotes WHERE difficulty = ?1 ORDER BY RANDOM() LIMIT 1"
-    };
+    let target = count.clamp(10, 2000) as usize;
+    let passage_limit = ((target / 18) + 6).min(120) as i64;
 
-    let mut stmt = conn.prepare(query).map_err(|e| e.to_string())?;
-    let result = if difficulty == "mixed" || difficulty == "all" {
-        stmt.query_row([], |row| row.get::<_, String>(0))
+    let mut collected: Vec<String> = Vec::with_capacity(target);
+    if let Some(bucket) = map_word_difficulty(&difficulty) {
+        let mut stmt = conn
+            .prepare(
+                "SELECT text FROM time_texts WHERE difficulty = ?1 ORDER BY RANDOM() LIMIT ?2",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![bucket, passage_limit], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            let text = row.map_err(|e| e.to_string())?;
+            for word in text.split_whitespace() {
+                collected.push(word.to_ascii_lowercase());
+                if collected.len() >= target {
+                    return Ok(collected);
+                }
+            }
+        }
     } else {
-        stmt.query_row(params![difficulty], |row| row.get::<_, String>(0))
+        let mut stmt = conn
+            .prepare("SELECT text FROM time_texts ORDER BY RANDOM() LIMIT ?1")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![passage_limit], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            let text = row.map_err(|e| e.to_string())?;
+            for word in text.split_whitespace() {
+                collected.push(word.to_ascii_lowercase());
+                if collected.len() >= target {
+                    return Ok(collected);
+                }
+            }
+        }
+    }
+
+    if collected.len() < target {
+        let remaining = (target - collected.len()) as i64;
+        let mut stmt = conn
+            .prepare("SELECT word FROM words ORDER BY RANDOM() LIMIT ?1")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![remaining], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            collected.push(row.map_err(|e| e.to_string())?.to_ascii_lowercase());
+        }
+    }
+
+    if collected.is_empty() {
+        collected = [
+            "the", "quick", "brown", "fox", "jumps", "over", "lazy", "dog", "typing", "rhythm",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    }
+
+    Ok(collected)
+}
+
+#[tauri::command]
+fn get_quote(state: State<'_, AppState>, difficulty: String) -> Result<String, String> {
+    validate_difficulty(&difficulty)?;
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let mapped = map_quote_difficulty(&difficulty);
+
+    let result = if let Some(bucket) = mapped {
+        let mut stmt = conn
+            .prepare("SELECT text FROM quotes WHERE difficulty = ?1 ORDER BY RANDOM() LIMIT 1")
+            .map_err(|e| e.to_string())?;
+        stmt.query_row(params![bucket], |row| row.get::<_, String>(0))
+    } else {
+        let mut stmt = conn
+            .prepare("SELECT text FROM quotes ORDER BY RANDOM() LIMIT 1")
+            .map_err(|e| e.to_string())?;
+        stmt.query_row([], |row| row.get::<_, String>(0))
     };
 
     match result {
-        Ok(text) => Ok(text),
-        Err(_) => Ok("The quick brown fox jumps over the lazy dog.".to_string()),
+        Ok(text) => Ok(text.to_ascii_lowercase()),
+        Err(_) => Ok("the quick brown fox jumps over the lazy dog.".to_string()),
     }
 }
 
@@ -522,71 +1234,216 @@ fn get_quote_count(state: State<'_, AppState>) -> Result<i64, String> {
 }
 
 #[tauri::command]
+fn get_library_counts(state: State<'_, AppState>) -> Result<LibraryCounts, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    read_library_counts(&conn)
+}
+
+async fn read_bounded_text(mut response: reqwest::Response, max_bytes: usize) -> Option<String> {
+    if let Some(len) = response.content_length() {
+        if len as usize > max_bytes {
+            return None;
+        }
+    }
+    let mut bytes = Vec::new();
+    while let Ok(Some(chunk)) = response.chunk().await {
+        if bytes.len().saturating_add(chunk.len()) > max_bytes {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+#[tauri::command]
 async fn import_gutenberg_quotes(
     state: State<'_, AppState>,
-    count: i64,
+    count: Option<i64>,
 ) -> Result<QuoteImport, String> {
-    let target = count.clamp(5, 100) as usize;
+    let target = count
+        .unwrap_or(DEFAULT_PER_METHOD_IMPORT as i64)
+        .clamp(50, 500) as usize;
+
+    let redirect_policy = reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= 3 {
+            attempt.error("Too many redirects")
+        } else if !is_allowed_gutenberg_url(attempt.url().as_str()) {
+            attempt.error("Blocked redirect to untrusted host")
+        } else {
+            attempt.follow()
+        }
+    });
+
     let client = reqwest::Client::builder()
         .user_agent("TypingZone/2.0")
         .timeout(Duration::from_secs(30))
+        .redirect(redirect_policy)
         .build()
         .map_err(|e| e.to_string())?;
 
-    let page: GutendexPage = client
-        .get("https://gutendex.com/books/?languages=en&mime_type=text%2Fplain&sort=popular")
-        .send()
-        .await
-        .map_err(|e| format!("Could not reach Project Gutenberg: {e}"))?
-        .error_for_status()
-        .map_err(|e| e.to_string())?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
+    let mut collected_quotes: Vec<String> = Vec::with_capacity(target);
+    let mut seen_quotes: HashSet<String> = HashSet::new();
 
-    let mut collected = Vec::new();
-    for book in page.results.iter().take(8) {
-        if collected.len() >= target {
+    let mut collected_time: Vec<String> = Vec::with_capacity(target);
+    let mut seen_time: HashSet<String> = HashSet::new();
+
+    let mut collected_words: Vec<String> = Vec::with_capacity(target);
+    let mut seen_words: HashSet<String> = HashSet::new();
+
+    let mut fetched_books = 0usize;
+
+    'pages: for page_num in 1..=MAX_GUTENBERG_PAGES {
+        if collected_quotes.len() >= target
+            && collected_time.len() >= target
+            && collected_words.len() >= target
+        {
             break;
         }
-        let Some(url) = pick_plain_text_url(&book.formats) else {
-            continue;
+
+        let catalog_url = format!(
+            "https://gutendex.com/books/?languages=en&mime_type=text%2Fplain&sort=popular&page={page_num}"
+        );
+        let page: GutendexPage = match client.get(&catalog_url).send().await {
+            Ok(resp) => match resp.error_for_status() {
+                Ok(ok) => match ok.json().await {
+                    Ok(parsed) => parsed,
+                    Err(_) if page_num > 1 => break,
+                    Err(e) => return Err(e.to_string()),
+                },
+                Err(_) if page_num > 1 => break,
+                Err(e) => return Err(e.to_string()),
+            },
+            Err(_) if page_num > 1 => break,
+            Err(e) => return Err(format!("Could not reach Project Gutenberg: {e}")),
         };
-        let Ok(response) = client.get(&url).send().await else {
-            continue;
-        };
-        if !response.status().is_success() {
-            continue;
+
+        for book in &page.results {
+            if fetched_books >= MAX_GUTENBERG_BOOKS
+                || (collected_quotes.len() >= target
+                    && collected_time.len() >= target
+                    && collected_words.len() >= target)
+            {
+                break 'pages;
+            }
+            let Some(url) = pick_plain_text_url(&book.formats) else {
+                continue;
+            };
+            fetched_books += 1;
+
+            let Ok(response) = client.get(&url).send().await else {
+                continue;
+            };
+            if !response.status().is_success() {
+                continue;
+            }
+            let Some(text) = read_bounded_text(response, MAX_GUTENBERG_BOOK_BYTES).await else {
+                continue;
+            };
+
+            if collected_quotes.len() < target {
+                let need = target - collected_quotes.len();
+                for quote in extract_quotes(&text, need) {
+                    if seen_quotes.insert(quote.clone()) {
+                        collected_quotes.push(quote);
+                        if collected_quotes.len() >= target {
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if collected_time.len() < target {
+                let need = target - collected_time.len();
+                let batch = extract_time_passages(&text, need, &mut seen_time);
+                collected_time.extend(batch);
+            }
+
+            if collected_words.len() < target {
+                let need = target - collected_words.len();
+                let batch = extract_clean_words(&text, need, &mut seen_words);
+                collected_words.extend(batch);
+            }
         }
-        let Ok(text) = response.text().await else {
-            continue;
-        };
-        collected.extend(extract_quotes(&text, target - collected.len()));
     }
 
-    if collected.is_empty() {
-        return Err("Project Gutenberg returned no usable quotes. Try again later.".into());
+    if collected_quotes.is_empty() && collected_time.is_empty() && collected_words.is_empty() {
+        return Err("Project Gutenberg returned no clean passages. Try again later.".into());
     }
 
     let conn = state.db.lock().map_err(|e| e.to_string())?;
-    let mut imported = 0;
-    for quote in &collected {
-        imported += conn
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+
+    let mut quotes_imported = 0i64;
+    for quote in &collected_quotes {
+        quotes_imported += tx
             .execute(
                 "INSERT OR IGNORE INTO quotes (text, difficulty) VALUES (?1, ?2)",
                 params![quote, classify_quote(quote)],
             )
             .map_err(|e| e.to_string())? as i64;
     }
-    let total: i64 = conn
-        .query_row("SELECT COUNT(*) FROM quotes", [], |row| row.get(0))
-        .map_err(|e| e.to_string())?;
 
-    Ok(QuoteImport { imported, total })
+    let mut time_imported = 0i64;
+    for passage in &collected_time {
+        time_imported += tx
+            .execute(
+                "INSERT OR IGNORE INTO time_texts (text, difficulty) VALUES (?1, ?2)",
+                params![passage, classify_time_difficulty(passage)],
+            )
+            .map_err(|e| e.to_string())? as i64;
+    }
+
+    let mut words_imported = 0i64;
+    for word in &collected_words {
+        words_imported += tx
+            .execute(
+                "INSERT OR IGNORE INTO words (word, difficulty) VALUES (?1, ?2)",
+                params![word, classify_word_difficulty(word)],
+            )
+            .map_err(|e| e.to_string())? as i64;
+    }
+
+    tx.commit().map_err(|e| e.to_string())?;
+    let counts = read_library_counts(&conn)?;
+
+    Ok(QuoteImport {
+        imported: quotes_imported + time_imported + words_imported,
+        total: counts.quotes + counts.time + counts.words,
+        time_imported,
+        words_imported,
+        quotes_imported,
+        time_total: counts.time,
+        words_total: counts.words,
+        quotes_total: counts.quotes,
+    })
+}
+
+#[tauri::command]
+fn reset_quote_library(state: State<'_, AppState>) -> Result<LibraryCounts, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM quotes", [])
+        .map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM time_texts", [])
+        .map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM words", [])
+        .map_err(|e| e.to_string())?;
+    insert_seed_quotes_and_time(&tx).map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
+    seed_words(&conn).map_err(|e| e.to_string())?;
+    read_library_counts(&conn)
 }
 
 #[tauri::command]
 fn save_result(state: State<'_, AppState>, result: NewResult) -> Result<ResultRecord, String> {
+    validate_mode(&result.mode)?;
+    let wpm = validate_finite_range("wpm", result.wpm, 0.0, MAX_WPM)?;
+    let raw_wpm = validate_finite_range("raw_wpm", result.raw_wpm, 0.0, MAX_RAW_WPM)?;
+    let accuracy = validate_finite_range("accuracy", result.accuracy, 0.0, 100.0)?;
+    let duration = validate_finite_range("duration", result.duration, 0.0, MAX_DURATION_SECS)?;
+    let mode_limit = result.mode_limit.clamp(0, MAX_MODE_LIMIT);
+    let errors = result.errors.clamp(0, MAX_ERRORS);
+
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     let created_at = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
 
@@ -594,13 +1451,13 @@ fn save_result(state: State<'_, AppState>, result: NewResult) -> Result<ResultRe
         "INSERT INTO results (wpm, raw_wpm, accuracy, mode, mode_limit, errors, duration, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![
-            result.wpm,
-            result.raw_wpm,
-            result.accuracy,
+            wpm,
+            raw_wpm,
+            accuracy,
             result.mode,
-            result.mode_limit,
-            result.errors,
-            result.duration,
+            mode_limit,
+            errors,
+            duration,
             created_at
         ],
     )
@@ -609,13 +1466,13 @@ fn save_result(state: State<'_, AppState>, result: NewResult) -> Result<ResultRe
     let id = conn.last_insert_rowid();
     Ok(ResultRecord {
         id,
-        wpm: result.wpm,
-        raw_wpm: result.raw_wpm,
-        accuracy: result.accuracy,
+        wpm,
+        raw_wpm,
+        accuracy,
         mode: result.mode,
-        mode_limit: result.mode_limit,
-        errors: result.errors,
-        duration: result.duration,
+        mode_limit,
+        errors,
+        duration,
         created_at,
     })
 }
@@ -652,6 +1509,50 @@ fn get_history(state: State<'_, AppState>, limit: i64) -> Result<Vec<ResultRecor
         results.push(row.map_err(|e| e.to_string())?);
     }
     Ok(results)
+}
+
+#[tauri::command]
+fn get_history_page(
+    state: State<'_, AppState>,
+    before_id: Option<i64>,
+    limit: i64,
+) -> Result<HistoryPage, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let limit = limit.clamp(1, 200);
+    let fetch = limit + 1;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, wpm, raw_wpm, accuracy, mode, mode_limit, errors, duration, created_at
+             FROM results
+             WHERE (?1 IS NULL OR id < ?1)
+             ORDER BY id DESC
+             LIMIT ?2",
+        )
+        .map_err(|e| e.to_string())?;
+
+    let rows = stmt
+        .query_map(params![before_id, fetch], |row| {
+            Ok(ResultRecord {
+                id: row.get(0)?,
+                wpm: row.get(1)?,
+                raw_wpm: row.get(2)?,
+                accuracy: row.get(3)?,
+                mode: row.get(4)?,
+                mode_limit: row.get(5)?,
+                errors: row.get(6)?,
+                duration: row.get(7)?,
+                created_at: row.get(8)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+
+    let mut results = Vec::new();
+    for row in rows {
+        results.push(row.map_err(|e| e.to_string())?);
+    }
+    let has_more = results.len() > limit as usize;
+    results.truncate(limit as usize);
+    Ok(HistoryPage { results, has_more })
 }
 
 #[tauri::command]
@@ -701,9 +1602,7 @@ fn get_stats(state: State<'_, AppState>) -> Result<Stats, String> {
     Ok(stats)
 }
 
-#[tauri::command]
-fn get_levels(state: State<'_, AppState>) -> Result<Vec<LevelRecord>, String> {
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
+fn read_levels_with_vault(conn: &Connection, vault: &LevelVault) -> Result<Vec<LevelRecord>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT level, image_name, progress, nonce
@@ -716,71 +1615,74 @@ fn get_levels(state: State<'_, AppState>) -> Result<Vec<LevelRecord>, String> {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, String>(1)?,
-                row.get::<_, Option<Vec<u8>>>(2)?,
-                row.get::<_, Option<Vec<u8>>>(3)?,
+                row.get::<_, Vec<u8>>(2)?,
+                row.get::<_, Vec<u8>>(3)?,
             ))
         })
         .map_err(|e| e.to_string())?;
 
-    let mut levels = Vec::new();
+    let mut levels = Vec::with_capacity(LEVEL_MAX as usize);
     for row in rows {
         let (level, image_name, progress, nonce) = row.map_err(|e| e.to_string())?;
-        let state = match (progress, nonce) {
-            (Some(ciphertext), Some(nonce)) => {
-                decrypt_level_progress(&ciphertext, &nonce).unwrap_or_default()
-            }
-            _ => LevelProgress::default(),
-        };
-        levels.push(LevelRecord {
-            level,
-            image_name,
-            best_wpm: state.best_wpm,
-            best_accuracy: state.best_accuracy,
-            attempts: state.attempts,
-            completed_at: state.completed_at,
-        });
+        match vault.decrypt_level_progress(level, &progress, &nonce) {
+            Ok(state) => levels.push(LevelRecord {
+                level,
+                image_name,
+                best_wpm: state.best_wpm,
+                best_accuracy: state.best_accuracy,
+                attempts: state.attempts,
+                completed_at: state.completed_at,
+                tampered: false,
+            }),
+            Err(_) => levels.push(LevelRecord {
+                level,
+                image_name,
+                best_wpm: 0.0,
+                best_accuracy: 0.0,
+                attempts: 0,
+                completed_at: None,
+                tampered: true,
+            }),
+        }
     }
     Ok(levels)
 }
 
-#[tauri::command]
-fn save_level_attempt(
-    state: State<'_, AppState>,
+fn record_level_attempt_with_vault(
+    conn: &Connection,
+    vault: &LevelVault,
     level: i64,
     wpm: f64,
     accuracy: f64,
 ) -> Result<LevelRecord, String> {
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
-    let level = level.clamp(1, 30);
-    let wpm = wpm.clamp(0.0, 500.0);
-    let accuracy = accuracy.clamp(0.0, 100.0);
+    let level = validate_level(level)?;
+    let wpm = validate_finite_range("wpm", wpm, 0.0, MAX_WPM)?;
+    let accuracy = validate_finite_range("accuracy", accuracy, 0.0, 100.0)?;
     let created_at = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
 
-    if level > 1 {
+    if level > LEVEL_MIN {
+        let prev_level = level - 1;
         let previous = tx
             .query_row(
                 "SELECT progress, nonce FROM levels WHERE level = ?1",
-                params![level - 1],
-                |row| {
-                    Ok((
-                        row.get::<_, Option<Vec<u8>>>(0)?,
-                        row.get::<_, Option<Vec<u8>>>(1)?,
-                    ))
-                },
+                params![prev_level],
+                |row| Ok((row.get::<_, Vec<u8>>(0)?, row.get::<_, Vec<u8>>(1)?)),
             )
             .optional()
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "Previous level not found".to_string())?;
 
-        let previous_completed = previous
-            .and_then(|(ciphertext, nonce)| match (ciphertext, nonce) {
-                (Some(ciphertext), Some(nonce)) => decrypt_level_progress(&ciphertext, &nonce).ok(),
-                _ => None,
-            })
-            .and_then(|state| state.completed_at)
-            .is_some();
+        let prev_state = vault
+            .decrypt_level_progress(prev_level, &previous.0, &previous.1)
+            .map_err(|_| format!("Level {prev_level} integrity check failed"))?;
 
-        if !previous_completed {
+        let (prev_target_wpm, prev_target_acc) = level_target(prev_level);
+        let prev_completed = prev_state.completed_at.is_some()
+            && prev_state.best_wpm >= prev_target_wpm
+            && prev_state.best_accuracy >= prev_target_acc;
+
+        if !prev_completed {
             return Err("Level locked".to_string());
         }
     }
@@ -795,26 +1697,24 @@ fn save_level_attempt(
             |row| {
                 Ok((
                     row.get::<_, String>(0)?,
-                    row.get::<_, Option<Vec<u8>>>(1)?,
-                    row.get::<_, Option<Vec<u8>>>(2)?,
+                    row.get::<_, Vec<u8>>(1)?,
+                    row.get::<_, Vec<u8>>(2)?,
                 ))
             },
         )
         .optional()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Level not found".to_string())?;
 
-    let (image_name, ciphertext, nonce) = current.ok_or("Level not found")?;
-    let state = match (ciphertext, nonce) {
-        (Some(ciphertext), Some(nonce)) => {
-            decrypt_level_progress(&ciphertext, &nonce).unwrap_or_default()
-        }
-        _ => LevelProgress::default(),
-    };
+    let (image_name, ciphertext, nonce) = current;
+    let state = vault
+        .decrypt_level_progress(level, &ciphertext, &nonce)
+        .map_err(|_| format!("Level {level} integrity check failed"))?;
 
     let next = LevelProgress {
         best_wpm: state.best_wpm.max(wpm),
         best_accuracy: state.best_accuracy.max(accuracy),
-        attempts: state.attempts + 1,
+        attempts: state.attempts.saturating_add(1),
         completed_at: state.completed_at.or_else(|| {
             if passed {
                 Some(created_at.clone())
@@ -823,63 +1723,91 @@ fn save_level_attempt(
             }
         }),
     };
-    let (progress, nonce) = encrypt_level_progress(&next).map_err(|e| e.to_string())?;
+
+    let (next_progress, next_nonce) = vault
+        .encrypt_level_progress(level, &next)
+        .map_err(|e| e.to_string())?;
 
     tx.execute(
         "UPDATE levels
-         SET best_wpm = ?2,
-             best_accuracy = ?3,
-             attempts = ?4,
-             completed_at = ?5,
-             progress = ?6,
-             nonce = ?7
+         SET progress = ?2, nonce = ?3, key_version = ?4
          WHERE level = ?1",
+        params![level, next_progress, next_nonce, KEY_VERSION_V2],
+    )
+    .map_err(|e| e.to_string())?;
+
+    let record_id = random_record_id().map_err(|e| e.to_string())?;
+    let attempt_payload = LevelAttemptPayload {
+        wpm,
+        accuracy,
+        passed,
+        created_at,
+    };
+    let (attempt_ct, attempt_nonce) = vault
+        .encrypt_level_attempt(level, &record_id, &attempt_payload)
+        .map_err(|e| e.to_string())?;
+
+    tx.execute(
+        "INSERT INTO level_attempts (level, record_id, payload, nonce, key_version)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
         params![
             level,
-            next.best_wpm,
-            next.best_accuracy,
-            next.attempts,
-            next.completed_at.clone(),
-            progress,
-            nonce
+            record_id.as_slice(),
+            attempt_ct,
+            attempt_nonce,
+            KEY_VERSION_V2
         ],
     )
     .map_err(|e| e.to_string())?;
 
-    tx.execute(
-        "INSERT INTO level_attempts (level, wpm, accuracy, passed, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![level, wpm, accuracy, passed as i64, created_at],
-    )
-    .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
 
-    let record = LevelRecord {
+    Ok(LevelRecord {
         level,
         image_name,
         best_wpm: next.best_wpm,
         best_accuracy: next.best_accuracy,
         attempts: next.attempts,
         completed_at: next.completed_at,
-    };
+        tampered: false,
+    })
+}
 
-    tx.commit().map_err(|e| e.to_string())?;
-    Ok(record)
+#[tauri::command]
+fn get_levels(state: State<'_, AppState>) -> Result<Vec<LevelRecord>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    read_levels_with_vault(&conn, &state.vault)
+}
+
+#[tauri::command]
+fn save_level_attempt(
+    state: State<'_, AppState>,
+    level: i64,
+    wpm: f64,
+    accuracy: f64,
+) -> Result<LevelRecord, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    record_level_attempt_with_vault(&conn, &state.vault, level, wpm, accuracy)
 }
 
 #[tauri::command]
 fn get_setting(state: State<'_, AppState>, key: String) -> Result<Option<String>, String> {
+    validate_setting_key(&key)?;
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     let mut stmt = conn
         .prepare("SELECT value FROM settings WHERE key = ?1")
         .map_err(|e| e.to_string())?;
     let value = stmt
         .query_row(params![key], |row| row.get::<_, String>(0))
-        .ok();
+        .optional()
+        .map_err(|e| e.to_string())?;
     Ok(value)
 }
 
 #[tauri::command]
 fn set_setting(state: State<'_, AppState>, key: String, value: String) -> Result<(), String> {
+    validate_setting_key(&key)?;
+    validate_setting_value(&value)?;
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     conn.execute(
         "INSERT INTO settings (key, value) VALUES (?1, ?2)
@@ -918,20 +1846,27 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
+            let vault = LevelVault::load_or_create(&data_dir)
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
             let conn = Connection::open(data_dir.join("typingzone.db"))?;
-            init_db(&conn)?;
+            init_db(&conn, &vault)?;
             app.manage(AppState {
                 db: Mutex::new(conn),
+                vault,
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_words,
+            get_time_words,
             get_quote,
             get_quote_count,
+            get_library_counts,
             import_gutenberg_quotes,
+            reset_quote_library,
             save_result,
             get_history,
+            get_history_page,
             delete_result,
             clear_history,
             get_stats,
@@ -943,4 +1878,283 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running TypingZone");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aes_gcm::{
+        aead::{Aead, KeyInit},
+        Aes256Gcm, Key, Nonce,
+    };
+
+    fn test_vault() -> LevelVault {
+        LevelVault::from_secret([0x42; 32])
+    }
+
+    fn setup_memory_db() -> (Connection, LevelVault) {
+        let conn = Connection::open_in_memory().expect("in-memory sqlite");
+        let vault = test_vault();
+        init_db(&conn, &vault).expect("init_db should succeed");
+        (conn, vault)
+    }
+
+    #[test]
+    fn bundled_texts_are_clean_lowercase_and_complete() {
+        let data: Value = serde_json::from_str(include_str!("../../src/data/texts.json"))
+            .expect("bundled text library should be valid JSON");
+        let mut total = 0;
+
+        for key in ["easy", "medium", "hard"] {
+            let items = data[key].as_array().expect("text group should be an array");
+            for item in items {
+                let raw = item.as_str().expect("text should be a string");
+                let text = clean_quote_text(raw).expect("bundled text should pass validation");
+                assert!(!text.contains("  "));
+                assert!(text.is_ascii());
+                assert_eq!(text, text.to_ascii_lowercase());
+                total += 1;
+            }
+        }
+
+        assert_eq!(total, 200);
+    }
+
+    #[test]
+    fn typographic_punctuation_is_normalized() {
+        let text = normalize_quote("“Don’t stop”—she said.\u{00a0}Then she left…");
+        assert_eq!(text, "\"Don't stop\"-she said. Then she left.");
+        assert!(text.is_ascii());
+    }
+
+    #[test]
+    fn gutenberg_extracts_clean_lowercase_for_all_three_methods() {
+        let body = "*** START OF THE PROJECT GUTENBERG EBOOK TEST ***\nCHAPTER I\n\nA clear plan turns a busy week into a series of manageable steps. It also leaves room for quiet rest and steady focus every morning.\n\n*** END OF THE PROJECT GUTENBERG EBOOK TEST ***";
+
+        let quotes = extract_quotes(body, 10);
+        assert_eq!(quotes.len(), 1);
+        assert!(quotes[0].contains("a clear plan"));
+        assert_eq!(quotes[0], quotes[0].to_ascii_lowercase());
+        assert!(!quotes[0].contains("gutenberg"));
+        assert!(!quotes[0].contains("chapter"));
+
+        let mut seen_time = HashSet::new();
+        let time_passages = extract_time_passages(body, 10, &mut seen_time);
+        assert_eq!(time_passages.len(), 1);
+        assert_eq!(time_passages[0], time_passages[0].to_ascii_lowercase());
+
+        let mut seen_words = HashSet::new();
+        let words = extract_clean_words(body, 10, &mut seen_words);
+        assert_eq!(words.len(), 10);
+        assert!(words
+            .iter()
+            .all(|w| w.chars().all(|c| c.is_ascii_lowercase())));
+    }
+
+    #[test]
+    fn junk_sentences_are_filtered() {
+        assert!(
+            clean_quote_text("http://example.com this is not a usable passage for typing.")
+                .is_none()
+        );
+        assert!(
+            clean_quote_text("ALL CAPS TEXT SHOULD NOT FILL THE TYPING LIBRARY AT ALL.").is_none()
+        );
+    }
+
+    #[test]
+    fn level_schema_has_no_plaintext_progress_columns() {
+        let (conn, _vault) = setup_memory_db();
+        let level_cols = table_columns(&conn, "levels").unwrap();
+        assert!(!level_cols.contains("best_wpm"));
+        assert!(!level_cols.contains("best_accuracy"));
+        assert!(!level_cols.contains("attempts"));
+        assert!(!level_cols.contains("completed_at"));
+        assert!(level_cols.contains("progress"));
+        assert!(level_cols.contains("nonce"));
+
+        let attempt_cols = table_columns(&conn, "level_attempts").unwrap();
+        assert!(!attempt_cols.contains("wpm"));
+        assert!(!attempt_cols.contains("accuracy"));
+        assert!(!attempt_cols.contains("passed"));
+        assert!(attempt_cols.contains("payload"));
+        assert!(attempt_cols.contains("record_id"));
+
+        let counts = read_library_counts(&conn).unwrap();
+        assert!(counts.words > 0);
+        assert!(counts.quotes >= 200);
+        assert!(counts.time > 0);
+    }
+
+    #[test]
+    fn level_aad_prevents_row_swapping_attack() {
+        let (conn, vault) = setup_memory_db();
+
+        let saved = record_level_attempt_with_vault(&conn, &vault, 1, 25.0, 96.0)
+            .expect("level 1 should succeed");
+        assert!(saved.completed_at.is_some());
+
+        conn.execute(
+            "UPDATE levels
+             SET progress = (SELECT progress FROM levels WHERE level = 1),
+                 nonce = (SELECT nonce FROM levels WHERE level = 1)
+             WHERE level = 2",
+            [],
+        )
+        .unwrap();
+
+        let levels = read_levels_with_vault(&conn, &vault).unwrap();
+        let lvl2 = levels.iter().find(|r| r.level == 2).unwrap();
+        assert!(lvl2.tampered);
+        assert!(lvl2.completed_at.is_none());
+
+        let err = record_level_attempt_with_vault(&conn, &vault, 3, 50.0, 99.0).unwrap_err();
+        assert!(err.contains("integrity check failed"));
+
+        let err2 = record_level_attempt_with_vault(&conn, &vault, 2, 50.0, 99.0).unwrap_err();
+        assert!(err2.contains("integrity check failed"));
+    }
+
+    #[test]
+    fn locked_level_is_rejected_and_unlocked_after_pass() {
+        let (conn, vault) = setup_memory_db();
+
+        let err = record_level_attempt_with_vault(&conn, &vault, 2, 40.0, 98.0).unwrap_err();
+        assert_eq!(err, "Level locked");
+
+        let fail = record_level_attempt_with_vault(&conn, &vault, 1, 5.0, 80.0).unwrap();
+        assert!(fail.completed_at.is_none());
+        assert_eq!(fail.attempts, 1);
+        assert_eq!(
+            record_level_attempt_with_vault(&conn, &vault, 2, 40.0, 98.0).unwrap_err(),
+            "Level locked"
+        );
+
+        let pass = record_level_attempt_with_vault(&conn, &vault, 1, 18.0, 95.0).unwrap();
+        assert!(pass.completed_at.is_some());
+        assert_eq!(pass.attempts, 2);
+
+        let lvl2 = record_level_attempt_with_vault(&conn, &vault, 2, 22.0, 96.0).unwrap();
+        assert!(lvl2.completed_at.is_some());
+
+        let (record_id, payload, nonce): (Vec<u8>, Vec<u8>, Vec<u8>) = conn
+            .query_row(
+                "SELECT record_id, payload, nonce FROM level_attempts WHERE level = 2 LIMIT 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        let decoded = vault
+            .decrypt_level_attempt(2, &record_id, &payload, &nonce)
+            .unwrap();
+        assert!(decoded.passed);
+        assert_eq!(decoded.wpm, 22.0);
+        assert!(vault
+            .decrypt_level_attempt(3, &record_id, &payload, &nonce)
+            .is_err());
+    }
+
+    #[test]
+    fn seamless_v1_to_v3_migration_preserves_progress_and_drops_plaintext() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE levels (
+                level INTEGER PRIMARY KEY,
+                image_name TEXT NOT NULL,
+                best_wpm REAL NOT NULL DEFAULT 0,
+                best_accuracy REAL NOT NULL DEFAULT 0,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                completed_at TEXT,
+                progress BLOB,
+                nonce BLOB
+             );
+             CREATE TABLE level_attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                level INTEGER NOT NULL,
+                wpm REAL NOT NULL,
+                accuracy REAL NOT NULL,
+                passed INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+             );",
+        )
+        .unwrap();
+
+        let legacy_progress = LevelProgress {
+            best_wpm: 42.5,
+            best_accuracy: 98.2,
+            attempts: 3,
+            completed_at: Some("2026-01-01T00:00:00.000Z".to_string()),
+        };
+        let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(
+            b"TypingZone-Levels-Key-2026-00001",
+        ));
+        let nonce_bytes = [7u8; 12];
+        let v1_ct = cipher
+            .encrypt(
+                Nonce::from_slice(&nonce_bytes),
+                serde_json::to_vec(&legacy_progress).unwrap().as_ref(),
+            )
+            .unwrap();
+
+        conn.execute(
+            "INSERT INTO levels (level, image_name, best_wpm, best_accuracy, attempts, completed_at, progress, nonce)
+             VALUES (1, 'level-1.webp', 42.5, 98.2, 3, '2026-01-01T00:00:00.000Z', ?1, ?2)",
+            params![v1_ct, nonce_bytes.as_slice()],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO level_attempts (level, wpm, accuracy, passed, created_at)
+             VALUES (1, 42.5, 98.2, 1, '2026-01-01T00:00:00.000Z')",
+            [],
+        )
+        .unwrap();
+
+        let vault = test_vault();
+        init_db(&conn, &vault).expect("v1 -> v3 migration should succeed");
+
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, SCHEMA_VERSION);
+
+        let levels = read_levels_with_vault(&conn, &vault).unwrap();
+        assert_eq!(levels.len(), 30);
+        assert_eq!(levels[0].best_wpm, 42.5);
+        assert_eq!(levels[0].best_accuracy, 98.2);
+        assert_eq!(levels[0].attempts, 3);
+        assert_eq!(
+            levels[0].completed_at.as_deref(),
+            Some("2026-01-01T00:00:00.000Z")
+        );
+        assert!(!levels[0].tampered);
+
+        let cols = table_columns(&conn, "levels").unwrap();
+        assert!(!cols.contains("best_wpm"));
+    }
+
+    #[test]
+    fn validation_rejects_nan_invalid_urls_and_bad_levels() {
+        assert!(validate_finite_range("wpm", f64::NAN, 0.0, MAX_WPM).is_err());
+        assert!(validate_finite_range("wpm", f64::INFINITY, 0.0, MAX_WPM).is_err());
+        assert!(validate_finite_range("wpm", -1.0, 0.0, MAX_WPM).is_err());
+        assert!(validate_level(0).is_err());
+        assert!(validate_level(31).is_err());
+        assert!(validate_mode("invalid").is_err());
+        assert!(validate_setting_key("settings.profileImage").is_err());
+        assert!(validate_setting_key("bad key!").is_err());
+
+        assert!(is_allowed_gutenberg_url("https://www.gutenberg.org/files/1342/1342-0.txt"));
+        assert!(is_allowed_gutenberg_url("https://gutenberg.org/cache/epub/11/pg11.txt"));
+        assert!(!is_allowed_gutenberg_url("http://www.gutenberg.org/files/1342/1342-0.txt"));
+        assert!(!is_allowed_gutenberg_url("https://evil.example.com/gutenberg.org/1.txt"));
+        assert!(!is_allowed_gutenberg_url("http://127.0.0.1:8080/secret"));
+    }
+
+    #[test]
+    fn quote_difficulty_maps_typing_tiers() {
+        assert_eq!(map_quote_difficulty("beginner"), Some("easy"));
+        assert_eq!(map_quote_difficulty("intermediate"), Some("medium"));
+        assert_eq!(map_quote_difficulty("advanced"), Some("hard"));
+        assert_eq!(map_quote_difficulty("mixed"), None);
+    }
 }

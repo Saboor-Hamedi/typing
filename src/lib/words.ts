@@ -1,7 +1,30 @@
-import raw from '../data/words.json'
+import raw from '../data/words.json' with { type: 'json' }
+import texts from '../data/texts.json' with { type: 'json' }
 import type { Difficulty } from '../types'
 
 type Json = { [key: string]: unknown }
+
+function cleanLowercaseQuote(rawText: string): string {
+  return rawText
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u02bc]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2026/g, '.')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function cleanLowercasePassage(rawText: string): string {
+  return rawText
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u02bc]/g, "'")
+    .replace(/[^a-z'\s]+/g, ' ')
+    .split(/\s+/)
+    .map((word) => word.replace(/^'+|'+$/g, ''))
+    .filter(Boolean)
+    .join(' ')
+}
 
 function flatten(value: unknown, out: string[] = []): string[] {
   if (Array.isArray(value)) {
@@ -17,15 +40,27 @@ function flatten(value: unknown, out: string[] = []): string[] {
 
 const data = raw as Json
 
-const beginner = flatten(data.beginner).filter((w) => w.split(/\s+/).length === 1)
-const intermediate = flatten(data.intermediate).filter((w) => w.split(/\s+/).length === 1)
-const advanced = flatten(data.advanced).filter((w) => w.split(/\s+/).length === 1)
+const beginner = flatten(data.beginner)
+  .map((w) => w.toLowerCase())
+  .filter((w) => /^[a-z]{2,14}$/.test(w))
+const intermediate = flatten(data.intermediate)
+  .map((w) => w.toLowerCase())
+  .filter((w) => /^[a-z]{2,14}$/.test(w))
+const advanced = flatten(data.advanced)
+  .map((w) => w.toLowerCase())
+  .filter((w) => /^[a-z]{2,14}$/.test(w))
 const mixed = [...new Set([...beginner, ...intermediate, ...advanced])]
 
 const quotes: Record<string, string[]> = {
-  easy: flatten((data.sentences as Json)?.easy),
-  medium: flatten((data.sentences as Json)?.medium),
-  hard: flatten((data.sentences as Json)?.hard)
+  easy: flatten(texts.easy).map(cleanLowercaseQuote).filter(Boolean),
+  medium: flatten(texts.medium).map(cleanLowercaseQuote).filter(Boolean),
+  hard: flatten(texts.hard).map(cleanLowercaseQuote).filter(Boolean)
+}
+
+const timePassages: Record<string, string[]> = {
+  easy: flatten(texts.easy).map(cleanLowercasePassage).filter(Boolean),
+  medium: flatten(texts.medium).map(cleanLowercasePassage).filter(Boolean),
+  hard: flatten(texts.hard).map(cleanLowercasePassage).filter(Boolean)
 }
 
 export const FALLBACK_WORDS: Record<Difficulty, string[]> = {
@@ -51,13 +86,32 @@ export function fallbackWords(difficulty: Difficulty, count: number): string[] {
   return out
 }
 
+export function fallbackTimeWords(difficulty: Difficulty, count: number): string[] {
+  const key = difficulty === 'beginner' ? 'easy' : difficulty === 'advanced' ? 'hard' : 'medium'
+  const pool = timePassages[key]?.length ? timePassages[key] : Object.values(timePassages).flat()
+  const out: string[] = []
+  if (pool.length) {
+    while (out.length < count) {
+      const passage = pool[Math.floor(Math.random() * pool.length)]
+      for (const word of passage.split(/\s+/)) {
+        if (!word) continue
+        out.push(word)
+        if (out.length >= count) break
+      }
+    }
+    return out
+  }
+  return fallbackWords(difficulty, count)
+}
+
 export function fallbackQuote(difficulty: Difficulty): string {
   const key = difficulty === 'beginner' ? 'easy' : difficulty === 'advanced' ? 'hard' : 'medium'
   const pool = quotes[key]?.length ? quotes[key] : Object.values(quotes).flat()
   if (!pool.length) {
-    return 'Practice makes progress — type with rhythm, breathe, and let the words flow.'
+    return 'practice makes progress. type with rhythm, breathe, and let the words flow.'
   }
   return pool[Math.floor(Math.random() * pool.length)]
 }
 
 export const FALLBACK_POOL_SIZE = mixed.length
+export const FALLBACK_QUOTE_COUNT = quotes.easy.length + quotes.medium.length + quotes.hard.length

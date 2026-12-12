@@ -128,7 +128,7 @@ export default function DashboardView({ onStart }: DashboardViewProps) {
       </div>
 
       <div className="mt-8 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
-        <section className="relative overflow-hidden rounded-2xl bg-elevated/20 p-6">
+        <section className="relative overflow-hidden rounded-2xl border border-line/50 bg-surface/75 p-6">
           <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-accent/10 blur-3xl" />
           <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -184,7 +184,7 @@ export default function DashboardView({ onStart }: DashboardViewProps) {
           </div>
         </section>
 
-        <section className="flex flex-col rounded-2xl bg-elevated/20 p-5">
+        <section className="flex flex-col rounded-2xl border border-line/50 bg-surface/75 p-5">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-text">Recent runs</h2>

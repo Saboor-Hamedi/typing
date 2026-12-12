@@ -6,12 +6,14 @@ import type {
   LevelAttempt,
   LevelRecord
 } from '../types'
-import { emitIssue } from './issueBus'
-import { LEVELS, getLevel } from './levels'
+import { emitIssue } from './issueBus.ts'
+import { LEVELS, LEVEL_COUNT, getLevel } from './levels.ts'
 
 /**
  * Bridge to the Rust backend. When running with `vite` alone (no Tauri),
- * everything gracefully falls back to localStorage so the UI stays usable.
+ * browser preview uses localStorage. In the Tauri desktop app, authoritative
+ * state operations (levels, results, settings) never silently fall back to
+ * unencrypted localStorage.
  */
 declare global {
   interface Window {
@@ -34,6 +36,10 @@ function reportInvokeFailure(message: string, error: unknown) {
     source: 'api',
     detail: error instanceof Error ? error.stack : String(error)
   })
+}
+
+function finiteOr(value: number, fallback = 0): number {
+  return Number.isFinite(value) ? value : fallback
 }
 
 const LS_RESULTS = 'tz.results'
@@ -61,8 +67,20 @@ export async function getWords(difficulty: Difficulty, count: number): Promise<s
       reportInvokeFailure('get_words failed, using fallback', error)
     }
   }
-  const { fallbackWords } = await import('./words')
+  const { fallbackWords } = await import('./words.ts')
   return fallbackWords(difficulty, count)
+}
+
+export async function getTimeWords(difficulty: Difficulty, count: number): Promise<string[]> {
+  if (isTauri()) {
+    try {
+      return await invokeCommand<string[]>('get_time_words', { difficulty, count })
+    } catch (error) {
+      reportInvokeFailure('get_time_words failed, using fallback', error)
+    }
+  }
+  const { fallbackTimeWords } = await import('./words.ts')
+  return fallbackTimeWords(difficulty, count)
 }
 
 export async function getQuote(difficulty: Difficulty): Promise<string> {
@@ -73,13 +91,25 @@ export async function getQuote(difficulty: Difficulty): Promise<string> {
       reportInvokeFailure('get_quote failed, using fallback', error)
     }
   }
-  const { fallbackQuote } = await import('./words')
+  const { fallbackQuote } = await import('./words.ts')
   return fallbackQuote(difficulty)
+}
+
+export interface LibraryCounts {
+  time: number
+  words: number
+  quotes: number
 }
 
 export interface QuoteImport {
   imported: number
   total: number
+  time_imported: number
+  words_imported: number
+  quotes_imported: number
+  time_total: number
+  words_total: number
+  quotes_total: number
 }
 
 export async function getQuoteCount(): Promise<number> {
@@ -90,14 +120,38 @@ export async function getQuoteCount(): Promise<number> {
       reportInvokeFailure('get_quote_count failed, using fallback', error)
     }
   }
-  return 30
+  const { FALLBACK_QUOTE_COUNT } = await import('./words.ts')
+  return FALLBACK_QUOTE_COUNT
 }
 
-export async function importGutenbergQuotes(count = 60): Promise<QuoteImport> {
+export async function getLibraryCounts(): Promise<LibraryCounts> {
+  if (isTauri()) {
+    try {
+      return await invokeCommand<LibraryCounts>('get_library_counts')
+    } catch (error) {
+      reportInvokeFailure('get_library_counts failed, using fallback', error)
+    }
+  }
+  const { FALLBACK_POOL_SIZE, FALLBACK_QUOTE_COUNT } = await import('./words.ts')
+  return {
+    time: FALLBACK_QUOTE_COUNT,
+    words: FALLBACK_POOL_SIZE,
+    quotes: FALLBACK_QUOTE_COUNT
+  }
+}
+
+export async function importGutenbergQuotes(count = 500): Promise<QuoteImport> {
   if (!isTauri()) {
     throw new Error('Project Gutenberg sync is available in the desktop app.')
   }
   return invokeCommand<QuoteImport>('import_gutenberg_quotes', { count })
+}
+
+export async function resetQuoteLibrary(): Promise<LibraryCounts> {
+  if (!isTauri()) {
+    throw new Error('Quote library reset is available in the desktop app.')
+  }
+  return invokeCommand<LibraryCounts>('reset_quote_library')
 }
 
 export interface SaveResultPayload {
@@ -111,21 +165,61 @@ export interface SaveResultPayload {
 }
 
 export async function saveResult(payload: SaveResultPayload): Promise<TestResult> {
+  const sanitized: SaveResultPayload = {
+    wpm: Math.max(0, Math.min(500, finiteOr(payload.wpm))),
+    raw_wpm: Math.max(0, Math.min(600, finiteOr(payload.raw_wpm))),
+    accuracy: Math.max(0, Math.min(100, finiteOr(payload.accuracy))),
+    mode: payload.mode,
+    mode_limit: Math.max(0, Math.round(finiteOr(payload.mode_limit))),
+    errors: Math.max(0, Math.round(finiteOr(payload.errors))),
+    duration: Math.max(0, finiteOr(payload.duration))
+  }
+
   if (isTauri()) {
     try {
-      return await invokeCommand<TestResult>('save_result', { result: payload })
+      return await invokeCommand<TestResult>('save_result', { result: sanitized })
     } catch (error) {
-      reportInvokeFailure('save_result failed, using fallback', error)
+      reportInvokeFailure('Failed to save test result', error)
+      throw error
     }
   }
   const results = readLocalResults()
   const record: TestResult = {
     id: Date.now(),
-    ...payload,
+    ...sanitized,
     created_at: new Date().toISOString()
   }
   writeLocalResults([record, ...results].slice(0, 500))
   return record
+}
+
+export interface HistoryPage {
+  results: TestResult[]
+  has_more: boolean
+}
+
+function localHistoryPage(beforeId: number | null, limit: number): HistoryPage {
+  const sorted = [...readLocalResults()].sort((a, b) => b.id - a.id)
+  const filtered = beforeId === null ? sorted : sorted.filter((result) => result.id < beforeId)
+  return {
+    results: filtered.slice(0, limit),
+    has_more: filtered.length > limit
+  }
+}
+
+export async function getHistoryPage(
+  beforeId: number | null = null,
+  limit = 50
+): Promise<HistoryPage> {
+  if (isTauri()) {
+    try {
+      return await invokeCommand<HistoryPage>('get_history_page', { beforeId, limit })
+    } catch (error) {
+      reportInvokeFailure('Failed to load history page', error)
+      throw error
+    }
+  }
+  return localHistoryPage(beforeId, limit)
 }
 
 export async function getHistory(limit = 100): Promise<TestResult[]> {
@@ -133,7 +227,8 @@ export async function getHistory(limit = 100): Promise<TestResult[]> {
     try {
       return await invokeCommand<TestResult[]>('get_history', { limit })
     } catch (error) {
-      reportInvokeFailure('get_history failed, using fallback', error)
+      reportInvokeFailure('Failed to load history', error)
+      throw error
     }
   }
   return readLocalResults().slice(0, limit)
@@ -145,7 +240,8 @@ export async function deleteResult(id: number): Promise<void> {
       await invokeCommand<void>('delete_result', { id })
       return
     } catch (error) {
-      reportInvokeFailure('delete_result failed, using fallback', error)
+      reportInvokeFailure('Failed to delete result', error)
+      throw error
     }
   }
   writeLocalResults(readLocalResults().filter((r) => r.id !== id))
@@ -157,7 +253,8 @@ export async function clearHistory(): Promise<void> {
       await invokeCommand<void>('clear_history')
       return
     } catch (error) {
-      reportInvokeFailure('clear_history failed, using fallback', error)
+      reportInvokeFailure('Failed to clear history', error)
+      throw error
     }
   }
   writeLocalResults([])
@@ -168,7 +265,8 @@ export async function getStats(): Promise<HistoryStats> {
     try {
       return await invokeCommand<HistoryStats>('get_stats')
     } catch (error) {
-      reportInvokeFailure('get_stats failed, using fallback', error)
+      reportInvokeFailure('Failed to load stats', error)
+      throw error
     }
   }
   const results = readLocalResults()
@@ -211,7 +309,8 @@ function emptyLevel(level: number): LevelRecord {
     best_wpm: 0,
     best_accuracy: 0,
     attempts: 0,
-    completed_at: null
+    completed_at: null,
+    tampered: false
   }
 }
 
@@ -220,40 +319,54 @@ export async function getLevels(): Promise<LevelRecord[]> {
     try {
       return await invokeCommand<LevelRecord[]>('get_levels')
     } catch (error) {
-      reportInvokeFailure('get_levels failed, using fallback', error)
+      reportInvokeFailure('Failed to load encrypted level progress', error)
+      throw error
     }
   }
   const saved = readLocalLevels()
   return LEVELS.map((definition) => ({
     ...(saved[String(definition.level)] ?? emptyLevel(definition.level)),
-    image_name: definition.imageName
+    image_name: definition.imageName,
+    tampered: false
   }))
 }
 
 export async function saveLevelAttempt(attempt: LevelAttempt): Promise<LevelRecord> {
+  const level = Math.round(finiteOr(attempt.level, -1))
+  const wpm = Math.max(0, Math.min(500, finiteOr(attempt.wpm)))
+  const accuracy = Math.max(0, Math.min(100, finiteOr(attempt.accuracy)))
+
+  if (level < 1 || level > LEVEL_COUNT) {
+    throw new Error(`Invalid level: ${attempt.level}`)
+  }
+
   if (isTauri()) {
-    try {
-      return await invokeCommand<LevelRecord>('save_level_attempt', {
-        level: attempt.level,
-        wpm: attempt.wpm,
-        accuracy: attempt.accuracy
-      })
-    } catch (error) {
-      reportInvokeFailure('save_level_attempt failed, using fallback', error)
-    }
+    // Authoritative encrypted backend: never fall back to plaintext localStorage on error/lock.
+    return invokeCommand<LevelRecord>('save_level_attempt', {
+      level,
+      wpm,
+      accuracy
+    })
   }
 
   const saved = readLocalLevels()
-  const previous = saved[String(attempt.level)] ?? emptyLevel(attempt.level)
+  if (level > 1 && !saved[String(level - 1)]?.completed_at) {
+    throw new Error('Level locked')
+  }
+
+  const definition = getLevel(level)
+  const passed = wpm >= definition.targetWpm && accuracy >= definition.targetAccuracy
+  const previous = saved[String(level)] ?? emptyLevel(level)
   const next: LevelRecord = {
     ...previous,
-    image_name: getLevel(attempt.level).imageName,
-    best_wpm: Math.max(previous.best_wpm, attempt.wpm),
-    best_accuracy: Math.max(previous.best_accuracy, attempt.accuracy),
+    image_name: definition.imageName,
+    best_wpm: Math.max(previous.best_wpm, wpm),
+    best_accuracy: Math.max(previous.best_accuracy, accuracy),
     attempts: previous.attempts + 1,
-    completed_at: previous.completed_at ?? (attempt.passed ? new Date().toISOString() : null)
+    completed_at: previous.completed_at ?? (passed ? new Date().toISOString() : null),
+    tampered: false
   }
-  saved[String(attempt.level)] = next
+  saved[String(level)] = next
   localStorage.setItem(LS_LEVELS, JSON.stringify(saved))
   return next
 }
@@ -263,7 +376,8 @@ export async function getSetting(key: string): Promise<string | null> {
     try {
       return await invokeCommand<string | null>('get_setting', { key })
     } catch (error) {
-      reportInvokeFailure('get_setting failed, using fallback', error)
+      reportInvokeFailure('Failed to read setting', error)
+      throw error
     }
   }
   try {
@@ -280,7 +394,8 @@ export async function setSetting(key: string, value: string): Promise<void> {
       await invokeCommand<void>('set_setting', { key, value })
       return
     } catch (error) {
-      reportInvokeFailure('set_setting failed, using fallback', error)
+      reportInvokeFailure('Failed to save setting', error)
+      throw error
     }
   }
   const map = JSON.parse(localStorage.getItem(LS_SETTINGS) ?? '{}') as Record<string, string>
@@ -293,7 +408,8 @@ export async function getAllSettings(): Promise<Record<string, string>> {
     try {
       return await invokeCommand<Record<string, string>>('get_all_settings')
     } catch (error) {
-      reportInvokeFailure('get_all_settings failed, using fallback', error)
+      reportInvokeFailure('Failed to load settings', error)
+      throw error
     }
   }
   try {
@@ -315,10 +431,12 @@ export async function loadAllSettings(): Promise<Partial<Settings>> {
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(map)) {
     if (!key.startsWith('settings.')) continue
+    const name = key.slice('settings.'.length)
+    if (name === 'profileImage') continue
     try {
-      out[key.slice('settings.'.length)] = JSON.parse(value)
+      out[name] = JSON.parse(value)
     } catch {
-      out[key.slice('settings.'.length)] = value
+      out[name] = value
     }
   }
   return out as Partial<Settings>

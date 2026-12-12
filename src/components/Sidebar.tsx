@@ -60,7 +60,7 @@ export default function Sidebar({ view, onChange }: SidebarProps) {
                 )}
               />
               {active && (
-                <span className="absolute left-0 top-1/2 h-7 w-[2px] -translate-y-1/2 rounded-r bg-gradient-to-t from-accent/30 via-accent to-accent/30" />
+                <span className="absolute inset-y-1.5 -left-[9px] w-[2px] rounded-r bg-gradient-to-t from-accent/30 via-accent to-accent/30" />
               )}
               <Icon size={19} strokeWidth={active ? 2.1 : 1.8} className="relative" />
               <span className="relative text-[9px] font-medium uppercase tracking-[0.12em]">

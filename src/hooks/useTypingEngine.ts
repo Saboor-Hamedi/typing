@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { FinishedResult, TestSample } from '../types'
-import type { Settings } from '../types'
+import type { FinishedResult, TestSample, Settings } from '../types'
 import { useSettings } from '../context/SettingsContext'
-import { getQuote, getWords, saveResult } from '../lib/api'
+import { getQuote, getTimeWords, getWords, saveResult } from '../lib/api'
+import { applySentenceCase, applySentenceCaseToRemaining } from '../lib/capitalize'
 import { decorateWords } from '../lib/modifiers'
 import { playClick } from '../lib/sound'
 
 export type TypingStatus = 'idle' | 'running' | 'finished'
+
+const MAX_EXTRA_CHARS = 12
+const ASCII_LETTER_RE = /^[a-zA-Z]$/
 
 interface EngineConfig {
   mode: Settings['mode']
@@ -44,6 +47,10 @@ export interface TypingEngine {
   result: FinishedResult | null
   samples: TestSample[]
   loading: boolean
+  switching: boolean
+  capsLock: boolean
+  mode: Settings['mode']
+  timeLimit: number
   restart: () => void
 }
 
@@ -58,6 +65,8 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
   const [result, setResult] = useState<FinishedResult | null>(null)
   const [samples, setSamples] = useState<TestSample[]>([])
   const [loading, setLoading] = useState(true)
+  const [switching, setSwitching] = useState(false)
+  const [capsLock, setCapsLock] = useState(false)
   const [, forceRender] = useState(0)
 
   const wordsRef = useRef<string[]>([])
@@ -69,6 +78,25 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
   const totalCorrectRef = useRef(0)
   const errorsRef = useRef(0)
   const samplesRef = useRef<TestSample[]>([])
+  const loadGenerationRef = useRef(0)
+  const capsLockRef = useRef(false)
+
+  const syncCapsLock = useCallback((nextCaps: boolean) => {
+    if (capsLockRef.current === nextCaps) return
+    capsLockRef.current = nextCaps
+    setCapsLock(nextCaps)
+    if (statusRef.current === 'finished') return
+    const updated = applySentenceCaseToRemaining(
+      wordsRef.current,
+      typedRef.current,
+      activeRef.current,
+      nextCaps
+    )
+    if (updated !== wordsRef.current) {
+      wordsRef.current = updated
+      setWords(updated)
+    }
+  }, [])
 
   const config = useMemo<EngineConfig>(
     () => ({
@@ -153,54 +181,75 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     setStatus('finished')
     statusRef.current = 'finished'
 
-    void saveResult({
-      wpm,
-      raw_wpm: rawWpm,
-      accuracy,
-      mode: cfg.mode,
-      mode_limit: modeLimit,
-      errors: errorsRef.current,
-      duration: Math.round(duration * 10) / 10
-    }).catch(() => undefined)
+    if (totalTyped > 0) {
+      void saveResult({
+        wpm,
+        raw_wpm: rawWpm,
+        accuracy,
+        mode: cfg.mode,
+        mode_limit: modeLimit,
+        errors: errorsRef.current,
+        duration: Math.round(duration * 10) / 10
+      }).catch(() => undefined)
+    }
   }, [])
 
   const loadTest = useCallback(async () => {
+    const generation = ++loadGenerationRef.current
     const cfg = configRef.current
-    setLoading(true)
-    setResult(null)
-    setSamples([])
-    samplesRef.current = []
-    setStatus('idle')
-    statusRef.current = 'idle'
-    startRef.current = null
-    totalTypedRef.current = 0
-    totalCorrectRef.current = 0
-    errorsRef.current = 0
-    activeRef.current = 0
-    setActiveIndex(0)
-    setElapsed(0)
+    const isInitialLoad = wordsRef.current.length === 0
+
+    if (isInitialLoad) {
+      setLoading(true)
+    } else {
+      setSwitching(true)
+    }
 
     let nextWords: string[] = []
     try {
       if (cfg.mode === 'quote') {
         const quote = await getQuote(cfg.difficulty)
-        nextWords = quote.split(/\s+/).filter(Boolean)
+        nextWords = quote
+          .toLowerCase()
+          .split(/\s+/)
+          .filter(Boolean)
+      } else if (cfg.mode === 'time') {
+        const count = Math.max(200, cfg.timeLimit * 5)
+        const pool = await getTimeWords(cfg.difficulty, count)
+        nextWords = decorateWords(pool, cfg)
       } else {
-        const count = cfg.mode === 'time' ? Math.max(200, cfg.timeLimit * 5) : cfg.wordLimit
-        const pool = await getWords(cfg.difficulty, count)
+        const pool = await getWords(cfg.difficulty, cfg.wordLimit)
         nextWords = decorateWords(pool, cfg)
       }
     } catch {
-      nextWords = ['the', 'quick', 'brown', 'fox', 'jumps', 'over', 'the', 'lazy', 'dog']
+      nextWords = ['the', 'quick', 'brown', 'fox', 'jumps', 'over', 'the', 'lazy', 'dog.']
     }
 
-    if (!nextWords.length) nextWords = ['the', 'quick', 'brown', 'fox']
+    if (generation !== loadGenerationRef.current) return
+
+    if (!nextWords.length) nextWords = ['the', 'quick', 'brown', 'fox.']
+    nextWords = applySentenceCase(nextWords, capsLockRef.current)
+
     const empty = new Array(nextWords.length).fill('')
     wordsRef.current = nextWords
     typedRef.current = empty
+    activeRef.current = 0
+    statusRef.current = 'idle'
+    startRef.current = null
+    totalTypedRef.current = 0
+    totalCorrectRef.current = 0
+    errorsRef.current = 0
+    samplesRef.current = []
+
     setWords(nextWords)
     setTypedWords(empty)
+    setActiveIndex(0)
+    setStatus('idle')
+    setElapsed(0)
+    setResult(null)
+    setSamples([])
     setLoading(false)
+    setSwitching(false)
   }, [])
 
   const restart = useCallback(() => {
@@ -232,8 +281,23 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       if (statusRef.current === 'idle') startClock()
 
       const current = typedRef.current[idx] ?? ''
+      if (current.length >= target.length + MAX_EXTRA_CHARS) return
       const expected = target[current.length]
-      const isCorrect = expected !== undefined && char === expected
+
+      let isCorrect = expected !== undefined && char === expected
+      let storedChar = char
+
+      // When Caps Lock enables sentence case, OS sends uppercase for all alpha keys;
+      // match letters against sentence-case expectations so typing stays smooth.
+      if (
+        capsLockRef.current &&
+        expected !== undefined &&
+        ASCII_LETTER_RE.test(char) &&
+        ASCII_LETTER_RE.test(expected)
+      ) {
+        isCorrect = char.toLowerCase() === expected.toLowerCase()
+        storedChar = isCorrect ? expected : char.toLowerCase()
+      }
 
       totalTypedRef.current += 1
       if (isCorrect) totalCorrectRef.current += 1
@@ -242,7 +306,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
         playClick(isCorrect ? 'key' : 'error', configRef.current.soundVolume)
       }
 
-      const next = current + char
+      const next = current + storedChar
       const nextTyped = [...typedRef.current]
       nextTyped[idx] = next
       typedRef.current = nextTyped
@@ -305,11 +369,22 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
 
   useEffect(() => {
     if (!enabled) return
-    const handler = (event: KeyboardEvent) => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (typeof event.getModifierState === 'function') {
+        syncCapsLock(event.getModifierState('CapsLock'))
+      }
+      if (event.key === 'CapsLock') return
       if (event.ctrlKey || event.metaKey || event.altKey) return
       if (event.key === 'Tab') {
         event.preventDefault()
         restart()
+        return
+      }
+      if (event.key === 'Escape') {
+        if (statusRef.current === 'running') {
+          event.preventDefault()
+          finish(performance.now())
+        }
         return
       }
       if (event.key === 'Backspace') {
@@ -327,9 +402,18 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
         handleChar(event.key)
       }
     }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [enabled, restart, handleBackspace, handleSpace, handleChar])
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (typeof event.getModifierState === 'function') {
+        syncCapsLock(event.getModifierState('CapsLock'))
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+    }
+  }, [enabled, restart, finish, handleBackspace, handleSpace, handleChar, syncCapsLock])
 
   useEffect(() => {
     if (status !== 'running') return
@@ -338,7 +422,6 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       if (!start) return
       const secs = (performance.now() - start) / 1000
       setElapsed(secs)
-      forceRender((n) => n + 1)
       if (configRef.current.mode === 'time' && secs >= configRef.current.timeLimit) {
         finish(performance.now())
       }
@@ -402,6 +485,10 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     result,
     samples,
     loading,
+    switching,
+    capsLock,
+    mode: config.mode,
+    timeLimit: config.timeLimit,
     restart
   }
 }
