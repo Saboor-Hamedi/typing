@@ -1,8 +1,16 @@
-import { History, Keyboard, LayoutDashboard, Palette, Settings as SettingsIcon } from 'lucide-react'
-import { cn } from '../lib/utils'
-import { THEMES } from '../lib/themes'
+import {
+  History,
+  Keyboard,
+  LayoutDashboard,
+  Palette,
+  Settings as SettingsIcon,
+  Trophy
+} from 'lucide-react'
 import { useSettings } from '../context/SettingsContext'
+import { THEMES } from '../lib/themes'
+import { cn } from '../lib/utils'
 import type { View } from '../types'
+import ProfileMenu from './profile/ProfileMenu'
 
 interface SidebarProps {
   view: View
@@ -11,6 +19,7 @@ interface SidebarProps {
 
 const NAV: { id: View; label: string; icon: typeof Keyboard }[] = [
   { id: 'type', label: 'Type', icon: Keyboard },
+  { id: 'levels', label: 'Levels', icon: Trophy },
   { id: 'dashboard', label: 'Stats', icon: LayoutDashboard },
   { id: 'history', label: 'History', icon: History },
   { id: 'settings', label: 'Settings', icon: SettingsIcon }
@@ -27,7 +36,7 @@ export default function Sidebar({ view, onChange }: SidebarProps) {
   }
 
   return (
-    <aside className="relative z-10 flex w-[72px] shrink-0 flex-col items-center border-r border-line/50 bg-bg/30 py-3 backdrop-blur">
+    <aside className="relative z-30 flex w-[72px] shrink-0 flex-col items-center border-r border-line/50 bg-bg/30 py-3 backdrop-blur">
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-accent/[0.08] via-accent/[0.02] to-transparent" />
 
       <div className="relative flex flex-1 flex-col items-center gap-1">
@@ -63,6 +72,7 @@ export default function Sidebar({ view, onChange }: SidebarProps) {
       </div>
 
       <div className="relative flex flex-col items-center gap-2">
+        <ProfileMenu onOpenLevels={() => onChange('levels')} />
         <button
           onClick={cycleTheme}
           title="Cycle theme"

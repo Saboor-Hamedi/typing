@@ -2,8 +2,12 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use aes_gcm::{
+    aead::{Aead, KeyInit},
+    Aes256Gcm, Key, Nonce,
+};
 use chrono::{SecondsFormat, Utc};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{Manager, State};
@@ -44,6 +48,65 @@ struct Stats {
     avg_accuracy: f64,
     total_seconds: f64,
     total_words: i64,
+}
+
+#[derive(Debug, Serialize)]
+struct LevelRecord {
+    level: i64,
+    image_name: String,
+    best_wpm: f64,
+    best_accuracy: f64,
+    attempts: i64,
+    completed_at: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Default)]
+struct LevelProgress {
+    best_wpm: f64,
+    best_accuracy: f64,
+    attempts: i64,
+    completed_at: Option<String>,
+}
+
+const LEVEL_KEY: &[u8; 32] = b"TypingZone-Levels-Key-2026-00001";
+
+fn encrypt_level_progress(progress: &LevelProgress) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let key = Key::<Aes256Gcm>::from_slice(LEVEL_KEY);
+    let cipher = Aes256Gcm::new(key);
+    let mut nonce_bytes = [0u8; 12];
+    getrandom::fill(&mut nonce_bytes).map_err(|e| e.to_string())?;
+    let nonce = Nonce::from_slice(&nonce_bytes);
+    let plaintext = serde_json::to_vec(progress).map_err(|e| e.to_string())?;
+    let ciphertext = cipher
+        .encrypt(nonce, plaintext.as_ref())
+        .map_err(|e| e.to_string())?;
+    Ok((ciphertext, nonce_bytes.to_vec()))
+}
+
+fn decrypt_level_progress(ciphertext: &[u8], nonce_bytes: &[u8]) -> Result<LevelProgress, String> {
+    if nonce_bytes.len() != 12 {
+        return Err("Invalid level nonce".to_string());
+    }
+    let key = Key::<Aes256Gcm>::from_slice(LEVEL_KEY);
+    let cipher = Aes256Gcm::new(key);
+    let nonce = Nonce::from_slice(nonce_bytes);
+    let plaintext = cipher
+        .decrypt(nonce, ciphertext)
+        .map_err(|e| e.to_string())?;
+    serde_json::from_slice(&plaintext).map_err(|e| e.to_string())
+}
+
+fn level_target(level: i64) -> (f64, f64) {
+    if level <= 10 {
+        (
+            10.0 + (level - 1) as f64 * 2.0,
+            90.0 + ((level - 1) / 2) as f64,
+        )
+    } else if level <= 20 {
+        (30.0 + (level - 11) as f64 * 3.0, 95.0)
+    } else {
+        (60.0 + (level - 21) as f64 * 3.0, 97.0)
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -114,7 +177,8 @@ fn is_quote_candidate(text: &str) -> bool {
     }
 
     let letters: Vec<char> = text.chars().filter(|c| c.is_alphabetic()).collect();
-    if !letters.is_empty() && letters.iter().filter(|c| c.is_uppercase()).count() * 2 > letters.len()
+    if !letters.is_empty()
+        && letters.iter().filter(|c| c.is_uppercase()).count() * 2 > letters.len()
     {
         return false;
     }
@@ -125,8 +189,8 @@ fn is_quote_candidate(text: &str) -> bool {
 
 fn classify_quote(text: &str) -> &'static str {
     let words: Vec<&str> = text.split_whitespace().collect();
-    let average = words.iter().map(|w| w.chars().count()).sum::<usize>() as f64
-        / words.len().max(1) as f64;
+    let average =
+        words.iter().map(|w| w.chars().count()).sum::<usize>() as f64 / words.len().max(1) as f64;
     let score = average + words.len() as f64 / 30.0;
     if score < 5.8 {
         "easy"
@@ -203,8 +267,8 @@ fn collect_strings(value: &Value, out: &mut Vec<String>) {
 }
 
 fn seed(conn: &Connection) -> rusqlite::Result<()> {
-    let data: Value = serde_json::from_str(include_str!("../resources/words.json"))
-        .unwrap_or(Value::Null);
+    let data: Value =
+        serde_json::from_str(include_str!("../resources/words.json")).unwrap_or(Value::Null);
 
     let mut beginner = Vec::new();
     let mut intermediate = Vec::new();
@@ -223,9 +287,8 @@ fn seed(conn: &Connection) -> rusqlite::Result<()> {
     let tx = conn.unchecked_transaction()?;
 
     {
-        let mut insert_word = tx.prepare(
-            "INSERT OR IGNORE INTO words (word, difficulty) VALUES (?1, ?2)",
-        )?;
+        let mut insert_word =
+            tx.prepare("INSERT OR IGNORE INTO words (word, difficulty) VALUES (?1, ?2)")?;
         for (difficulty, list) in [
             ("beginner", &beginner),
             ("intermediate", &intermediate),
@@ -239,14 +302,9 @@ fn seed(conn: &Connection) -> rusqlite::Result<()> {
             }
         }
 
-        let mut insert_quote = tx.prepare(
-            "INSERT OR IGNORE INTO quotes (text, difficulty) VALUES (?1, ?2)",
-        )?;
-        for (difficulty, list) in [
-            ("easy", &easy),
-            ("medium", &medium),
-            ("hard", &hard),
-        ] {
+        let mut insert_quote =
+            tx.prepare("INSERT OR IGNORE INTO quotes (text, difficulty) VALUES (?1, ?2)")?;
+        for (difficulty, list) in [("easy", &easy), ("medium", &medium), ("hard", &hard)] {
             for text in list {
                 insert_quote.execute(params![text, difficulty])?;
             }
@@ -257,9 +315,47 @@ fn seed(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+fn migrate_level_progress(conn: &Connection) -> rusqlite::Result<()> {
+    let rows = {
+        let mut stmt = conn.prepare(
+            "SELECT level, best_wpm, best_accuracy, attempts, completed_at
+             FROM levels WHERE progress IS NULL AND nonce IS NULL",
+        )?;
+        let mapped = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, f64>(1)?,
+                row.get::<_, f64>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, Option<String>>(4)?,
+            ))
+        })?;
+        mapped.collect::<rusqlite::Result<Vec<_>>>()?
+    };
+
+    for (level, best_wpm, best_accuracy, attempts, completed_at) in rows {
+        let progress = LevelProgress {
+            best_wpm,
+            best_accuracy,
+            attempts,
+            completed_at,
+        };
+        let (ciphertext, nonce) =
+            encrypt_level_progress(&progress).map_err(rusqlite::Error::InvalidParameterName)?;
+        conn.execute(
+            "UPDATE levels SET progress = ?1, nonce = ?2 WHERE level = ?3",
+            params![ciphertext, nonce, level],
+        )?;
+    }
+    Ok(())
+}
+
 fn init_db(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;
+         PRAGMA synchronous = NORMAL;
+         PRAGMA busy_timeout = 5000;
+         PRAGMA temp_store = MEMORY;
          PRAGMA foreign_keys = ON;
 
          CREATE TABLE IF NOT EXISTS words (
@@ -292,8 +388,56 @@ fn init_db(conn: &Connection) -> rusqlite::Result<()> {
          CREATE TABLE IF NOT EXISTS settings (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
-         );",
+         );
+
+         CREATE TABLE IF NOT EXISTS levels (
+            level INTEGER PRIMARY KEY,
+            image_name TEXT NOT NULL,
+            best_wpm REAL NOT NULL DEFAULT 0,
+            best_accuracy REAL NOT NULL DEFAULT 0,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            completed_at TEXT,
+            progress BLOB,
+            nonce BLOB
+         );
+
+         CREATE TABLE IF NOT EXISTS level_attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            level INTEGER NOT NULL REFERENCES levels(level) ON DELETE CASCADE,
+            wpm REAL NOT NULL,
+            accuracy REAL NOT NULL,
+            passed INTEGER NOT NULL,
+            created_at TEXT NOT NULL
+         );
+
+         CREATE INDEX IF NOT EXISTS idx_levels_incomplete
+            ON levels(level) WHERE completed_at IS NULL;
+         CREATE INDEX IF NOT EXISTS idx_levels_completed
+            ON levels(completed_at) WHERE completed_at IS NOT NULL;
+         CREATE INDEX IF NOT EXISTS idx_level_attempts_level_created
+            ON level_attempts(level, created_at DESC);
+         CREATE INDEX IF NOT EXISTS idx_level_attempts_passed
+            ON level_attempts(level, created_at DESC) WHERE passed = 1;",
     )?;
+
+    let _ = conn.execute("ALTER TABLE levels ADD COLUMN progress BLOB", []);
+    let _ = conn.execute("ALTER TABLE levels ADD COLUMN nonce BLOB", []);
+
+    for level in 1..=30 {
+        conn.execute(
+            "INSERT OR IGNORE INTO levels (level, image_name) VALUES (?1, ?2)",
+            params![level, format!("level-{level}.webp")],
+        )?;
+    }
+
+    conn.execute(
+        "UPDATE levels
+         SET image_name = replace(image_name, '.jpg', '.webp')
+         WHERE image_name LIKE 'level-%.jpg'",
+        [],
+    )?;
+
+    migrate_level_progress(conn)?;
 
     let word_count: i64 = conn.query_row("SELECT COUNT(*) FROM words", [], |row| row.get(0))?;
     let quote_count: i64 = conn.query_row("SELECT COUNT(*) FROM quotes", [], |row| row.get(0))?;
@@ -304,7 +448,11 @@ fn init_db(conn: &Connection) -> rusqlite::Result<()> {
 }
 
 #[tauri::command]
-fn get_words(state: State<'_, AppState>, difficulty: String, count: i64) -> Result<Vec<String>, String> {
+fn get_words(
+    state: State<'_, AppState>,
+    difficulty: String,
+    count: i64,
+) -> Result<Vec<String>, String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     let count = count.clamp(1, 2000);
 
@@ -345,7 +493,8 @@ fn get_words(state: State<'_, AppState>, difficulty: String, count: i64) -> Resu
 }
 
 #[tauri::command]
-fn get_quote(state: State<'_, AppState>, difficulty: String) -> Result<String, String> {    let conn = state.db.lock().map_err(|e| e.to_string())?;
+fn get_quote(state: State<'_, AppState>, difficulty: String) -> Result<String, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
     let query = if difficulty == "mixed" || difficulty == "all" {
         "SELECT text FROM quotes ORDER BY RANDOM() LIMIT 1"
     } else {
@@ -553,6 +702,171 @@ fn get_stats(state: State<'_, AppState>) -> Result<Stats, String> {
 }
 
 #[tauri::command]
+fn get_levels(state: State<'_, AppState>) -> Result<Vec<LevelRecord>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT level, image_name, progress, nonce
+             FROM levels ORDER BY level",
+        )
+        .map_err(|e| e.to_string())?;
+
+    let rows = stmt
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<Vec<u8>>>(2)?,
+                row.get::<_, Option<Vec<u8>>>(3)?,
+            ))
+        })
+        .map_err(|e| e.to_string())?;
+
+    let mut levels = Vec::new();
+    for row in rows {
+        let (level, image_name, progress, nonce) = row.map_err(|e| e.to_string())?;
+        let state = match (progress, nonce) {
+            (Some(ciphertext), Some(nonce)) => {
+                decrypt_level_progress(&ciphertext, &nonce).unwrap_or_default()
+            }
+            _ => LevelProgress::default(),
+        };
+        levels.push(LevelRecord {
+            level,
+            image_name,
+            best_wpm: state.best_wpm,
+            best_accuracy: state.best_accuracy,
+            attempts: state.attempts,
+            completed_at: state.completed_at,
+        });
+    }
+    Ok(levels)
+}
+
+#[tauri::command]
+fn save_level_attempt(
+    state: State<'_, AppState>,
+    level: i64,
+    wpm: f64,
+    accuracy: f64,
+) -> Result<LevelRecord, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let level = level.clamp(1, 30);
+    let wpm = wpm.clamp(0.0, 500.0);
+    let accuracy = accuracy.clamp(0.0, 100.0);
+    let created_at = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+
+    if level > 1 {
+        let previous = tx
+            .query_row(
+                "SELECT progress, nonce FROM levels WHERE level = ?1",
+                params![level - 1],
+                |row| {
+                    Ok((
+                        row.get::<_, Option<Vec<u8>>>(0)?,
+                        row.get::<_, Option<Vec<u8>>>(1)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+
+        let previous_completed = previous
+            .and_then(|(ciphertext, nonce)| match (ciphertext, nonce) {
+                (Some(ciphertext), Some(nonce)) => decrypt_level_progress(&ciphertext, &nonce).ok(),
+                _ => None,
+            })
+            .and_then(|state| state.completed_at)
+            .is_some();
+
+        if !previous_completed {
+            return Err("Level locked".to_string());
+        }
+    }
+
+    let (target_wpm, target_accuracy) = level_target(level);
+    let passed = wpm >= target_wpm && accuracy >= target_accuracy;
+
+    let current = tx
+        .query_row(
+            "SELECT image_name, progress, nonce FROM levels WHERE level = ?1",
+            params![level],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, Option<Vec<u8>>>(1)?,
+                    row.get::<_, Option<Vec<u8>>>(2)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+
+    let (image_name, ciphertext, nonce) = current.ok_or("Level not found")?;
+    let state = match (ciphertext, nonce) {
+        (Some(ciphertext), Some(nonce)) => {
+            decrypt_level_progress(&ciphertext, &nonce).unwrap_or_default()
+        }
+        _ => LevelProgress::default(),
+    };
+
+    let next = LevelProgress {
+        best_wpm: state.best_wpm.max(wpm),
+        best_accuracy: state.best_accuracy.max(accuracy),
+        attempts: state.attempts + 1,
+        completed_at: state.completed_at.or_else(|| {
+            if passed {
+                Some(created_at.clone())
+            } else {
+                None
+            }
+        }),
+    };
+    let (progress, nonce) = encrypt_level_progress(&next).map_err(|e| e.to_string())?;
+
+    tx.execute(
+        "UPDATE levels
+         SET best_wpm = ?2,
+             best_accuracy = ?3,
+             attempts = ?4,
+             completed_at = ?5,
+             progress = ?6,
+             nonce = ?7
+         WHERE level = ?1",
+        params![
+            level,
+            next.best_wpm,
+            next.best_accuracy,
+            next.attempts,
+            next.completed_at.clone(),
+            progress,
+            nonce
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+
+    tx.execute(
+        "INSERT INTO level_attempts (level, wpm, accuracy, passed, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![level, wpm, accuracy, passed as i64, created_at],
+    )
+    .map_err(|e| e.to_string())?;
+
+    let record = LevelRecord {
+        level,
+        image_name,
+        best_wpm: next.best_wpm,
+        best_accuracy: next.best_accuracy,
+        attempts: next.attempts,
+        completed_at: next.completed_at,
+    };
+
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(record)
+}
+
+#[tauri::command]
 fn get_setting(state: State<'_, AppState>, key: String) -> Result<Option<String>, String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     let mut stmt = conn
@@ -621,6 +935,8 @@ pub fn run() {
             delete_result,
             clear_history,
             get_stats,
+            get_levels,
+            save_level_attempt,
             get_setting,
             set_setting,
             get_all_settings

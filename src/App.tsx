@@ -4,14 +4,27 @@ import Sidebar from './components/Sidebar'
 import TypingTest from './components/typing/TypingTest'
 import DashboardView from './components/views/DashboardView'
 import HistoryView from './components/views/HistoryView'
+import LevelsView from './components/views/LevelsView'
 import SettingsView from './components/views/SettingsView'
 import { useSettings } from './context/SettingsContext'
+import type { LevelDefinition } from './lib/levels'
 import { playClick } from './lib/sound'
 import type { View } from './types'
 
 export default function App() {
   const [view, setView] = useState<View>('type')
+  const [activeLevel, setActiveLevel] = useState<LevelDefinition | null>(null)
   const { settings, update } = useSettings()
+
+  const navigate = (next: View) => {
+    setActiveLevel(null)
+    setView(next)
+  }
+
+  const openLevel = (level: LevelDefinition) => {
+    setActiveLevel(level)
+    setView('type')
+  }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -51,7 +64,7 @@ export default function App() {
       <TitleBar />
 
       <div className="relative z-10 flex min-h-0 flex-1">
-        <Sidebar view={view} onChange={setView} />
+        <Sidebar view={view} onChange={navigate} />
 
         <main className="relative min-w-0 flex-1 overflow-y-auto">
           <div
@@ -60,10 +73,17 @@ export default function App() {
           >
             {view === 'type' && (
               <div className="flex flex-1 items-center justify-center">
-                <TypingTest onNavigateHistory={() => setView('history')} />
+                <TypingTest
+                  key={activeLevel ? `level-${activeLevel.level}` : 'free'}
+                  onNavigateHistory={() => navigate('history')}
+                  level={activeLevel}
+                  onExitLevel={() => navigate('levels')}
+                  onStartLevel={openLevel}
+                />
               </div>
             )}
-            {view === 'dashboard' && <DashboardView onStart={() => setView('type')} />}
+            {view === 'levels' && <LevelsView onPlay={openLevel} />}
+            {view === 'dashboard' && <DashboardView onStart={() => navigate('type')} />}
             {view === 'history' && <HistoryView />}
             {view === 'settings' && <SettingsView />}
           </div>

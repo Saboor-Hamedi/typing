@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Eye, EyeOff, Volume1, Volume2, VolumeX } from 'lucide-react'
+import { ArrowRight, Check, Eye, EyeOff, Target, Volume1, Volume2, VolumeX, X } from 'lucide-react'
+import { useLevelProgress } from '../../context/LevelProgressContext'
 import { useSettings } from '../../context/SettingsContext'
 import { useTypingEngine } from '../../hooks/useTypingEngine'
 import { isTauri } from '../../lib/api'
+import { LEVEL_COUNT, getLevel, levelTier, type LevelDefinition } from '../../lib/levels'
 import { playClick } from '../../lib/sound'
+import { cn } from '../../lib/utils'
+import LevelArt from '../levels/LevelArt'
 import ConfigBar from './ConfigBar'
 import WordStream from './WordStream'
 import TypingStats from './TypingStats'
@@ -11,6 +15,9 @@ import ResultsPanel from './ResultsPanel'
 
 interface TypingTestProps {
   onNavigateHistory: () => void
+  level?: LevelDefinition | null
+  onExitLevel?: () => void
+  onStartLevel?: (level: LevelDefinition) => void
 }
 
 function LoadingStream() {
@@ -29,12 +36,92 @@ function LoadingStream() {
   )
 }
 
-export default function TypingTest({ onNavigateHistory }: TypingTestProps) {
+function LevelObjective({
+  level,
+  outcome,
+  onExit,
+  onNext
+}: {
+  level: LevelDefinition
+  outcome: { passed: boolean } | null
+  onExit?: () => void
+  onNext?: () => void
+}) {
+  return (
+    <div className="mb-8 flex flex-wrap items-center gap-3 rounded-xl border border-line/50 bg-elevated/20 p-2.5">
+      <LevelArt level={level} className="h-12 w-12 shrink-0 overflow-hidden rounded-lg" />
+      <div className="min-w-0 flex-1">
+        <div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-accent">
+          level {level.level} · {levelTier(level.level)}
+        </div>
+        <div className="truncate text-[12px] font-semibold text-text">{level.name}</div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-sub">
+          <span>{level.difficulty}</span>
+          <span className="text-faint">·</span>
+          <span>{level.wordCount} words</span>
+          <span className="text-faint">·</span>
+          <span className="inline-flex items-center gap-1 text-sub">
+            <Target size={12} /> {level.targetWpm} wpm / {level.targetAccuracy}%
+          </span>
+        </div>
+      </div>
+
+      {outcome && (
+        <span
+          className={cn(
+            'flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em]',
+            outcome.passed ? 'bg-accent-soft text-accent' : 'bg-red-500/10 text-red-300'
+          )}
+        >
+          {outcome.passed ? <Check size={12} /> : <X size={12} />}
+          {outcome.passed ? 'cleared' : 'retry'}
+        </span>
+      )}
+
+      {outcome?.passed && level.level < LEVEL_COUNT && onNext && (
+        <button className="btn btn-accent !px-3 !py-2" onClick={onNext}>
+          Next level <ArrowRight size={14} />
+        </button>
+      )}
+
+      {onExit && (
+        <button
+          className="text-[11px] font-medium text-sub transition-colors hover:text-text"
+          onClick={onExit}
+        >
+          All levels
+        </button>
+      )}
+    </div>
+  )
+}
+
+export default function TypingTest({
+  onNavigateHistory,
+  level,
+  onExitLevel,
+  onStartLevel
+}: TypingTestProps) {
   const { settings, update } = useSettings()
-  const engine = useTypingEngine(true)
+  const { recordAttempt } = useLevelProgress()
+  const engine = useTypingEngine(
+    true,
+    level
+      ? {
+          mode: 'words',
+          wordLimit: level.wordCount,
+          difficulty: level.difficulty,
+          punctuation: level.punctuation,
+          numbers: level.numbers,
+          key: `level-${level.level}`
+        }
+      : undefined
+  )
   const inputRef = useRef<HTMLInputElement>(null)
   const volumeRef = useRef<HTMLDivElement>(null)
+  const savedLevelResult = useRef<object | null>(null)
   const [volumeOpen, setVolumeOpen] = useState(false)
+  const [levelOutcome, setLevelOutcome] = useState<{ passed: boolean } | null>(null)
   const finished = engine.status === 'finished' && !!engine.result
 
   const focusTyping = useCallback(() => {
@@ -56,6 +143,36 @@ export default function TypingTest({ onNavigateHistory }: TypingTestProps) {
   useEffect(() => {
     if (engine.loading) focusTyping()
   }, [engine.loading, focusTyping])
+
+  useEffect(() => {
+    savedLevelResult.current = null
+    setLevelOutcome(null)
+  }, [level?.level])
+
+  useEffect(() => {
+    if (engine.status !== 'finished') {
+      savedLevelResult.current = null
+      setLevelOutcome(null)
+    }
+  }, [engine.status])
+
+  useEffect(() => {
+    if (!level || !engine.result || engine.status !== 'finished') return
+    if (savedLevelResult.current === engine.result) return
+    savedLevelResult.current = engine.result
+
+    const result = engine.result
+    const passed = result.wpm >= level.targetWpm && result.accuracy >= level.targetAccuracy
+
+    void recordAttempt({
+      level: level.level,
+      wpm: result.wpm,
+      accuracy: result.accuracy,
+      passed
+    })
+      .then(() => setLevelOutcome({ passed }))
+      .catch(() => setLevelOutcome({ passed }))
+  }, [engine.result, engine.status, level, recordAttempt])
 
   useEffect(() => {
     if (!volumeOpen) return
@@ -105,12 +222,20 @@ export default function TypingTest({ onNavigateHistory }: TypingTestProps) {
               engine.status === 'running' ? 'animate-pulse bg-accent' : 'bg-faint/50'
             }`}
           />
-          {settings.mode} · {settings.difficulty} ·{' '}
-          {settings.mode === 'time'
-            ? `${settings.timeLimit}s`
-            : settings.mode === 'words'
-              ? `${settings.wordLimit} words`
-              : 'quote'}
+          {level ? (
+            <>
+              level {level.level} · {level.difficulty} · {level.wordCount} words
+            </>
+          ) : (
+            <>
+              {settings.mode} · {settings.difficulty} ·{' '}
+              {settings.mode === 'time'
+                ? `${settings.timeLimit}s`
+                : settings.mode === 'words'
+                  ? `${settings.wordLimit} words`
+                  : 'quote'}
+            </>
+          )}
         </span>
         <span className="h-px w-8 bg-gradient-to-l from-transparent to-line" />
         {settings.liveWpm && (
@@ -126,9 +251,18 @@ export default function TypingTest({ onNavigateHistory }: TypingTestProps) {
         )}
       </div>
 
-      <div className="mb-9 flex justify-center">
-        <ConfigBar onRestart={restart} dim={engine.status === 'running'} />
-      </div>
+      {level ? (
+        <LevelObjective
+          level={level}
+          outcome={levelOutcome}
+          onExit={onExitLevel}
+          onNext={() => onStartLevel?.(getLevel(level.level + 1))}
+        />
+      ) : (
+        <div className="mb-9 flex justify-center">
+          <ConfigBar onRestart={restart} dim={engine.status === 'running'} />
+        </div>
+      )}
 
       {finished && engine.result ? (
         <ResultsPanel result={engine.result} onRestart={restart} onHistory={onNavigateHistory} />

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, Loader2, RefreshCw } from 'lucide-react'
 import type { Update } from '@tauri-apps/plugin-updater'
+import { useGlobalErrors } from '../context/ErrorContext'
 import { isTauri } from '../lib/api'
 
 type UpdatePhase = 'hidden' | 'available' | 'downloading' | 'ready' | 'installing'
 
 export default function UpdateButton() {
+  const { reportWarning } = useGlobalErrors()
   const [phase, setPhase] = useState<UpdatePhase>('hidden')
   const [update, setUpdate] = useState<Update | null>(null)
   const [progress, setProgress] = useState(0)
@@ -55,8 +57,10 @@ export default function UpdateButton() {
       setProgress(100)
       setPhase('ready')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Update download failed.')
+      const message = cause instanceof Error ? cause.message : 'Update download failed.'
+      setError(message)
       setPhase('available')
+      reportWarning('Update download failed.', 'updater', message)
     } finally {
       busyRef.current = false
     }
@@ -73,9 +77,11 @@ export default function UpdateButton() {
       const { relaunch } = await import('@tauri-apps/plugin-process')
       await relaunch()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Update install failed.')
+      const message = cause instanceof Error ? cause.message : 'Update install failed.'
+      setError(message)
       setPhase('ready')
       busyRef.current = false
+      reportWarning('Update install failed.', 'updater', message)
     }
   }
 

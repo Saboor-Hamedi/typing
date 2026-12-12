@@ -19,6 +19,16 @@ interface EngineConfig {
   soundVolume: number
 }
 
+export interface EngineOverrides {
+  mode?: Settings['mode']
+  timeLimit?: number
+  wordLimit?: number
+  difficulty?: Settings['difficulty']
+  punctuation?: boolean
+  numbers?: boolean
+  key?: string
+}
+
 export interface TypingEngine {
   words: string[]
   typedWords: string[]
@@ -37,7 +47,7 @@ export interface TypingEngine {
   restart: () => void
 }
 
-export function useTypingEngine(enabled: boolean): TypingEngine {
+export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): TypingEngine {
   const { settings, loaded } = useSettings()
 
   const [words, setWords] = useState<string[]>([])
@@ -60,38 +70,40 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
   const errorsRef = useRef(0)
   const samplesRef = useRef<TestSample[]>([])
 
-  const configRef = useRef<EngineConfig>({
-    mode: settings.mode,
-    timeLimit: settings.timeLimit,
-    wordLimit: settings.wordLimit,
-    difficulty: settings.difficulty,
-    punctuation: settings.punctuation,
-    numbers: settings.numbers,
-    sound: settings.sound,
-    soundVolume: settings.soundVolume
-  })
-
-  useEffect(() => {
-    configRef.current = {
-      mode: settings.mode,
-      timeLimit: settings.timeLimit,
-      wordLimit: settings.wordLimit,
-      difficulty: settings.difficulty,
-      punctuation: settings.punctuation,
-      numbers: settings.numbers,
+  const config = useMemo<EngineConfig>(
+    () => ({
+      mode: overrides?.mode ?? settings.mode,
+      timeLimit: overrides?.timeLimit ?? settings.timeLimit,
+      wordLimit: overrides?.wordLimit ?? settings.wordLimit,
+      difficulty: overrides?.difficulty ?? settings.difficulty,
+      punctuation: overrides?.punctuation ?? settings.punctuation,
+      numbers: overrides?.numbers ?? settings.numbers,
       sound: settings.sound,
       soundVolume: settings.soundVolume
-    }
-  }, [
-    settings.mode,
-    settings.timeLimit,
-    settings.wordLimit,
-    settings.difficulty,
-    settings.punctuation,
-    settings.numbers,
-    settings.sound,
-    settings.soundVolume
-  ])
+    }),
+    [
+      settings.mode,
+      settings.timeLimit,
+      settings.wordLimit,
+      settings.difficulty,
+      settings.punctuation,
+      settings.numbers,
+      settings.sound,
+      settings.soundVolume,
+      overrides?.mode,
+      overrides?.timeLimit,
+      overrides?.wordLimit,
+      overrides?.difficulty,
+      overrides?.punctuation,
+      overrides?.numbers
+    ]
+  )
+
+  const configRef = useRef<EngineConfig>(config)
+
+  useEffect(() => {
+    configRef.current = config
+  }, [config])
 
   const finish = useCallback((endTime: number) => {
     if (statusRef.current !== 'running') return
@@ -195,7 +207,7 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
     void loadTest()
   }, [loadTest])
 
-  const configKey = `${settings.mode}|${settings.timeLimit}|${settings.wordLimit}|${settings.difficulty}|${settings.punctuation}|${settings.numbers}`
+  const configKey = `${config.mode}|${config.timeLimit}|${config.wordLimit}|${config.difficulty}|${config.punctuation}|${config.numbers}|${overrides?.key ?? ''}`
 
   useEffect(() => {
     if (!loaded) return
@@ -368,7 +380,7 @@ export function useTypingEngine(enabled: boolean): TypingEngine {
     }
   }, [elapsed, status, typedWords])
 
-  const timeLeft = settings.mode === 'time' ? Math.max(0, settings.timeLimit - elapsed) : 0
+  const timeLeft = config.mode === 'time' ? Math.max(0, config.timeLimit - elapsed) : 0
 
   const progress = {
     done: Math.min(activeIndex, words.length),
