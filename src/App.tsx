@@ -84,14 +84,14 @@ export default function App() {
 
       {!zenActive && <TitleBar />}
 
-      <div className="relative z-10 flex min-h-0 flex-1">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col-reverse sm:flex-row">
         {!zenActive && <Sidebar view={view} onChange={navigate} />}
 
         <main className="relative min-w-0 flex-1 overflow-y-auto">
           <div
             key={view}
             className={`fade-up mx-auto flex min-h-full w-full flex-col ${
-              zenActive ? 'justify-center px-6 py-0' : 'px-6 py-8 sm:px-10'
+              zenActive ? 'justify-center px-4 py-4 sm:px-8' : 'px-3.5 py-5 sm:px-6 sm:py-7 lg:px-10 lg:py-8'
             }`}
           >
             {view === 'type' && (

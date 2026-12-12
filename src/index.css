@@ -393,23 +393,123 @@ body {
 /* ---------- Typing surface ---------- */
 .typing-canvas {
   position: relative;
-  border-radius: 20px;
-  padding: 20px 24px;
-  background: color-mix(in srgb, var(--c-surface) 58%, transparent);
-  border: 1px solid color-mix(in srgb, var(--c-line) 75%, transparent);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: clamp(16px, 2.4vw, 30px) clamp(18px, 3.6vw, 44px);
+  background: color-mix(in srgb, var(--c-surface) 52%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-line) 68%, transparent);
+  box-shadow: 0 4px 16px -14px rgba(0, 0, 0, 0.25);
+  transition:
+    border-color 0.25s ease,
+    background 0.25s ease,
+    box-shadow 0.25s ease;
 }
 .typing-canvas[data-running='true'] {
-  border-color: color-mix(in srgb, var(--c-accent) 32%, var(--c-line));
-  background: color-mix(in srgb, var(--c-surface) 74%, transparent);
-  box-shadow: 0 22px 60px -34px color-mix(in srgb, var(--c-accent) 28%, black);
+  border-color: color-mix(in srgb, var(--c-accent) 26%, var(--c-line));
+  background: color-mix(in srgb, var(--c-surface) 64%, transparent);
+  box-shadow: 0 8px 24px -18px rgba(0, 0, 0, 0.34);
 }
+.typing-canvas[data-caps='true'] {
+  border-left-color: color-mix(in srgb, var(--c-accent) 55%, var(--c-line));
+}
+
+/* Responsive Caps Lock left-edge blob */
+.caps-edge-blob {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  top: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  transform: translate3d(-100%, -50%, 0);
+  opacity: 0;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease;
+}
+.caps-edge-blob[data-active='true'] {
+  transform: translate3d(0, -50%, 0);
+  opacity: 1;
+}
+.caps-edge-aura {
+  position: absolute;
+  left: -38px;
+  top: 50%;
+  width: 92px;
+  height: 148px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 40% 50%,
+    color-mix(in srgb, var(--c-accent) 34%, transparent) 0%,
+    color-mix(in srgb, var(--c-accent) 12%, transparent) 48%,
+    transparent 74%
+  );
+  filter: blur(12px);
+}
+.caps-edge-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 6px 10px 5px;
+  border-radius: 0 14px 14px 0;
+  background: color-mix(in srgb, var(--c-accent) 18%, var(--c-surface));
+  border: 1px solid color-mix(in srgb, var(--c-accent) 42%, transparent);
+  border-left: 3px solid var(--c-accent);
+  color: var(--c-accent);
+  box-shadow: 4px 0 18px -8px color-mix(in srgb, var(--c-accent) 55%, transparent);
+}
+.caps-edge-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--c-accent);
+  box-shadow: 0 0 8px var(--c-accent);
+}
+.caps-edge-label {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  line-height: 1;
+}
+@media (max-width: 640px) {
+  .caps-edge-blob {
+    top: 10px;
+    transform: translate3d(-100%, 0, 0);
+  }
+  .caps-edge-blob[data-active='true'] {
+    transform: translate3d(0, 0, 0);
+  }
+  .caps-edge-aura {
+    left: -24px;
+    width: 68px;
+    height: 56px;
+  }
+  .caps-edge-tab {
+    flex-direction: row;
+    padding: 4px 8px 4px 6px;
+    border-radius: 0 999px 999px 0;
+    gap: 5px;
+  }
+  .caps-edge-label {
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+}
+
 .typing-window {
   position: relative;
-  height: calc(1.76em * 4);
+  height: calc(1.78em * 4);
   font-family: var(--font-mono);
-  font-size: clamp(1.45rem, 2.05vw, 1.88rem);
-  line-height: 1.76;
+  font-size: clamp(1.22rem, 2.15vw, 1.92rem);
+  line-height: 1.78;
   letter-spacing: 0.012em;
   overflow: hidden;
   font-variant-ligatures: none;
@@ -427,20 +527,24 @@ body {
 .typing-track {
   position: relative;
   z-index: 1;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  width: 100%;
+  text-align: center;
+  padding-inline: clamp(8px, 1.8vw, 22px);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
   will-change: transform;
 }
 .focus-lane {
   pointer-events: none;
   position: absolute;
-  inset-inline: -8px;
+  inset-inline: 0;
   top: 0;
   border-radius: 12px;
   opacity: 0;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--c-accent) 7%, transparent) 0%,
-    color-mix(in srgb, var(--c-accent) 4%, transparent) 80%,
+    transparent 0%,
+    color-mix(in srgb, var(--c-accent) 5.5%, transparent) 16%,
+    color-mix(in srgb, var(--c-accent) 5.5%, transparent) 84%,
     transparent 100%
   );
   transition:
@@ -449,37 +553,21 @@ body {
     height 100ms linear;
   will-change: transform;
 }
-.focus-lane::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  height: 54%;
-  width: 2.5px;
-  transform: translateY(-50%);
-  border-radius: 999px;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in srgb, var(--c-accent) 75%, transparent),
-    transparent
-  );
-}
 .typing-spotlight {
   pointer-events: none;
   position: absolute;
-  inset: -16% -6%;
+  inset: -12% -4%;
   background: radial-gradient(
-    54% 52% at 50% 50%,
-    color-mix(in srgb, var(--c-accent) 9%, transparent),
+    56% 52% at 50% 50%,
+    color-mix(in srgb, var(--c-accent) 5.5%, transparent),
     transparent 74%
   );
-  filter: blur(10px);
+  filter: blur(12px);
 }
 .word {
   position: relative;
   display: inline-block;
-  margin-right: 0.58ch;
+  margin-inline: 0.3ch;
   white-space: nowrap;
 }
 .char {

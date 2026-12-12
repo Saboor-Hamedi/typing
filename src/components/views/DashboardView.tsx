@@ -109,25 +109,25 @@ export default function DashboardView({ onStart }: DashboardViewProps) {
     recent.length > 1 ? Math.round(recent[recent.length - 1].wpm - recent[0].wpm) : null
 
   return (
-    <div className="mx-auto w-full max-w-[1000px]">
+    <div className="mx-auto w-full max-w-[1160px]">
       <div className="fade-up flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-accent">
             performance
           </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-text">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-text sm:text-3xl">
             Your typing, in motion.
           </h1>
           <p className="mt-1.5 max-w-md text-sm text-sub">
             Speed is a byproduct of calm, deliberate repetition. Here is the shape of yours.
           </p>
         </div>
-        <button className="btn btn-accent" onClick={onStart}>
+        <button type="button" className="btn btn-accent" onClick={onStart}>
           Start typing <ArrowRight size={15} />
         </button>
       </div>
 
-      <div className="mt-8 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+      <div className="mt-7 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
         <section className="relative overflow-hidden rounded-2xl border border-line/50 bg-surface/75 p-6">
           <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-accent/10 blur-3xl" />
           <div className="relative flex flex-wrap items-start justify-between gap-4">
@@ -136,7 +136,7 @@ export default function DashboardView({ onStart }: DashboardViewProps) {
                 best speed
               </p>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="tnum text-7xl font-bold leading-none text-accent">
+                <span className="tnum text-5xl font-bold leading-none text-accent sm:text-7xl">
                   {stats ? Math.round(stats.best_wpm) : '—'}
                 </span>
                 <span className="text-sm text-sub">wpm</span>

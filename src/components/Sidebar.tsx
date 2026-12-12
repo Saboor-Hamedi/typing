@@ -36,57 +36,68 @@ export default function Sidebar({ view, onChange }: SidebarProps) {
   }
 
   return (
-    <aside className="relative z-30 flex w-[72px] shrink-0 flex-col items-center border-r border-line/50 bg-bg/30 py-3 backdrop-blur">
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-accent/[0.08] via-accent/[0.02] to-transparent" />
+    <aside className="relative z-30 flex h-16 w-full shrink-0 flex-row items-center justify-between border-t border-line/60 bg-bg/70 px-2 backdrop-blur-lg sm:h-auto sm:w-[72px] sm:flex-col sm:border-r sm:border-t-0 sm:bg-bg/35 sm:px-0 sm:py-3">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-40 bg-gradient-to-t from-accent/[0.08] via-accent/[0.02] to-transparent sm:block" />
 
-      <div className="relative flex flex-1 flex-col items-center gap-1">
+      <nav
+        aria-label="Primary navigation"
+        className="relative flex flex-1 flex-row items-center justify-around gap-0.5 sm:flex-col sm:justify-start sm:gap-1"
+      >
         {NAV.map((item) => {
           const active = view === item.id
           const Icon = item.icon
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => onChange(item.id)}
               className={cn(
-                'group relative flex h-[58px] w-[54px] flex-col items-center justify-center gap-1.5 rounded-lg transition-colors duration-150',
+                'group relative flex h-12 w-12 flex-col items-center justify-center gap-1 rounded-xl transition-colors duration-150 sm:h-[56px] sm:w-[54px] sm:gap-1.5',
                 active ? 'text-accent' : 'text-sub hover:text-text'
               )}
               aria-current={active ? 'page' : undefined}
             >
               <span
                 className={cn(
-                  'absolute inset-0 rounded-lg bg-gradient-to-t from-accent/15 via-accent/5 to-transparent transition-opacity duration-200',
-                  active ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'
+                  'absolute inset-0 rounded-xl bg-gradient-to-t from-accent/15 via-accent/5 to-transparent transition-opacity duration-200',
+                  active ? 'opacity-100' : 'opacity-0 group-hover:opacity-45'
                 )}
               />
               {active && (
-                <span className="absolute inset-y-1.5 -left-[9px] w-[2px] rounded-r bg-gradient-to-t from-accent/30 via-accent to-accent/30" />
+                <>
+                  <span className="absolute -top-[9px] inset-x-2.5 h-[2px] rounded-b bg-accent sm:hidden" />
+                  <span className="absolute inset-y-2 -left-[9px] hidden w-[2.5px] rounded-r bg-gradient-to-t from-accent/30 via-accent to-accent/30 sm:block" />
+                </>
               )}
-              <Icon size={19} strokeWidth={active ? 2.1 : 1.8} className="relative" />
-              <span className="relative text-[9px] font-medium uppercase tracking-[0.12em]">
+              <Icon size={18} strokeWidth={active ? 2.15 : 1.8} className="relative" />
+              <span className="relative text-[8px] font-semibold uppercase tracking-[0.12em] sm:text-[9px]">
                 {item.label}
               </span>
             </button>
           )
         })}
-      </div>
+      </nav>
 
-      <div className="relative flex flex-col items-center gap-2">
+      <div className="relative flex flex-row items-center gap-1.5 pl-1 sm:flex-col sm:gap-2 sm:pl-0">
         <ProfileMenu onOpenLevels={() => onChange('levels')} />
         <button
+          type="button"
           onClick={cycleTheme}
-          title="Cycle theme"
-          className="group relative flex h-11 w-11 items-center justify-center rounded-lg text-sub transition-colors hover:text-text"
+          title={`Theme: ${activeTheme.name} (click to cycle)`}
+          aria-label={`Cycle theme (current: ${activeTheme.name})`}
+          className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-sub transition-colors hover:text-text sm:h-11 sm:w-11"
         >
-          <span className="absolute inset-0 rounded-lg bg-gradient-to-t from-accent/10 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
+          <span className="absolute inset-0 rounded-xl bg-gradient-to-t from-accent/10 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
           <span
-            className="relative flex h-6 w-6 items-center justify-center rounded-full ring-1 ring-white/10 transition-transform group-hover:scale-110"
+            className="relative flex h-6 w-6 items-center justify-center rounded-full ring-1 ring-white/15 transition-transform group-hover:scale-110"
             style={{ background: activeTheme.accent }}
           >
-            <Palette size={12} className="text-black/70" />
+            <Palette size={12} className="text-black/75" />
           </span>
         </button>
-        <span className="text-[9px] font-medium tracking-[0.18em] text-faint">v2</span>
+        <span className="hidden text-[9px] font-medium tracking-[0.18em] text-faint sm:block">
+          v2
+        </span>
       </div>
     </aside>
   )

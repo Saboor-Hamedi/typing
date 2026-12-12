@@ -56,11 +56,11 @@ export default function TitleBar() {
         className="absolute inset-0"
       />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-accent/30 to-transparent" />
-      <div className="pointer-events-none relative flex items-center gap-2.5 pl-4 text-sub">
-        <span className="text-accent">
+      <div className="pointer-events-none relative flex items-center gap-2.5 pl-3.5 text-sub sm:pl-4">
+        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-accent-soft text-accent">
           <LogoMark />
         </span>
-        <span className="font-sans text-[12px] font-semibold tracking-[0.16em] text-sub">
+        <span className="font-sans text-[11px] font-semibold tracking-[0.18em] text-text/90 sm:text-[12px]">
           TYPINGZONE
         </span>
       </div>

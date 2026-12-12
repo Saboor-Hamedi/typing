@@ -155,13 +155,13 @@ export default function LevelsView({ onPlay }: LevelsViewProps) {
   )
 
   return (
-    <div className="mx-auto w-full max-w-[1140px]">
+    <div className="mx-auto w-full max-w-[1160px]">
       <div className="fade-up flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-accent">
             level path
           </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-text">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-text sm:text-3xl">
             Thirty levels. One clear goal at a time.
           </h1>
           <p className="mt-1.5 max-w-xl text-sm text-sub">
@@ -204,7 +204,7 @@ export default function LevelsView({ onPlay }: LevelsViewProps) {
           </span>
         </div>
 
-        <div className="seg" role="tablist" aria-label="Filter levels by tier">
+        <div className="seg max-w-full overflow-x-auto" role="tablist" aria-label="Filter levels by tier">
           {TIER_FILTERS.map((tier) => (
             <button
               key={tier.id}
@@ -237,7 +237,7 @@ export default function LevelsView({ onPlay }: LevelsViewProps) {
       )}
 
       {levels === null ? (
-        <div className="mt-5 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:gap-3.5 xl:grid-cols-5">
           {Array.from({ length: 10 }, (_, index) => (
             <div
               key={index}
@@ -246,7 +246,7 @@ export default function LevelsView({ onPlay }: LevelsViewProps) {
           ))}
         </div>
       ) : (
-        <div className="mt-5 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:gap-3.5 xl:grid-cols-5">
           {visibleLevels.map((level) => {
             const record = byLevel.get(level.level)
             const tampered = Boolean(record?.tampered)

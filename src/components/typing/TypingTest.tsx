@@ -240,7 +240,7 @@ export default function TypingTest({
   return (
     <div
       className={`relative mx-auto flex w-full flex-col ${
-        zen ? 'max-w-[1100px]' : 'max-w-[940px]'
+        zen ? 'max-w-[1320px]' : 'max-w-[1160px]'
       }`}
     >
       <input
@@ -283,11 +283,6 @@ export default function TypingTest({
             </span>
             <span className="h-px w-8 bg-gradient-to-l from-transparent to-line" />
             <div className="absolute right-0 top-1/2 hidden -translate-y-1/2 items-center gap-2 sm:flex">
-              {engine.capsLock && (
-                <span className="flex items-center gap-1 rounded-full border border-accent/40 bg-accent px-2.5 py-0.5 text-[9px] font-bold tracking-[0.14em] text-black">
-                  CAPS · SENTENCE
-                </span>
-              )}
               {settings.liveWpm && (
                 <span className="flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[9px] font-semibold tracking-[0.14em] text-accent">
                   <span
@@ -324,16 +319,29 @@ export default function TypingTest({
           <div
             className="typing-canvas cursor-text"
             data-running={engine.status === 'running'}
+            data-caps={engine.capsLock}
             onClick={focusTyping}
           >
             <div className="typing-spotlight" />
+            <div
+              className="caps-edge-blob"
+              data-active={engine.capsLock}
+              aria-live="polite"
+              aria-hidden={!engine.capsLock}
+            >
+              <span className="caps-edge-aura" />
+              <span className="caps-edge-tab">
+                <span className="caps-edge-dot" />
+                <span className="caps-edge-label">caps</span>
+              </span>
+            </div>
             {engine.loading ? <LoadingStream /> : <WordStream engine={engine} />}
           </div>
 
           {!zen && <TypingStats engine={engine} />}
 
           {!zen && (
-            <div className="mt-5 flex items-center justify-between text-[11px] text-faint">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-faint">
               <span>
                 <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">tab</kbd> restart
                 <span className="mx-2 opacity-40">·</span>

@@ -54,7 +54,7 @@ export default function ProfileMenu({ onOpenLevels }: { onOpenLevels: () => void
         <div
           role="dialog"
           aria-label="Profile and level progress"
-          className="pop-in absolute bottom-0 left-full z-50 ml-3 w-80 rounded-2xl border border-line/70 bg-surface/95 p-3.5 text-left shadow-2xl shadow-black/50 backdrop-blur-xl"
+          className="pop-in absolute bottom-full right-0 z-50 mb-3 w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl border border-line/70 bg-surface/95 p-3.5 text-left shadow-2xl shadow-black/45 backdrop-blur-xl sm:bottom-0 sm:left-full sm:right-auto sm:mb-0 sm:ml-3"
         >
           <div className="flex items-center gap-3">
             <span className="block h-12 w-12 shrink-0 overflow-hidden rounded-xl ring-1 ring-line/60">

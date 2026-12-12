@@ -174,13 +174,13 @@ export default function HistoryView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1000px]">
+    <div className="mx-auto w-full max-w-[1160px]">
       <div className="fade-up flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-accent">
             archive
           </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-text">History</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-text sm:text-3xl">History</h1>
           <p className="mt-1.5 text-sm text-sub">Every test, stored locally on your machine.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -204,7 +204,10 @@ export default function HistoryView() {
           { label: 'avg wpm', value: String(Math.round(stats.avg_wpm)) },
           { label: 'avg accuracy', value: `${stats.avg_accuracy.toFixed(1)}%` }
         ].map((item) => (
-          <div key={item.label} className="rounded-xl bg-elevated/20 px-4 py-4">
+          <div
+            key={item.label}
+            className="rounded-xl border border-line/50 bg-surface/75 px-4 py-4"
+          >
             <div className="tnum text-2xl font-semibold text-text">{item.value}</div>
             <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.16em] text-sub">
               {item.label}
@@ -214,7 +217,7 @@ export default function HistoryView() {
       </div>
 
       {trend.length > 1 && (
-        <div className="fade-up mt-5 rounded-2xl bg-elevated/20 p-5">
+        <div className="fade-up mt-5 rounded-2xl border border-line/50 bg-surface/75 p-5">
           <div className="mb-1 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-text">Speed over time</h2>
             <span className="text-[11px] text-sub">
@@ -236,7 +239,7 @@ export default function HistoryView() {
         </div>
       )}
 
-      <div className="fade-up mt-5 overflow-hidden rounded-2xl bg-elevated/15">
+      <div className="fade-up mt-5 overflow-hidden rounded-2xl border border-line/50 bg-surface/75">
         {results.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">

@@ -158,12 +158,12 @@ export default function SettingsView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1000px]">
+    <div className="mx-auto w-full max-w-[1160px]">
       <div className="fade-up">
         <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-accent">
           preferences
         </p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-text">Settings</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-text sm:text-3xl">Settings</h1>
         <p className="mt-1.5 text-sm text-sub">Tune the experience to your taste.</p>
       </div>
 
@@ -215,7 +215,7 @@ export default function SettingsView() {
                 {CARET_STYLES.find((s) => s.id === settings.caretStyle)?.label ?? 'Beam'}
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {CARET_STYLES.map((style) => {
                 const active = settings.caretStyle === style.id
                 return (
