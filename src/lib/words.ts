@@ -1,6 +1,6 @@
 import raw from '../data/words.json' with { type: 'json' }
 import texts from '../data/texts.json' with { type: 'json' }
-import type { Difficulty } from '../types'
+import type { Difficulty, QuoteLength } from '../types'
 
 type Json = { [key: string]: unknown }
 
@@ -104,11 +104,22 @@ export function fallbackTimeWords(difficulty: Difficulty, count: number): string
   return fallbackWords(difficulty, count)
 }
 
-export function fallbackQuote(difficulty: Difficulty): string {
+function matchesQuoteLength(quote: string, length: QuoteLength): boolean {
+  const wordCount = quote.split(/\s+/).length
+  return length === 'short' ? wordCount >= 7 && wordCount <= 16 : wordCount >= 17
+}
+
+export function fallbackQuote(difficulty: Difficulty, length: QuoteLength = 'short'): string {
   const key = difficulty === 'beginner' ? 'easy' : difficulty === 'advanced' ? 'hard' : 'medium'
-  const pool = quotes[key]?.length ? quotes[key] : Object.values(quotes).flat()
+  const matchingDifficulty = quotes[key]?.filter((quote) => matchesQuoteLength(quote, length)) ?? []
+  const matchingAnyDifficulty = Object.values(quotes)
+    .flat()
+    .filter((quote) => matchesQuoteLength(quote, length))
+  const pool = matchingDifficulty.length ? matchingDifficulty : matchingAnyDifficulty
   if (!pool.length) {
-    return 'practice makes progress. type with rhythm, breathe, and let the words flow.'
+    return length === 'short'
+      ? 'practice makes progress. type with rhythm, breathe, and let the words flow.'
+      : 'a steady practice routine makes difficult skills feel familiar. begin with patience, keep your eyes on the words, and let a calm rhythm guide each movement until the whole passage flows naturally.'
   }
   return pool[Math.floor(Math.random() * pool.length)]
 }

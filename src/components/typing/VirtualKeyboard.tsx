@@ -1,0 +1,206 @@
+import { memo, useMemo } from 'react'
+import { cn } from '../../lib/utils'
+
+/**
+ * ANSI 104-key layout, main block only.
+ * `w` is width in key units (1u = one standard key). `code` is the
+ * KeyboardEvent.code value so highlighting is layout-independent.
+ */
+interface KeyDef {
+  label: string
+  code: string
+  w?: number
+  /** Character this key produces, used to match against the expected char. */
+  char?: string
+  finger?: Finger
+}
+
+type Finger =
+  | 'l-pinky'
+  | 'l-ring'
+  | 'l-middle'
+  | 'l-index'
+  | 'r-index'
+  | 'r-middle'
+  | 'r-ring'
+  | 'r-pinky'
+  | 'thumb'
+
+const FINGER_COLORS: Record<Finger, string> = {
+  'l-pinky': 'var(--c-finger-pinky)',
+  'l-ring': 'var(--c-finger-ring)',
+  'l-middle': 'var(--c-finger-middle)',
+  'l-index': 'var(--c-finger-index)',
+  'r-index': 'var(--c-finger-index)',
+  'r-middle': 'var(--c-finger-middle)',
+  'r-ring': 'var(--c-finger-ring)',
+  'r-pinky': 'var(--c-finger-pinky)',
+  thumb: 'var(--c-finger-thumb)'
+}
+
+const ROWS: KeyDef[][] = [
+  [
+    { label: '`', code: 'Backquote', char: '`', finger: 'l-pinky' },
+    { label: '1', code: 'Digit1', char: '1', finger: 'l-pinky' },
+    { label: '2', code: 'Digit2', char: '2', finger: 'l-ring' },
+    { label: '3', code: 'Digit3', char: '3', finger: 'l-middle' },
+    { label: '4', code: 'Digit4', char: '4', finger: 'l-index' },
+    { label: '5', code: 'Digit5', char: '5', finger: 'l-index' },
+    { label: '6', code: 'Digit6', char: '6', finger: 'r-index' },
+    { label: '7', code: 'Digit7', char: '7', finger: 'r-index' },
+    { label: '8', code: 'Digit8', char: '8', finger: 'r-middle' },
+    { label: '9', code: 'Digit9', char: '9', finger: 'r-ring' },
+    { label: '0', code: 'Digit0', char: '0', finger: 'r-pinky' },
+    { label: '-', code: 'Minus', char: '-', finger: 'r-pinky' },
+    { label: '=', code: 'Equal', char: '=', finger: 'r-pinky' },
+    { label: 'Backspace', code: 'Backspace', w: 2, finger: 'r-pinky' }
+  ],
+  [
+    { label: 'Tab', code: 'Tab', w: 1.5, finger: 'l-pinky' },
+    { label: 'Q', code: 'KeyQ', char: 'q', finger: 'l-pinky' },
+    { label: 'W', code: 'KeyW', char: 'w', finger: 'l-ring' },
+    { label: 'E', code: 'KeyE', char: 'e', finger: 'l-middle' },
+    { label: 'R', code: 'KeyR', char: 'r', finger: 'l-index' },
+    { label: 'T', code: 'KeyT', char: 't', finger: 'l-index' },
+    { label: 'Y', code: 'KeyY', char: 'y', finger: 'r-index' },
+    { label: 'U', code: 'KeyU', char: 'u', finger: 'r-index' },
+    { label: 'I', code: 'KeyI', char: 'i', finger: 'r-middle' },
+    { label: 'O', code: 'KeyO', char: 'o', finger: 'r-ring' },
+    { label: 'P', code: 'KeyP', char: 'p', finger: 'r-pinky' },
+    { label: '[', code: 'BracketLeft', char: '[', finger: 'r-pinky' },
+    { label: ']', code: 'BracketRight', char: ']', finger: 'r-pinky' },
+    { label: '\\', code: 'Backslash', char: '\\', w: 1.5, finger: 'r-pinky' }
+  ],
+  [
+    { label: 'Caps', code: 'CapsLock', w: 1.75, finger: 'l-pinky' },
+    { label: 'A', code: 'KeyA', char: 'a', finger: 'l-pinky' },
+    { label: 'S', code: 'KeyS', char: 's', finger: 'l-ring' },
+    { label: 'D', code: 'KeyD', char: 'd', finger: 'l-middle' },
+    { label: 'F', code: 'KeyF', char: 'f', finger: 'l-index' },
+    { label: 'G', code: 'KeyG', char: 'g', finger: 'l-index' },
+    { label: 'H', code: 'KeyH', char: 'h', finger: 'r-index' },
+    { label: 'J', code: 'KeyJ', char: 'j', finger: 'r-index' },
+    { label: 'K', code: 'KeyK', char: 'k', finger: 'r-middle' },
+    { label: 'L', code: 'KeyL', char: 'l', finger: 'r-ring' },
+    { label: ';', code: 'Semicolon', char: ';', finger: 'r-pinky' },
+    { label: "'", code: 'Quote', char: "'", finger: 'r-pinky' },
+    { label: 'Enter', code: 'Enter', w: 2.25, finger: 'r-pinky' }
+  ],
+  [
+    { label: 'Shift', code: 'ShiftLeft', w: 2.25, finger: 'l-pinky' },
+    { label: 'Z', code: 'KeyZ', char: 'z', finger: 'l-pinky' },
+    { label: 'X', code: 'KeyX', char: 'x', finger: 'l-ring' },
+    { label: 'C', code: 'KeyC', char: 'c', finger: 'l-middle' },
+    { label: 'V', code: 'KeyV', char: 'v', finger: 'l-index' },
+    { label: 'B', code: 'KeyB', char: 'b', finger: 'l-index' },
+    { label: 'N', code: 'KeyN', char: 'n', finger: 'r-index' },
+    { label: 'M', code: 'KeyM', char: 'm', finger: 'r-index' },
+    { label: ',', code: 'Comma', char: ',', finger: 'r-middle' },
+    { label: '.', code: 'Period', char: '.', finger: 'r-ring' },
+    { label: '/', code: 'Slash', char: '/', finger: 'r-pinky' },
+    { label: 'Shift', code: 'ShiftRight', w: 2.75, finger: 'r-pinky' }
+  ],
+  [
+    { label: 'Ctrl', code: 'ControlLeft', w: 1.25, finger: 'l-pinky' },
+    { label: 'Alt', code: 'AltLeft', w: 1.25, finger: 'l-pinky' },
+    { label: 'Space', code: 'Space', char: ' ', w: 6.25, finger: 'thumb' },
+    { label: 'Alt', code: 'AltRight', w: 1.25, finger: 'r-pinky' },
+    { label: 'Ctrl', code: 'ControlRight', w: 1.25, finger: 'r-pinky' }
+  ]
+]
+
+/** Home-row keys get a tactile bump marker. */
+const HOME_KEYS = new Set(['KeyF', 'KeyJ'])
+
+export type KeyState = 'idle' | 'expected' | 'hit' | 'miss'
+
+interface VirtualKeyboardProps {
+  /** Lowercase char the user is expected to type next. */
+  expectedChar?: string
+  /** KeyboardEvent.code of the last physical key pressed. */
+  lastCode?: string | null
+  /** Whether that last press was correct. */
+  lastCorrect?: boolean
+  /** Show per-finger colouring instead of neutral keys. */
+  showFingers?: boolean
+  /** Per-key accuracy 0-100 for the heat overlay. */
+  heat?: Map<string, number>
+  className?: string
+}
+
+function keyStateFor(
+  key: KeyDef,
+  expectedChar: string | undefined,
+  lastCode: string | null | undefined,
+  lastCorrect: boolean | undefined
+): KeyState {
+  if (lastCode && key.code === lastCode) {
+    return lastCorrect ? 'hit' : 'miss'
+  }
+  if (expectedChar && key.char && key.char === expectedChar.toLowerCase()) {
+    return 'expected'
+  }
+  return 'idle'
+}
+
+const Key = memo(function Key({
+  def,
+  state,
+  showFingers,
+  heat
+}: {
+  def: KeyDef
+  state: KeyState
+  showFingers: boolean
+  heat?: number
+}) {
+  const isSpace = def.code === 'Space'
+  const fingerColor = def.finger ? FINGER_COLORS[def.finger] : undefined
+
+  return (
+    <div
+      className={cn('vk-key', `vk-${state}`, isSpace && 'vk-space')}
+      style={{
+        flexGrow: def.w ?? 1,
+        flexBasis: 0,
+        ['--vk-finger' as string]: showFingers ? fingerColor : undefined,
+        ['--vk-heat' as string]:
+          heat !== undefined ? `${Math.round(Math.min(100, Math.max(0, heat)))}%` : undefined
+      }}
+      data-code={def.code}
+      aria-hidden="true"
+    >
+      {!isSpace && <span className="vk-label">{def.label}</span>}
+      {HOME_KEYS.has(def.code) && <span className="vk-bump" />}
+    </div>
+  )
+})
+
+export default function VirtualKeyboard({
+  expectedChar,
+  lastCode,
+  lastCorrect,
+  showFingers = false,
+  heat,
+  className
+}: VirtualKeyboardProps) {
+  const rows = useMemo(() => ROWS, [])
+
+  return (
+    <div className={cn('vk-board', className)} aria-hidden="true">
+      {rows.map((row, ri) => (
+        <div key={ri} className="vk-row">
+          {row.map((def) => (
+            <Key
+              key={def.code}
+              def={def}
+              state={keyStateFor(def, expectedChar, lastCode, lastCorrect)}
+              showFingers={showFingers}
+              heat={heat?.get(def.code)}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}

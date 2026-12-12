@@ -13,7 +13,7 @@ interface DashboardViewProps {
 function Sparkline({ values }: { values: number[] }) {
   if (values.length < 2) {
     return (
-      <div className="mt-6 flex h-36 items-center justify-center rounded-xl bg-bg/25 text-[11px] text-faint">
+      <div className="mt-5 flex h-20 items-center justify-center rounded-xl bg-bg/25 text-[11px] text-faint">
         Your speed curve appears after a few tests.
       </div>
     )
@@ -38,7 +38,7 @@ function Sparkline({ values }: { values: number[] }) {
     <svg
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
-      className="mt-6 h-36 w-full"
+      className="mt-5 h-24 w-full sm:h-28"
       aria-hidden="true"
     >
       <defs>

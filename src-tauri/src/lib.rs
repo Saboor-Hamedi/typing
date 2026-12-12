@@ -177,6 +177,44 @@ fn pick_plain_text_url(formats: &HashMap<String, String>) -> Option<String> {
         .map(|(_, url)| url.clone())
 }
 
+fn quote_length_matches(text: &str, length: &str) -> bool {
+    let word_count = text.split_whitespace().count();
+    match length {
+        "short" => (7..=16).contains(&word_count),
+        "long" => (17..=70).contains(&word_count),
+        _ => false,
+    }
+}
+
+fn read_quote_candidates(
+    conn: &Connection,
+    difficulty: Option<&str>,
+) -> Result<Vec<String>, String> {
+    let mut quotes = Vec::new();
+    if let Some(bucket) = difficulty {
+        let mut stmt = conn
+            .prepare("SELECT text FROM quotes WHERE difficulty = ?1 ORDER BY RANDOM()")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![bucket], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            quotes.push(row.map_err(|e| e.to_string())?);
+        }
+    } else {
+        let mut stmt = conn
+            .prepare("SELECT text FROM quotes ORDER BY RANDOM()")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            quotes.push(row.map_err(|e| e.to_string())?);
+        }
+    }
+    Ok(quotes)
+}
+
 fn normalize_quote(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     let mut last_space = false;
@@ -1225,27 +1263,39 @@ fn get_time_words(
 }
 
 #[tauri::command]
-fn get_quote(state: State<'_, AppState>, difficulty: String) -> Result<String, String> {
+fn get_quote(
+    state: State<'_, AppState>,
+    difficulty: String,
+    quote_length: Option<String>,
+) -> Result<String, String> {
     validate_difficulty(&difficulty)?;
+    let quote_length = quote_length.as_deref().unwrap_or("short");
+    if !matches!(quote_length, "short" | "long") {
+        return Err("Invalid quote length".to_string());
+    }
+
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     let mapped = map_quote_difficulty(&difficulty);
+    let mut candidates = read_quote_candidates(&conn, mapped)?;
+    let mut quote = candidates
+        .iter()
+        .find(|text| quote_length_matches(text, quote_length))
+        .cloned();
 
-    let result = if let Some(bucket) = mapped {
-        let mut stmt = conn
-            .prepare("SELECT text FROM quotes WHERE difficulty = ?1 ORDER BY RANDOM() LIMIT 1")
-            .map_err(|e| e.to_string())?;
-        stmt.query_row(params![bucket], |row| row.get::<_, String>(0))
-    } else {
-        let mut stmt = conn
-            .prepare("SELECT text FROM quotes ORDER BY RANDOM() LIMIT 1")
-            .map_err(|e| e.to_string())?;
-        stmt.query_row([], |row| row.get::<_, String>(0))
-    };
-
-    match result {
-        Ok(text) => Ok(text.to_ascii_lowercase()),
-        Err(_) => Ok("the quick brown fox jumps over the lazy dog.".to_string()),
+    if quote.is_none() && mapped.is_some() {
+        candidates = read_quote_candidates(&conn, None)?;
+        quote = candidates
+            .iter()
+            .find(|text| quote_length_matches(text, quote_length))
+            .cloned();
     }
+
+    let fallback = if quote_length == "short" {
+        "practice makes progress. type with rhythm, breathe, and let the words flow."
+    } else {
+        "a steady practice routine makes difficult skills feel familiar. begin with patience, keep your eyes on the words, and let a calm rhythm guide each movement until the whole passage flows naturally."
+    };
+    Ok(quote.unwrap_or_else(|| fallback.to_string()).to_ascii_lowercase())
 }
 
 #[tauri::command]
@@ -2356,6 +2406,17 @@ mod tests {
         assert_eq!(map_quote_difficulty("intermediate"), Some("medium"));
         assert_eq!(map_quote_difficulty("advanced"), Some("hard"));
         assert_eq!(map_quote_difficulty("mixed"), None);
+    }
+
+    #[test]
+    fn quote_lengths_separate_short_and_long_passages() {
+        let short = "one two three four five six seven eight nine ten";
+        let long = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen";
+        assert!(quote_length_matches(short, "short"));
+        assert!(!quote_length_matches(short, "long"));
+        assert!(quote_length_matches(long, "long"));
+        assert!(!quote_length_matches(long, "short"));
+        assert!(!quote_length_matches(long, "unknown"));
     }
 
     #[test]

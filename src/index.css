@@ -35,6 +35,14 @@
   --c-warn-soft: rgba(251, 191, 36, 0.14);
   --c-correct: #e9ebf1;
   --radius: 16px;
+
+  /* Finger-ownership palette for the virtual keyboard. Muted by design so the
+     "next key" highlight stays the loudest thing on the board. */
+  --c-finger-pinky: #8b7bd8;
+  --c-finger-ring: #5b9bd5;
+  --c-finger-middle: #4fb3a5;
+  --c-finger-index: #d9a441;
+  --c-finger-thumb: #8b91a3;
 }
 
 [data-theme='carbon'] {
@@ -413,6 +421,31 @@ body {
   border-left-color: color-mix(in srgb, var(--c-accent) 55%, var(--c-line));
 }
 
+@media (max-height: 820px) {
+  .typing-test-layout .typing-status {
+    margin-bottom: 4px;
+  }
+  .typing-test-layout .typing-level-objective {
+    margin-bottom: 12px;
+  }
+  .typing-test-layout .typing-config {
+    min-height: 32px;
+    margin-bottom: 8px;
+  }
+  .typing-test-layout .typing-stats {
+    margin-top: 12px;
+  }
+  .typing-test-layout .typing-progress {
+    margin-top: 8px;
+  }
+  .typing-test-layout .typing-keyboard {
+    margin-top: 8px;
+  }
+  .typing-test-layout .typing-footer {
+    margin-top: 8px;
+  }
+}
+
 /* Responsive Caps Lock left-edge blob */
 .caps-edge-blob {
   pointer-events: none;
@@ -767,5 +800,130 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── Virtual keyboard ─────────────────────────────────────────────────────── */
+
+.vk-board {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.45vw, 5px);
+  width: 100%;
+  max-width: 620px;
+  margin-inline: auto;
+  padding: clamp(4px, 0.8vw, 9px);
+  border-radius: 12px;
+  border: 1px solid var(--c-line);
+  background: color-mix(in srgb, var(--c-surface) 70%, transparent);
+  user-select: none;
+}
+
+.vk-row {
+  display: flex;
+  gap: clamp(2px, 0.45vw, 5px);
+}
+
+.vk-key {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(20px, 3.1vw, 34px);
+  min-width: 0;
+  border-radius: clamp(3px, 0.4vw, 6px);
+  border: 1px solid var(--c-line);
+  background: var(--c-elevated);
+  color: var(--c-sub);
+  font-family: var(--font-mono);
+  font-size: clamp(7px, 0.95vw, 11px);
+  font-weight: 500;
+  line-height: 1;
+  overflow: hidden;
+  transition:
+    background-color 90ms ease,
+    border-color 90ms ease,
+    color 90ms ease,
+    transform 90ms ease;
+}
+
+.vk-label {
+  padding-inline: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+/* Home row tactile bump */
+.vk-bump {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 34%;
+  height: 1.5px;
+  border-radius: 1px;
+  transform: translateX(-50%);
+  background: currentColor;
+  opacity: 0.45;
+}
+
+/* Finger colouring: a thin underline rather than a full fill, so the board
+   stays calm and the "next key" highlight still reads clearly. */
+.vk-key[style*='--vk-finger']::after {
+  content: '';
+  position: absolute;
+  inset-inline: 18%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--vk-finger);
+  opacity: 0.5;
+}
+
+/* Next expected key */
+.vk-expected {
+  background: var(--c-accent-soft);
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-accent) 35%, transparent);
+}
+
+/* Correct press */
+.vk-hit {
+  background: color-mix(in srgb, var(--c-accent) 26%, var(--c-elevated));
+  border-color: var(--c-accent);
+  color: var(--c-text);
+}
+
+/* Wrong press */
+.vk-miss {
+  background: color-mix(in srgb, var(--c-error) 24%, var(--c-elevated));
+  border-color: var(--c-error);
+  color: var(--c-error);
+}
+
+/* Heat overlay for the dashboard keyboard */
+.vk-key[style*='--vk-heat'] {
+  background: color-mix(
+    in srgb,
+    var(--c-accent) var(--vk-heat),
+    var(--c-elevated)
+  );
+}
+
+@media (max-width: 640px) {
+  .vk-board {
+    max-width: 100%;
+  }
+  .vk-key {
+    height: 22px;
+    font-size: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vk-key {
+    transition: none;
   }
 }

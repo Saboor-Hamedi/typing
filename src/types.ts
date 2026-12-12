@@ -1,5 +1,6 @@
 export type Mode = 'time' | 'words' | 'quote'
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced' | 'mixed'
+export type QuoteLength = 'short' | 'long'
 export type CaretStyle = 'line' | 'block' | 'outline' | 'underline' | 'pill' | 'comet'
 export type SoundProfile = 'thock' | 'clicky' | 'typewriter' | 'soft'
 export type View = 'type' | 'levels' | 'history' | 'dashboard' | 'settings'
@@ -9,6 +10,7 @@ export interface Settings {
   mode: Mode
   timeLimit: number
   wordLimit: number
+  quoteLength: QuoteLength
   difficulty: Difficulty
   punctuation: boolean
   numbers: boolean
@@ -19,6 +21,8 @@ export interface Settings {
   soundProfile: SoundProfile
   blindMode: boolean
   liveWpm: boolean
+  showKeyboard: boolean
+  showFingerColors: boolean
 }
 
 export interface TestSample {
@@ -97,7 +101,8 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'carbon',
   mode: 'words',
   timeLimit: 30,
-  wordLimit: 25,
+  wordLimit: 10,
+  quoteLength: 'short',
   difficulty: 'mixed',
   punctuation: false,
   numbers: false,
@@ -107,7 +112,9 @@ export const DEFAULT_SETTINGS: Settings = {
   soundVolume: 100,
   soundProfile: 'thock',
   blindMode: false,
-  liveWpm: true
+  liveWpm: true,
+  showKeyboard: true,
+  showFingerColors: false
 }
 
 export const TIME_LIMITS = [15, 30, 60, 120]

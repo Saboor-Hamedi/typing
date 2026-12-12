@@ -160,6 +160,17 @@ test('all text pools and modifiers stay clean lowercase by default', () => {
   assert.ok(decorated.every((w) => w === w.toLowerCase()))
 })
 
+test('fallback quotes honor the selected short or long passage length', () => {
+  const short = fallbackQuote('beginner', 'short')
+  const long = fallbackQuote('beginner', 'long')
+
+  assert.ok(short.split(/\s+/).length >= 7)
+  assert.ok(short.split(/\s+/).length <= 16)
+  assert.ok(long.split(/\s+/).length >= 17)
+  assert.equal(short, short.toLowerCase())
+  assert.equal(long, long.toLowerCase())
+})
+
 test('all 6 caret styles are registered and Cargo.toml avoids staticlib bloat', () => {
   const ids = CARET_STYLES.map((c) => c.id)
   assert.deepEqual(ids, ['line', 'block', 'outline', 'underline', 'pill', 'comet'])

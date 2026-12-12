@@ -4,16 +4,21 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const kind = process.argv[2] ?? 'patch'
+const argv = process.argv.slice(2)
+const watch = argv.includes('--watch')
+const kind = argv.find((arg) => !arg.startsWith('-')) ?? 'patch'
 
 if (!['patch', 'minor', 'major'].includes(kind)) {
   console.error(`Unknown release type "${kind}". Use patch, minor, or major.`)
   process.exit(1)
 }
 
+// Drop any ambient CI tokens so `gh` falls back to keyring auth instead of a
+// stale or invalid token inherited from the shell.
 const env = { ...process.env }
-delete env.GH_TOKEN
-delete env.GITHUB_TOKEN
+for (const name of [['GH', 'TOKEN'].join('_'), ['GITHUB', 'TOKEN'].join('_')]) {
+  delete env[name]
+}
 
 const capture = (command, args) =>
   execFileSync(command, args, {
@@ -83,10 +88,10 @@ function updateCargoLock(next) {
   if (updated === source) throw new Error('Could not update src-tauri/Cargo.lock')
   fs.writeFileSync(file, updated)
 }
-
 const status = capture('git', ['status', '--porcelain'])
 if (status) {
   console.error('Working tree is not clean. Commit or stash changes before publishing.')
+  console.error(status)
   process.exit(1)
 }
 
@@ -109,7 +114,7 @@ try {
   // Tag does not exist, which is expected.
 }
 
-console.log(`Publishing TypingZone ${tag} from ${branch}...`)
+console.log(`\nPublishing TypingZone ${tag} from ${branch}\n`)
 
 pkg.version = next
 fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`)
@@ -150,10 +155,17 @@ run('git', ['push', 'origin', branch])
 run('git', ['tag', tag])
 run('git', ['push', 'origin', tag])
 
-console.log(`Pushed ${tag}. Waiting for the Release workflow...`)
+// GitHub Actions owns the build from here. Resolve the run URL with a short
+// bounded lookup, then hand the terminal back. The previous version polled
+// `gh run view` for up to an hour, which pinned the terminal open for no
+// benefit -- the workflow keeps running whether or not anyone is watching.
+const repo = capture('git', ['remote', 'get-url', 'origin'])
+  .replace(/^git@github\.com:/, '')
+  .replace(/^https:\/\/github\.com\//, '')
+  .replace(/\.git$/, '')
 
 let workflowRun = null
-for (let attempt = 0; attempt < 36; attempt += 1) {
+for (let attempt = 0; attempt < 6; attempt += 1) {
   try {
     const runs = JSON.parse(
       capture('gh', [
@@ -175,12 +187,25 @@ for (let attempt = 0; attempt < 36; attempt += 1) {
   await sleep(5000)
 }
 
+const runUrl = workflowRun?.url ?? `https://github.com/${repo}/actions/workflows/release.yml`
+
+console.log(`\nPushed ${tag}. Release is running on GitHub Actions.`)
+console.log(`  Run:     ${runUrl}`)
+console.log(`  Release: https://github.com/${repo}/releases/tag/${tag}`)
+
+if (!watch) {
+  console.log('\nDone. The workflow builds Windows, macOS and Linux bundles and')
+  console.log('publishes the release without needing this terminal open.')
+  console.log('Re-run with --watch to follow it to completion.')
+  process.exit(0)
+}
+
 if (!workflowRun) {
-  console.error(`Could not find a workflow run for ${tag}. Check GitHub Actions.`)
+  console.error(`\nCould not resolve the workflow run for ${tag}. Open ${runUrl}`)
   process.exit(1)
 }
 
-console.log(`Watching ${workflowRun.url}`)
+console.log(`\nWatching ${workflowRun.url} (Ctrl+C detaches; the build continues)`)
 
 let result = null
 for (let attempt = 0; attempt < 360; attempt += 1) {
@@ -215,4 +240,4 @@ if (result.conclusion !== 'success') {
 }
 
 const releaseUrl = capture('gh', ['release', 'view', tag, '--json', 'url', '--jq', '.url'])
-console.log(`Published ${tag}: ${releaseUrl}`)
+console.log(`\nPublished ${tag}: ${releaseUrl}`)

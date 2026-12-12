@@ -24,6 +24,7 @@ import type { SoundProfile } from '../../types'
 import LevelArt from '../levels/LevelArt'
 import CaretPreview from './CaretPreview'
 import ConfigBar from './ConfigBar'
+import VirtualKeyboard from './VirtualKeyboard'
 import WordStream from './WordStream'
 import TypingStats from './TypingStats'
 import ResultsPanel from './ResultsPanel'
@@ -66,7 +67,7 @@ function LevelObjective({
   onNext?: () => void
 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-center gap-3.5 rounded-2xl border border-line/60 bg-surface/80 p-3">
+    <div className="typing-level-objective mb-8 flex flex-wrap items-center gap-3.5 rounded-2xl border border-line/60 bg-surface/80 p-3">
       <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl ring-1 ring-line/60">
         <LevelArt level={level} eager />
       </div>
@@ -255,7 +256,7 @@ export default function TypingTest({
 
   return (
     <div
-      className={`relative mx-auto flex w-full flex-col ${
+      className={`typing-test-layout relative mx-auto flex h-full min-h-0 w-full flex-col justify-center ${
         zen ? 'max-w-[1320px]' : 'max-w-[1160px]'
       }`}
     >
@@ -274,7 +275,7 @@ export default function TypingTest({
 
       {!zen && !finished && (
         <>
-          <div className="relative mb-5 flex h-7 items-center justify-center gap-3 text-[10px] font-medium uppercase tracking-[0.22em] text-faint">
+          <div className="typing-status relative mb-2 flex h-6 items-center justify-center gap-3 text-[10px] font-medium uppercase tracking-[0.22em] text-faint sm:mb-3">
             <span className="h-px w-8 bg-gradient-to-r from-transparent to-line" />
             <span className="flex items-center gap-2">
               <span
@@ -323,7 +324,7 @@ export default function TypingTest({
               onNext={() => onStartLevel?.(getLevel(level.level + 1))}
             />
           ) : weakKeys && weakKeys.length > 0 ? (
-            <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/60 bg-surface/80 px-4 py-3">
+            <div className="typing-level-objective mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/60 bg-surface/80 px-4 py-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
                   <Crosshair size={15} />
@@ -351,7 +352,7 @@ export default function TypingTest({
               )}
             </div>
           ) : (
-            <div className="mb-8 flex min-h-[44px] items-center justify-center">
+            <div className="typing-config mb-3 flex min-h-[38px] items-center justify-center sm:mb-5">
               <ConfigBar onRestart={restart} dim={engine.status === 'running'} />
             </div>
           )}
@@ -392,9 +393,20 @@ export default function TypingTest({
 
           {!zen && <TypingStats engine={engine} />}
 
+          {!zen && !finished && settings.showKeyboard && (
+            <div className="typing-keyboard mt-3 hidden sm:block">
+              <VirtualKeyboard
+                expectedChar={engine.expectedChar ?? undefined}
+                lastCode={engine.lastCode}
+                lastCorrect={engine.lastCorrect}
+                showFingers={settings.showFingerColors}
+              />
+            </div>
+          )}
+
           {!zen && (
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-faint">
-              <span>
+            <div className="typing-footer mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-faint sm:mt-4">
+              <span className="hidden sm:inline">
                 <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">tab</kbd> restart
                 <span className="mx-2 opacity-40">·</span>
                 <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">esc</kbd> finish

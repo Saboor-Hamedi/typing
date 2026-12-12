@@ -24,6 +24,7 @@ interface EngineConfig {
   mode: Settings['mode']
   timeLimit: number
   wordLimit: number
+  quoteLength: Settings['quoteLength']
   difficulty: Settings['difficulty']
   punctuation: boolean
   numbers: boolean
@@ -63,6 +64,12 @@ export interface TypingEngine {
   capsLock: boolean
   mode: Settings['mode']
   timeLimit: number
+  /** KeyboardEvent.code of the most recent physical key press. */
+  lastCode: string | null
+  /** Whether that press matched the expected character. */
+  lastCorrect: boolean
+  /** The character the user is expected to type next, if any. */
+  expectedChar: string | null
   restart: () => void
 }
 
@@ -79,6 +86,8 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
   const [loading, setLoading] = useState(true)
   const [switching, setSwitching] = useState(false)
   const [capsLock, setCapsLock] = useState(false)
+  const [lastCode, setLastCode] = useState<string | null>(null)
+  const [lastCorrect, setLastCorrect] = useState(false)
   const [, forceRender] = useState(0)
 
   const wordsRef = useRef<string[]>([])
@@ -119,6 +128,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       mode: overrides?.mode ?? settings.mode,
       timeLimit: overrides?.timeLimit ?? settings.timeLimit,
       wordLimit: overrides?.wordLimit ?? settings.wordLimit,
+      quoteLength: settings.quoteLength,
       difficulty: overrides?.difficulty ?? settings.difficulty,
       punctuation: overrides?.punctuation ?? settings.punctuation,
       numbers: overrides?.numbers ?? settings.numbers,
@@ -131,6 +141,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       settings.mode,
       settings.timeLimit,
       settings.wordLimit,
+      settings.quoteLength,
       settings.difficulty,
       settings.punctuation,
       settings.numbers,
@@ -153,8 +164,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     configRef.current = config
   }, [config])
 
-  const trackKeyOutcome = useCallback((expected: string, isCorrect: boolean) => {
-    const key = expected.toLowerCase()
+  const trackKeyOutcome = useCallback((expected: string, isCorrect: boolean) => {    const key = expected.toLowerCase()
     if (!TRACKABLE_KEY_RE.test(key)) return
     const current = keyStatsRef.current.get(key) ?? { hits: 0, misses: 0 }
     if (isCorrect) current.hits += 1
@@ -288,7 +298,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
         const pool = await getWeakKeyWords(cfg.weakKeys, cfg.wordLimit)
         nextWords = decorateWords(pool, { punctuation: false, numbers: false })
       } else if (cfg.mode === 'quote') {
-        const quote = await getQuote(cfg.difficulty)
+        const quote = await getQuote(cfg.difficulty, cfg.quoteLength)
         nextWords = quote
           .toLowerCase()
           .split(/\s+/)
@@ -337,7 +347,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     void loadTest()
   }, [loadTest])
 
-  const configKey = `${config.mode}|${config.timeLimit}|${config.wordLimit}|${config.difficulty}|${config.punctuation}|${config.numbers}|${weakKeySignature}|${overrides?.key ?? ''}`
+  const configKey = `${config.mode}|${config.timeLimit}|${config.wordLimit}|${config.mode === 'quote' ? config.quoteLength : ''}|${config.difficulty}|${config.punctuation}|${config.numbers}|${weakKeySignature}|${overrides?.key ?? ''}`
 
   useEffect(() => {
     if (!loaded) return
@@ -377,6 +387,9 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       const expected = target[current.length]
       let isCorrect = expected !== undefined && char === expected
       let storedChar = char
+
+      // Feed the live keyboard: did this press match what was expected?
+      setLastCorrect(isCorrect)
 
       if (
         capsLockRef.current &&
@@ -503,16 +516,22 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       }
       if (event.key === 'Backspace') {
         event.preventDefault()
+        setLastCode(event.code || 'Backspace')
+        setLastCorrect(false)
         handleBackspace()
         return
       }
       if (event.key === ' ') {
         event.preventDefault()
+        setLastCode(event.code || 'Space')
+        setLastCorrect(true)
         handleSpace()
         return
       }
       if (event.key.length === 1) {
         event.preventDefault()
+        setLastCode(event.code || null)
+        setLastCorrect(true)
         handleChar(event.key)
       }
     }
@@ -584,6 +603,16 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     total: words.length
   }
 
+  // What the user must type next, so the on-screen keyboard can highlight it.
+  const expectedChar = useMemo(() => {
+    if (status === 'finished') return null
+    const target = words[activeIndex]
+    if (!target) return null
+    const typed = typedWords[activeIndex] ?? ''
+    if (typed.length >= target.length) return ' '
+    return target[typed.length] ?? null
+  }, [words, typedWords, activeIndex, status])
+
   return {
     words,
     typedWords,
@@ -603,6 +632,9 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     capsLock,
     mode: config.mode,
     timeLimit: config.timeLimit,
+    lastCode,
+    lastCorrect,
+    expectedChar,
     restart
   }
 }

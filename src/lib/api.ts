@@ -1,5 +1,6 @@
 import type {
   Difficulty,
+  QuoteLength,
   Settings,
   TestResult,
   HistoryStats,
@@ -86,16 +87,19 @@ export async function getTimeWords(difficulty: Difficulty, count: number): Promi
   return fallbackTimeWords(difficulty, count)
 }
 
-export async function getQuote(difficulty: Difficulty): Promise<string> {
+export async function getQuote(
+  difficulty: Difficulty,
+  quoteLength: QuoteLength = 'short'
+): Promise<string> {
   if (isTauri()) {
     try {
-      return await invokeCommand<string>('get_quote', { difficulty })
+      return await invokeCommand<string>('get_quote', { difficulty, quoteLength })
     } catch (error) {
       reportInvokeFailure('get_quote failed, using fallback', error)
     }
   }
   const { fallbackQuote } = await import('./words.ts')
-  return fallbackQuote(difficulty)
+  return fallbackQuote(difficulty, quoteLength)
 }
 
 export interface LibraryCounts {
