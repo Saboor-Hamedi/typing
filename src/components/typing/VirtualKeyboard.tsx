@@ -1,5 +1,8 @@
-import { memo, useMemo } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '../../lib/utils'
+import ErrorBoundary from '../ErrorBoundary'
+import { useGlobalErrors } from '../../context/ErrorContext'
+import KeyboardHandsOverlay, { type KeyboardGeometry, type KeyPoint } from './KeyboardHandsOverlay'
 
 /**
  * ANSI 104-key layout, main block only.
@@ -121,11 +124,46 @@ interface VirtualKeyboardProps {
   lastCode?: string | null
   /** Whether that last press was correct. */
   lastCorrect?: boolean
+  /** Incremented per key press to replay animations on repeated same-finger keys. */
+  pressId?: number
   /** Show per-finger colouring instead of neutral keys. */
   showFingers?: boolean
   /** Per-key accuracy 0-100 for the heat overlay. */
   heat?: Map<string, number>
+  /** Draw the animated hands over the keycaps. */
+  showHands?: boolean
   className?: string
+}
+
+export function getFingerForCode(code: string): Finger | undefined {
+  for (const row of ROWS) {
+    const key = row.find((item) => item.code === code)
+    if (key) return key.finger
+  }
+  return undefined
+}
+
+function Hands({
+  geometry,
+  expectedChar,
+  pressedCode,
+  pressId
+}: {
+  geometry: KeyboardGeometry
+  expectedChar?: string
+  pressedCode?: string | null
+  pressId: number
+}) {
+  const expectedKey = ROWS.flat().find((key) => key.char === expectedChar?.toLowerCase())
+  return (
+    <KeyboardHandsOverlay
+      geometry={geometry}
+      expectedCode={expectedKey?.code}
+      expectedFinger={expectedKey?.finger}
+      pressedCode={pressedCode}
+      pressId={pressId}
+    />
+  )
 }
 
 function keyStateFor(
@@ -180,27 +218,108 @@ export default function VirtualKeyboard({
   expectedChar,
   lastCode,
   lastCorrect,
+  pressId = 0,
   showFingers = false,
   heat,
-  className
+  className,
+  showHands = false
 }: VirtualKeyboardProps) {
   const rows = useMemo(() => ROWS, [])
+  const boardRef = useRef<HTMLDivElement>(null)
+  const [geometry, setGeometry] = useState<KeyboardGeometry | null>(null)
+  const { reportError } = useGlobalErrors()
+
+  useLayoutEffect(() => {
+    if (!showHands) {
+      setGeometry(null)
+      return
+    }
+
+    const board = boardRef.current
+    if (!board) return
+
+    const measure = () => {
+      const boardRect = board.getBoundingClientRect()
+      const width = board.clientWidth
+      const height = board.clientHeight
+      if (!width || !height) return
+
+      const keys: Record<string, KeyPoint> = {}
+      board.querySelectorAll<HTMLElement>('.vk-key[data-code]').forEach((key) => {
+        const code = key.dataset.code
+        if (!code) return
+        const rect = key.getBoundingClientRect()
+        keys[code] = {
+          x: rect.left - boardRect.left - board.clientLeft + rect.width / 2,
+          y: rect.top - boardRect.top - board.clientTop + rect.height / 2,
+          width: rect.width,
+          height: rect.height
+        }
+      })
+
+      setGeometry((current) => {
+        if (
+          current &&
+          current.width === width &&
+          current.height === height &&
+          Object.keys(keys).every((code) => {
+            const oldKey = current.keys[code]
+            const newKey = keys[code]
+            return (
+              oldKey &&
+              oldKey.x === newKey.x &&
+              oldKey.y === newKey.y &&
+              oldKey.width === newKey.width &&
+              oldKey.height === newKey.height
+            )
+          })
+        ) {
+          return current
+        }
+        return { width, height, keys }
+      })
+    }
+
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    if (observer) {
+      observer.observe(board)
+      board.querySelectorAll('.vk-key').forEach((key) => observer.observe(key))
+    }
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [showHands])
 
   return (
-    <div className={cn('vk-board', className)} aria-hidden="true">
-      {rows.map((row, ri) => (
-        <div key={ri} className="vk-row">
-          {row.map((def) => (
-            <Key
-              key={def.code}
-              def={def}
-              state={keyStateFor(def, expectedChar, lastCode, lastCorrect)}
-              showFingers={showFingers}
-              heat={heat?.get(def.code)}
+    <div className={cn('vk-stage', className)} aria-hidden="true">
+      <div ref={boardRef} className="vk-board" data-hands={showHands}>
+        {rows.map((row, ri) => (
+          <div key={ri} className="vk-row">
+            {row.map((def) => (
+              <Key
+                key={def.code}
+                def={def}
+                state={keyStateFor(def, expectedChar, lastCode, lastCorrect)}
+                showFingers={showFingers}
+                heat={heat?.get(def.code)}
+              />
+            ))}
+          </div>
+        ))}
+        {showHands && geometry && (
+          <ErrorBoundary onError={(error, detail) => reportError(error, 'react', detail)}>
+            <Hands
+              geometry={geometry}
+              expectedChar={expectedChar}
+              pressedCode={lastCode}
+              pressId={pressId}
             />
-          ))}
-        </div>
-      ))}
+          </ErrorBoundary>
+        )}
+      </div>
     </div>
   )
 }

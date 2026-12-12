@@ -53,8 +53,11 @@ export default function DiagnosticsButton() {
   const { issues, hasError, hasWarning, count, clear, dismiss } = useGlobalErrors()
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
+  const [notice, setNotice] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const timerRef = useRef<number | null>(null)
+  const noticeTimerRef = useRef<number | null>(null)
+  const notifiedIssueRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -75,8 +78,21 @@ export default function DiagnosticsButton() {
   useEffect(() => {
     return () => {
       if (timerRef.current) window.clearTimeout(timerRef.current)
+      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current)
     }
   }, [])
+
+  useEffect(() => {
+    const latestError = issues.find((issue) => issue.level === 'error')
+    if (!latestError) return
+    const issueKey = `${latestError.id}:${latestError.count}`
+    if (notifiedIssueRef.current === issueKey) return
+
+    notifiedIssueRef.current = issueKey
+    setNotice(true)
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current)
+    noticeTimerRef.current = window.setTimeout(() => setNotice(false), 3600)
+  }, [issues])
 
   const doCopy = async (text: string, key: string) => {
     await copyText(text)
@@ -89,6 +105,16 @@ export default function DiagnosticsButton() {
 
   return (
     <div ref={rootRef} className="relative">
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute right-0 top-full z-50 mt-1.5 flex w-64 items-center gap-2 rounded-lg border border-error/25 bg-bg/95 px-3 py-2 text-[10px] text-text shadow-xl shadow-black/30 backdrop-blur"
+        >
+          <AlertCircle size={13} className="shrink-0 text-error" />
+          <span>An issue was added to Diagnostics.</span>
+        </div>
+      )}
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}

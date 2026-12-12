@@ -18,6 +18,7 @@ import { fallbackWords, fallbackTimeWords, fallbackQuote } from '../src/lib/word
 import { CARET_STYLES } from '../src/lib/carets.ts'
 import { applySentenceCase, applySentenceCaseToRemaining } from '../src/lib/capitalize.ts'
 import { SOUND_PROFILES } from '../src/lib/sound.ts'
+import { getFingerForCode } from '../src/components/typing/VirtualKeyboard.tsx'
 
 function createMemoryStorage() {
   const store = new Map()
@@ -169,6 +170,15 @@ test('fallback quotes honor the selected short or long passage length', () => {
   assert.ok(long.split(/\s+/).length >= 17)
   assert.equal(short, short.toLowerCase())
   assert.equal(long, long.toLowerCase())
+})
+
+test('virtual typing hands map keyboard events to their touch-typing fingers', () => {
+  assert.equal(getFingerForCode('KeyF'), 'l-index')
+  assert.equal(getFingerForCode('KeyJ'), 'r-index')
+  assert.equal(getFingerForCode('KeyS'), 'l-ring')
+  assert.equal(getFingerForCode('Backspace'), 'r-pinky')
+  assert.equal(getFingerForCode('Space'), 'thumb')
+  assert.equal(getFingerForCode('UnmappedKey'), undefined)
 })
 
 test('all 6 caret styles are registered and Cargo.toml avoids staticlib bloat', () => {

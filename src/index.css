@@ -2,8 +2,8 @@
 
 @theme {
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo,
-    monospace;
+  --font-mono:
+    'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-bg: var(--c-bg);
   --color-surface: var(--c-surface);
@@ -246,7 +246,8 @@ body {
 .ambient-grid {
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(var(--c-line) 1px, transparent 1px),
+  background-image:
+    linear-gradient(var(--c-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--c-line) 1px, transparent 1px);
   background-size: 42px 42px;
   opacity: 0.18;
@@ -269,7 +270,8 @@ body {
   border-color: var(--c-line);
 }
 .accent-glow {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-accent) 40%, transparent),
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--c-accent) 40%, transparent),
     0 12px 40px -12px color-mix(in srgb, var(--c-accent) 45%, transparent);
 }
 
@@ -284,7 +286,10 @@ body {
   font-weight: 500;
   color: var(--c-sub);
   border: 1px solid transparent;
-  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease,
+    border-color 0.15s ease;
   cursor: pointer;
   white-space: nowrap;
   background: transparent;
@@ -295,12 +300,20 @@ body {
 }
 .pill[data-active='true'] {
   color: var(--c-bg);
-  background: linear-gradient(to top, var(--c-accent), color-mix(in srgb, var(--c-accent) 82%, white));
+  background: linear-gradient(
+    to top,
+    var(--c-accent),
+    color-mix(in srgb, var(--c-accent) 82%, white)
+  );
   font-weight: 600;
 }
 .pill[data-active='true']:hover {
   color: var(--c-bg);
-  background: linear-gradient(to top, var(--c-accent), color-mix(in srgb, var(--c-accent) 82%, white));
+  background: linear-gradient(
+    to top,
+    var(--c-accent),
+    color-mix(in srgb, var(--c-accent) 82%, white)
+  );
 }
 .pill:disabled {
   opacity: 0.35;
@@ -387,7 +400,11 @@ body {
   transform: translateY(-1px);
 }
 .btn-accent {
-  background: linear-gradient(to top, var(--c-accent), color-mix(in srgb, var(--c-accent) 84%, white));
+  background: linear-gradient(
+    to top,
+    var(--c-accent),
+    color-mix(in srgb, var(--c-accent) 84%, white)
+  );
   color: var(--c-bg);
   border-color: transparent;
 }
@@ -440,9 +457,10 @@ body {
   }
   .typing-test-layout .typing-keyboard {
     margin-top: 8px;
+    padding-bottom: 18px;
   }
   .typing-test-layout .typing-footer {
-    margin-top: 8px;
+    margin-top: 12px;
   }
 }
 
@@ -546,16 +564,12 @@ body {
   letter-spacing: 0.012em;
   overflow: hidden;
   font-variant-ligatures: none;
-  font-feature-settings: 'liga' 0, 'calt' 0;
+  font-feature-settings:
+    'liga' 0,
+    'calt' 0;
   user-select: none;
   contain: layout style;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    black 7%,
-    black 90%,
-    transparent 100%
-  );
+  mask-image: linear-gradient(to bottom, transparent 0%, black 7%, black 90%, transparent 100%);
 }
 .typing-track {
   position: relative;
@@ -563,7 +577,9 @@ body {
   width: 100%;
   text-align: center;
   padding-inline: clamp(8px, 1.8vw, 22px);
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms ease;
   will-change: transform;
 }
 .focus-lane {
@@ -805,6 +821,81 @@ body {
 
 /* ── Virtual keyboard ─────────────────────────────────────────────────────── */
 
+.vk-stage {
+  width: 100%;
+  max-width: 620px;
+  margin-inline: auto;
+}
+
+.vk-hands {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.vk-hand-shape,
+.vk-hand-finger {
+  fill: rgba(182, 134, 112, 0.48);
+  stroke: rgba(235, 190, 165, 0.55);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.vk-board[data-hands='true'] {
+  position: relative;
+  overflow: visible;
+  isolation: isolate;
+}
+
+.vk-board[data-hands='true'] .vk-row {
+  position: relative;
+  z-index: 1;
+}
+
+.vk-hand-crease {
+  fill: none;
+  stroke: rgba(104, 60, 48, 0.42);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.vk-hand-palm-crease {
+  fill: none;
+  stroke: rgba(104, 60, 48, 0.38);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.vk-hand-nail {
+  fill: rgba(255, 218, 196, 0.72);
+  stroke: rgba(126, 74, 57, 0.58);
+  stroke-width: 0.8;
+}
+
+.vk-press-target circle {
+  fill: var(--c-accent);
+  fill-opacity: 0.12;
+  stroke: var(--c-accent);
+  stroke-opacity: 0.72;
+  stroke-width: 1.5;
+  animation: vk-key-tap 220ms ease-out both;
+}
+
+@keyframes vk-key-tap {
+  from {
+    opacity: 0.95;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
 .vk-board {
   display: flex;
   flex-direction: column;
@@ -905,11 +996,7 @@ body {
 
 /* Heat overlay for the dashboard keyboard */
 .vk-key[style*='--vk-heat'] {
-  background: color-mix(
-    in srgb,
-    var(--c-accent) var(--vk-heat),
-    var(--c-elevated)
-  );
+  background: color-mix(in srgb, var(--c-accent) var(--vk-heat), var(--c-elevated));
 }
 
 @media (max-width: 640px) {
@@ -922,8 +1009,18 @@ body {
   }
 }
 
+@media (max-height: 820px) {
+  .vk-key {
+    height: clamp(18px, 2.4vw, 26px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vk-key {
     transition: none;
+  }
+
+  .vk-press-target circle {
+    animation: none;
   }
 }

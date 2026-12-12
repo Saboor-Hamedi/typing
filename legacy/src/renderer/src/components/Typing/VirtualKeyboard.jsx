@@ -1,9 +1,10 @@
-import { useEffect, useState, memo, useMemo, useCallback } from 'react'
+import { useEffect, useState, memo, useMemo, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { KEYBOARD_LAYOUT, NUMPAD_LAYOUT, getMainCode, getNumpadCode } from '../../utils/keyboardMap'
 import { useSettings } from '../../contexts/SettingsContext'
 import BurstGauge from '../Effects/BurstGauge'
+import KeyboardHandsOverlay from './KeyboardHandsOverlay'
 import './VirtualKeyboard.css'
 
 // Memoized footer to prevent re-renders
@@ -73,7 +74,7 @@ KeyboardFooter.displayName = 'KeyboardFooter'
 
 // Sub-component for individual keys to isolate re-renders
 const VirtualKey = memo(
-  ({ label, dataKey, className, isActive, onPress, onRelease, isCapsLockOn }) => {
+  ({ label, dataKey, dataLabel, className, isActive, onPress, onRelease, isCapsLockOn }) => {
     const displayLabel = useMemo(() => {
       if (label.length === 1 && /^[a-z]$/i.test(label)) {
         return isCapsLockOn ? label.toUpperCase() : label.toLowerCase()
@@ -84,6 +85,8 @@ const VirtualKey = memo(
     return (
       <div
         className={`${className} ${isActive ? 'active' : ''}`}
+        data-key={dataLabel}
+        data-code={dataKey}
         onMouseDown={() => onPress(dataKey)}
         onMouseUp={() => onRelease(dataKey)}
         onMouseLeave={() => onRelease(dataKey)}
@@ -109,10 +112,12 @@ const VirtualKeyboard = ({
   isRedlining,
   isLosing,
   liveWpm,
-  pb
+  pb,
+  expectedChar
 }) => {
   const { keyboardOpacity, setKeyboardOpacity, setDifficulty } = useSettings()
   const [activeKeys, setActiveKeys] = useState({})
+  const boardRef = useRef(null)
 
   useEffect(() => {
     if (!isVisible) return
@@ -176,7 +181,7 @@ const VirtualKeyboard = ({
 
         <div className="vk-gauge-divider" />
 
-        <div className="vk-board-group">
+        <div className="vk-board-group" ref={boardRef}>
           <div className="vk-keys-inner">
             {KEYBOARD_LAYOUT.map((row, rIdx) => (
               <div key={rIdx} className="vk-row">
@@ -199,6 +204,7 @@ const VirtualKeyboard = ({
                       key={`main-${key}-${rIdx}-${kIdx}`}
                       label={key}
                       dataKey={dataKey}
+                      dataLabel={key === 'Space' ? 'space' : key.toLowerCase()}
                       className={className}
                       isActive={isActive}
                       onPress={handleKeyMouseDown}
@@ -227,6 +233,7 @@ const VirtualKeyboard = ({
                       key={`num-${key}-${rIdx}-${kIdx}`}
                       label={key}
                       dataKey={dataKey}
+                      dataLabel={`numpad${key.toLowerCase()}`}
                       className={className}
                       isActive={isActive}
                       onPress={handleKeyMouseDown}
@@ -238,10 +245,11 @@ const VirtualKeyboard = ({
               </div>
             ))}
           </div>
+          <KeyboardHandsOverlay boardRef={boardRef} activeKeys={activeKeys} expectedChar={expectedChar} />
         </div>
       </div>
     )
-  }, [activeKeys, handleKeyMouseDown, handleKeyMouseUp, isCapsLockOn, liveWpm, pb])
+  }, [activeKeys, expectedChar, handleKeyMouseDown, handleKeyMouseUp, isCapsLockOn, liveWpm, pb])
 
   return (
     <motion.div

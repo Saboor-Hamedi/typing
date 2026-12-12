@@ -236,7 +236,7 @@
   justify-content: center;
   align-items: stretch; /* Match heights */
   gap: 0; /* REMOVED GAP for seamless integration */
-  padding: 1.2rem 20px;
+  padding: 1.2rem 20px 48px;
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
@@ -261,11 +261,33 @@
 }
 
 .vk-board-group {
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: flex-start;
   gap: 0;
   flex: 1;
+  padding-bottom: 34px;
+}
+
+.vk-hands-overlay {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  overflow: visible;
+  pointer-events: none;
+  z-index: 4;
+  filter: drop-shadow(0 5px 7px rgba(25, 16, 13, 0.28));
+}
+
+.vk-hand-finger path,
+.vk-hand-finger ellipse {
+  transition: fill 100ms ease, stroke 100ms ease;
+}
+
+.vk-hand-finger.is-pressing path {
+  stroke: rgba(var(--main-color-rgb), 0.9);
 }
 
 .vk-keys-inner {

@@ -348,6 +348,17 @@ const TypingEngine = ({
     return () => clearInterval(interval)
   }, [])
 
+  let expectedChar
+  let expectedOffset = 0
+  for (const wordWithNewline of words) {
+    const word = wordWithNewline.replace('\n', '')
+    if (userInput.length <= expectedOffset + word.length) {
+      expectedChar = word[userInput.length - expectedOffset] || ' '
+      break
+    }
+    expectedOffset += word.length + 1
+  }
+
   return (
     <>
       <div
@@ -558,6 +569,7 @@ const TypingEngine = ({
                 isLosing={lag > 5}
                 liveWpm={liveWpm}
                 pb={pb}
+                expectedChar={expectedChar}
               />
             )}
           </AnimatePresence>

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { BookOpen, Check, Monitor, RefreshCw, Sparkles, Trash2, Volume2 } from 'lucide-react'
+import { BookOpen, Check, RefreshCw, Trash2, Volume2 } from 'lucide-react'
+import appPackage from '../../../package.json'
 import { useSettings } from '../../context/SettingsContext'
 import { CARET_STYLES } from '../../lib/carets'
 import { THEMES } from '../../lib/themes'
@@ -163,7 +164,9 @@ export default function SettingsView() {
         <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-accent">
           preferences
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-text sm:text-3xl">Settings</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-text sm:text-3xl">
+          Settings
+        </h1>
         <p className="mt-1.5 text-sm text-sub">Tune the experience to your taste.</p>
       </div>
 
@@ -438,18 +441,8 @@ export default function SettingsView() {
               Reset all settings
             </button>
           </div>
-          <div className="mt-1 space-y-2 rounded-xl bg-elevated/25 px-4 py-3 text-[11px] text-sub">
-            <div className="flex items-center gap-2">
-              <Monitor size={13} className="text-accent" /> Tauri 2 · React 19 · TypeScript
-            </div>
-            <div className="flex items-center gap-2">
-              <Sparkles size={13} className="text-accent" /> Rust + SQLite local backend
-            </div>
-            <div className="pt-1 text-faint">
-              {isTauri()
-                ? 'Desktop mode — native storage active.'
-                : 'Browser preview — localStorage fallback.'}
-            </div>
+          <div className="mt-1 rounded-xl bg-elevated/25 px-4 py-3 text-[11px] text-faint">
+            Version {appPackage.version}
           </div>
         </Section>
       </div>

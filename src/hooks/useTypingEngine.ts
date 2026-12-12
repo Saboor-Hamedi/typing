@@ -68,6 +68,8 @@ export interface TypingEngine {
   lastCode: string | null
   /** Whether that press matched the expected character. */
   lastCorrect: boolean
+  /** Advances on every printable key press so same-finger repeats animate. */
+  pressId: number
   /** The character the user is expected to type next, if any. */
   expectedChar: string | null
   restart: () => void
@@ -88,6 +90,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
   const [capsLock, setCapsLock] = useState(false)
   const [lastCode, setLastCode] = useState<string | null>(null)
   const [lastCorrect, setLastCorrect] = useState(false)
+  const [pressId, setPressId] = useState(0)
   const [, forceRender] = useState(0)
 
   const wordsRef = useRef<string[]>([])
@@ -518,6 +521,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
         event.preventDefault()
         setLastCode(event.code || 'Backspace')
         setLastCorrect(false)
+        setPressId((id) => id + 1)
         handleBackspace()
         return
       }
@@ -525,6 +529,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
         event.preventDefault()
         setLastCode(event.code || 'Space')
         setLastCorrect(true)
+        setPressId((id) => id + 1)
         handleSpace()
         return
       }
@@ -532,6 +537,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
         event.preventDefault()
         setLastCode(event.code || null)
         setLastCorrect(true)
+        setPressId((id) => id + 1)
         handleChar(event.key)
       }
     }
@@ -634,6 +640,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     timeLimit: config.timeLimit,
     lastCode,
     lastCorrect,
+    pressId,
     expectedChar,
     restart
   }

@@ -361,11 +361,7 @@ export default function TypingTest({
 
       {finished && engine.result ? (
         <div className="flex flex-1 items-center justify-center">
-          <ResultsPanel
-            result={engine.result}
-            onRestart={restart}
-            onHistory={onNavigateHistory}
-          />
+          <ResultsPanel result={engine.result} onRestart={restart} onHistory={onNavigateHistory} />
         </div>
       ) : (
         <>
@@ -394,18 +390,20 @@ export default function TypingTest({
           {!zen && <TypingStats engine={engine} />}
 
           {!zen && !finished && settings.showKeyboard && (
-            <div className="typing-keyboard mt-3 hidden sm:block">
+            <div className="typing-keyboard mt-3 pb-7 hidden sm:block">
               <VirtualKeyboard
                 expectedChar={engine.expectedChar ?? undefined}
                 lastCode={engine.lastCode}
                 lastCorrect={engine.lastCorrect}
+                pressId={engine.pressId}
+                showHands
                 showFingers={settings.showFingerColors}
               />
             </div>
           )}
 
           {!zen && (
-            <div className="typing-footer mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-faint sm:mt-4">
+            <div className="typing-footer mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-faint sm:mt-5">
               <span className="hidden sm:inline">
                 <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">tab</kbd> restart
                 <span className="mx-2 opacity-40">·</span>
@@ -414,7 +412,9 @@ export default function TypingTest({
                 <kbd
                   className={cn(
                     'rounded px-1.5 py-0.5 transition-colors',
-                    engine.capsLock ? 'bg-accent font-semibold text-black' : 'bg-elevated/60 text-sub'
+                    engine.capsLock
+                      ? 'bg-accent font-semibold text-black'
+                      : 'bg-elevated/60 text-sub'
                   )}
                 >
                   caps
@@ -426,7 +426,9 @@ export default function TypingTest({
                 <kbd
                   className={cn(
                     'rounded px-1.5 py-0.5 transition-colors',
-                    settings.blindMode ? 'bg-accent font-semibold text-black' : 'bg-elevated/60 text-sub'
+                    settings.blindMode
+                      ? 'bg-accent font-semibold text-black'
+                      : 'bg-elevated/60 text-sub'
                   )}
                 >
                   ctrl e
