@@ -2,7 +2,7 @@
 
 A fast, focused desktop typing trainer built with Tauri, React, TypeScript, Rust, and SQLite. TypingZone keeps everything local, starts instantly, and stays out of the way while you build speed and accuracy.
 
-![Version](https://img.shields.io/badge/version-2.0.1-blue)
+![Version](https://img.shields.io/badge/version-2.0.2-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)

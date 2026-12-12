@@ -1,6 +1,6 @@
 [package]
 name = "typingzone"
-version = "2.0.1"
+version = "2.0.2"
 description = "A fast, beautiful typing trainer"
 authors = ["TypingZone"]
 edition = "2021"
