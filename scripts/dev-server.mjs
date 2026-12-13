@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { freePort } from './lib/ports.mjs'
 
-const port = 1420
+const port = 3000
 if (!freePort(port)) process.exit(1)
 
 const vite = join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js')

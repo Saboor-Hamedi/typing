@@ -20,31 +20,6 @@ async function windowAction(
   }
 }
 
-function LogoMark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect
-        x="2"
-        y="4"
-        width="20"
-        height="16"
-        rx="4"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        opacity="0.5"
-      />
-      <path d="M6 10h4M6 14h7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-      <path
-        d="M16 9l2.5 3-2.5 3"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 export default function TitleBar() {
   const { reportError } = useGlobalErrors()
 
@@ -56,13 +31,13 @@ export default function TitleBar() {
         className="absolute inset-0"
       />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-accent/30 to-transparent" />
-      <div className="pointer-events-none relative flex items-center gap-2.5 pl-3.5 text-sub sm:pl-4">
-        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-accent-soft text-accent">
-          <LogoMark />
-        </span>
-        <span className="font-sans text-[11px] font-semibold tracking-[0.18em] text-text/90 sm:text-[12px]">
-          TYPINGZONE
-        </span>
+      <div className="pointer-events-none relative flex items-center pl-3.5 sm:pl-4">
+        <img
+          src="/assets/branding/typez.png"
+          alt="TypeZ"
+          draggable={false}
+          className="h-[38px] w-[88px] object-contain"
+        />
       </div>
 
       <div className="relative flex items-center gap-1 pr-2">

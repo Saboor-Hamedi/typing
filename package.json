@@ -29,7 +29,7 @@
     "node": ">=20.10"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/tauri.mjs dev",
     "build": "tsc --noEmit && vite build",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
@@ -39,6 +39,7 @@
     "tauri": "node scripts/tauri.mjs",
     "tauri:dev": "node scripts/tauri.mjs dev",
     "tauri:build": "node scripts/tauri.mjs build",
+    "make:icon": "node scripts/tauri.mjs icon public/assets/branding/typez.png --fit contain --output src-tauri/icons",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

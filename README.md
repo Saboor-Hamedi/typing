@@ -48,7 +48,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` launches the desktop app only. It starts an internal Vite server on port 1420 and opens the Tauri window.
+`npm run dev` launches the desktop app only. It starts an internal Vite server on port 3000 and opens the Tauri window.
 
 ## Scripts
 
@@ -58,6 +58,7 @@ npm run dev
 | `npm run build`       | Typecheck and build the frontend                    |
 | `npm run typecheck`   | Run TypeScript checks                               |
 | `npm run tauri:build` | Build a production desktop bundle                   |
+| `npm run make:icon`   | Generate app icons for Windows, macOS, and Linux    |
 | `npm run publish`     | Bump, tag, push, build, sign, and publish a release |
 | `npm run format`      | Format with Prettier                                |
 
