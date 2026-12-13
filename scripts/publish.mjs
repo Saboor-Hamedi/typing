@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
 const watch = argv.includes('--watch')
-const kind = argv.find((arg) => !arg.startsWith('-')) ?? 'patch'
+const explicitKind = argv.find((arg) => !arg.startsWith('-'))
+const kind = explicitKind ?? 'patch'
 
 if (!['patch', 'minor', 'major'].includes(kind)) {
   console.error(`Unknown release type "${kind}". Use patch, minor, or major.`)
@@ -101,17 +102,25 @@ if (!branch || branch === 'HEAD') {
   process.exit(1)
 }
 
+const tagExists = (name) => {
+  try {
+    capture('git', ['rev-parse', '--verify', `refs/tags/${name}`])
+    return true
+  } catch {
+    return false
+  }
+}
+
 const pkgPath = path.join(root, 'package.json')
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
-const next = bumpVersion(pkg.version, kind)
+// Use package.json directly as the main version whenever its tag hasn't been
+// released yet and no explicit bump kind (patch/minor/major) was passed.
+const next = !explicitKind && !tagExists(`v${pkg.version}`) ? pkg.version : bumpVersion(pkg.version, kind)
 const tag = `v${next}`
 
-try {
-  capture('git', ['rev-parse', '--verify', `refs/tags/${tag}`])
+if (tagExists(tag)) {
   console.error(`Tag ${tag} already exists.`)
   process.exit(1)
-} catch {
-  // Tag does not exist, which is expected.
 }
 
 console.log(`\nPublishing TypingZone ${tag} from ${branch}\n`)
