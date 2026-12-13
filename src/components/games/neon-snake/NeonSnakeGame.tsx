@@ -1,9 +1,9 @@
 /**
  * Viper — Full-bleed Canvas 2D organic slithering snake game.
- * Uses the entire stage width & height (no inner double borders), smooth
- * quadratic Bezier spine interpolation, ground drop-shadow, tapered diamond-
- * scaled emerald body, sculpted viper head with slit eyes & flicking tongue,
- * and shaded glowing apples.
+ * Features a 2-step turn input queue for zero dropped turns, smooth spline-
+ * interpolated tapered body with 3D cylindrical shading, emerald/gold dorsal
+ * diamond scales, sculpted viper head whose slit amber eyes track the apple,
+ * flicking forked crimson tongue, shaded 3D apples, and golden bonus orbs.
  */
 
 import { useCallback, useRef } from 'react'
@@ -27,6 +27,7 @@ interface EatSpark {
   vx: number
   vy: number
   life: number
+  size: number
   color: string
 }
 
@@ -39,12 +40,13 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
   const snakeRef = useRef<Cell[]>([])
   const prevSnakeRef = useRef<Cell[]>([])
   const dirRef = useRef<Cell>({ x: 1, y: 0 })
-  const nextDirRef = useRef<Cell>({ x: 1, y: 0 })
+  const dirQueueRef = useRef<Cell[]>([])
   const foodRef = useRef<Cell>({ x: 18, y: 9 })
   const bonusRef = useRef<{ x: number; y: number; life: number } | null>(null)
   const sparksRef = useRef<EatSpark[]>([])
+  const eatPulseRef = useRef(0)
   const stepAccRef = useRef(0)
-  const stepIntervalRef = useRef(0.12)
+  const stepIntervalRef = useRef(0.118)
   const clockRef = useRef(0)
 
   const syncGrid = useCallback(() => {
@@ -59,7 +61,7 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
 
   const spawnFood = useCallback((exclude: Cell[]): Cell => {
     const { cols, rows } = gridRef.current
-    for (let attempt = 0; attempt < 90; attempt += 1) {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
       const x = 1 + Math.floor(Math.random() * Math.max(1, cols - 2))
       const y = 1 + Math.floor(Math.random() * Math.max(1, rows - 2))
       if (!exclude.some((c) => c.x === x && c.y === y)) return { x, y }
@@ -71,27 +73,27 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
     const { cols, rows } = syncGrid()
     const cx = Math.floor(cols * 0.35)
     const cy = Math.floor(rows * 0.5)
-    const start: Cell[] = [
-      { x: cx, y: cy },
-      { x: cx - 1, y: cy },
-      { x: cx - 2, y: cy },
-      { x: cx - 3, y: cy },
-      { x: cx - 4, y: cy },
-      { x: cx - 5, y: cy }
-    ]
+    const start: Cell[] = Array.from({ length: 7 }, (_, i) => ({ x: cx - i, y: cy }))
     snakeRef.current = start
     prevSnakeRef.current = start.map((c) => ({ ...c }))
     dirRef.current = { x: 1, y: 0 }
-    nextDirRef.current = { x: 1, y: 0 }
+    dirQueueRef.current = []
     foodRef.current = spawnFood(start)
     bonusRef.current = null
+    eatPulseRef.current = 0
     stepAccRef.current = 0
   }, [spawnFood, syncGrid])
 
   const queueDir = useCallback((dx: number, dy: number) => {
-    const cur = dirRef.current
-    if (cur.x === -dx && cur.y === -dy) return
-    nextDirRef.current = { x: dx, y: dy }
+    const queue = dirQueueRef.current
+    const lastPlanned = queue.length > 0 ? queue[queue.length - 1] : dirRef.current
+    if (lastPlanned.x === dx && lastPlanned.y === dy) return
+    if (lastPlanned.x === -dx && lastPlanned.y === -dy) return
+    if (queue.length < 2) {
+      queue.push({ x: dx, y: dy })
+    } else {
+      queue[1] = { x: dx, y: dy }
+    }
   }, [])
 
   const drawFrame = useCallback(() => {
@@ -111,82 +113,127 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
     ctx.fillStyle = palette.bg
     ctx.fillRect(0, 0, width, height)
 
-    // Subtle full-bleed ambient terrain dots (no inner box border!)
-    ctx.fillStyle = `${palette.line}55`
-    for (let x = 1; x < cols; x += 2) {
-      for (let y = 1; y < rows; y += 2) {
-        ctx.beginPath()
-        ctx.arc(x * cw, y * ch, 1.2, 0, Math.PI * 2)
-        ctx.fill()
+    // Subtle botanical checkered stone tiles so movement scale feels crisp
+    for (let x = 0; x < cols; x += 1) {
+      for (let y = 0; y < rows; y += 1) {
+        if ((x + y) % 2 === 0) {
+          ctx.fillStyle = `${palette.surface}66`
+          ctx.fillRect(x * cw, y * ch, cw, ch)
+        }
       }
     }
 
-    // Shaded Apple with soft ground shadow, stem, and twin leaves
+    // Soft perimeter glow frame indicating arena boundaries
+    const borderGrad = ctx.createLinearGradient(0, 0, width, height)
+    borderGrad.addColorStop(0, 'rgba(16, 185, 129, 0.28)')
+    borderGrad.addColorStop(0.5, `${palette.accent}24`)
+    borderGrad.addColorStop(1, 'rgba(16, 185, 129, 0.28)')
+    ctx.strokeStyle = borderGrad
+    ctx.lineWidth = 3
+    ctx.strokeRect(1.5, 1.5, width - 3, height - 3)
+
+    // ── Shaded 3D Apple with shadow, stem, leaf & specular shine ──
     const food = foodRef.current
     const fx = (food.x + 0.5) * cw
     const fy = (food.y + 0.5) * ch
-    const appleR = unit * 0.36
-    const pulse = 1 + Math.sin(t * 5) * 0.06
+    const appleR = unit * 0.4
+    const pulse = 1 + Math.sin(t * 4.5) * 0.055
 
-    ctx.fillStyle = 'rgba(0,0,0,0.22)'
+    // Ambient red glow beneath apple
+    const glow = ctx.createRadialGradient(fx, fy, appleR * 0.2, fx, fy, appleR * 2.1)
+    glow.addColorStop(0, 'rgba(239, 68, 68, 0.3)')
+    glow.addColorStop(1, 'rgba(239, 68, 68, 0)')
+    ctx.fillStyle = glow
     ctx.beginPath()
-    ctx.ellipse(fx, fy + appleR * 0.85, appleR * 0.9, appleR * 0.32, 0, 0, Math.PI * 2)
+    ctx.arc(fx, fy, appleR * 2.1, 0, Math.PI * 2)
     ctx.fill()
 
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)'
+    ctx.beginPath()
+    ctx.ellipse(fx, fy + appleR * 0.85, appleR * 0.85, appleR * 0.3, 0, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Sculpted double-lobed apple silhouette
+    ctx.save()
+    ctx.translate(fx, fy)
+    ctx.scale(pulse, pulse)
     const appleGrad = ctx.createRadialGradient(
-      fx - appleR * 0.3,
-      fy - appleR * 0.3,
+      -appleR * 0.32,
+      -appleR * 0.32,
       appleR * 0.1,
-      fx,
-      fy,
-      appleR * 1.1
+      0,
+      0,
+      appleR * 1.15
     )
-    appleGrad.addColorStop(0, '#ff7b7b')
-    appleGrad.addColorStop(0.55, '#ef4444')
-    appleGrad.addColorStop(1, '#991b1b')
+    appleGrad.addColorStop(0, '#fca5a5')
+    appleGrad.addColorStop(0.35, '#ef4444')
+    appleGrad.addColorStop(0.85, '#b91c1c')
+    appleGrad.addColorStop(1, '#7f1d1d')
     ctx.fillStyle = appleGrad
     ctx.beginPath()
-    ctx.arc(fx, fy, appleR * pulse, 0, Math.PI * 2)
+    ctx.moveTo(0, -appleR * 0.72)
+    ctx.bezierCurveTo(appleR * 0.65, -appleR * 1.12, appleR * 1.18, -appleR * 0.2, appleR * 0.72, appleR * 0.65)
+    ctx.bezierCurveTo(appleR * 0.42, appleR * 1.05, appleR * 0.12, appleR * 0.92, 0, appleR * 0.82)
+    ctx.bezierCurveTo(-appleR * 0.12, appleR * 0.92, -appleR * 0.42, appleR * 1.05, -appleR * 0.72, appleR * 0.65)
+    ctx.bezierCurveTo(-appleR * 1.18, -appleR * 0.2, -appleR * 0.65, -appleR * 1.12, 0, -appleR * 0.72)
+    ctx.closePath()
     ctx.fill()
 
-    // Stem + leaf
-    ctx.strokeStyle = '#78350f'
-    ctx.lineWidth = 2
+    // Specular highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
     ctx.beginPath()
-    ctx.moveTo(fx, fy - appleR * 0.8)
-    ctx.quadraticCurveTo(fx + 2, fy - appleR * 1.25, fx + 4, fy - appleR * 1.3)
+    ctx.ellipse(-appleR * 0.35, -appleR * 0.28, appleR * 0.2, appleR * 0.32, -0.45, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Stem + emerald leaf
+    ctx.strokeStyle = '#78350f'
+    ctx.lineWidth = 2.2
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(0, -appleR * 0.68)
+    ctx.quadraticCurveTo(appleR * 0.12, -appleR * 1.2, appleR * 0.28, -appleR * 1.32)
     ctx.stroke()
 
     ctx.fillStyle = '#22c55e'
     ctx.beginPath()
-    ctx.ellipse(
-      fx + appleR * 0.45,
-      fy - appleR * 0.95,
-      appleR * 0.42,
-      appleR * 0.2,
-      -0.5,
-      0,
-      Math.PI * 2
-    )
+    ctx.ellipse(appleR * 0.48, -appleR * 0.98, appleR * 0.42, appleR * 0.19, -0.45, 0, Math.PI * 2)
     ctx.fill()
+    ctx.restore()
 
-    // Timed golden bonus fruit
+    // ── Timed Golden Bonus Fruit with Countdown Ring ──
     if (bonusRef.current) {
       const b = bonusRef.current
       const bx = (b.x + 0.5) * cw
       const by = (b.y + 0.5) * ch
-      ctx.strokeStyle = palette.accent
-      ctx.lineWidth = 2.2
+      const br = unit * 0.34
+      const frac = Math.max(0, b.life / 6)
+
+      const bGlow = ctx.createRadialGradient(bx, by, 2, bx, by, br * 2.4)
+      bGlow.addColorStop(0, 'rgba(251, 191, 36, 0.42)')
+      bGlow.addColorStop(1, 'transparent')
+      ctx.fillStyle = bGlow
       ctx.beginPath()
-      ctx.arc(bx, by, unit * 0.46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (b.life / 6))
+      ctx.arc(bx, by, br * 2.4, 0, Math.PI * 2)
+      ctx.fill()
+
+      ctx.strokeStyle = '#fbbf24'
+      ctx.lineWidth = 2.5
+      ctx.beginPath()
+      ctx.arc(bx, by, unit * 0.48, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac)
       ctx.stroke()
-      ctx.fillStyle = palette.accent
+
+      const orbGrad = ctx.createRadialGradient(bx - 3, by - 3, 1, bx, by, br)
+      orbGrad.addColorStop(0, '#fef08a')
+      orbGrad.addColorStop(0.55, '#f59e0b')
+      orbGrad.addColorStop(1, '#b45309')
+      ctx.fillStyle = orbGrad
       ctx.beginPath()
-      ctx.arc(bx, by, unit * 0.28, 0, Math.PI * 2)
+      ctx.arc(bx, by, br, 0, Math.PI * 2)
       ctx.fill()
     }
 
-    // Smooth sub-cell interpolated spine
+    // ── Smooth Spline-Interpolated Organic Viper Body ──
     const alpha = Math.max(
       0,
       Math.min(1, stepAccRef.current / Math.max(0.02, stepIntervalRef.current))
@@ -195,142 +242,256 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
     const prev = prevSnakeRef.current
 
     if (snake.length > 1) {
-      const pts = snake.map((seg, i) => {
+      // Build base interpolated center points
+      const rawPts = snake.map((seg, i) => {
         const p = prev[i] ?? seg
         const ix = p.x + (seg.x - p.x) * alpha
         const iy = p.y + (seg.y - p.y) * alpha
-        // Natural sinusoidal slither perpendicular to travel
-        const wave = i > 0 && i < snake.length - 1 ? Math.sin(t * 10 - i * 0.75) * (unit * 0.08) : 0
-        const nextSeg = snake[Math.max(0, i - 1)]
-        const dx = nextSeg.x - seg.x
-        const dy = nextSeg.y - seg.y
         return {
-          x: (ix + 0.5) * cw + (dy !== 0 ? wave : 0),
-          y: (iy + 0.5) * ch + (dx !== 0 ? wave : 0)
+          x: (ix + 0.5) * cw,
+          y: (iy + 0.5) * ch
         }
       })
 
-      // 1. Soft 3D ground drop shadow along the snake body
+      // Subdivide with smooth midpoint quadratic interpolation so corners curve organically
+      const densePts: { x: number; y: number; progress: number; angle: number }[] = []
+      const SUBS = 4
+      for (let i = 0; i < rawPts.length - 1; i += 1) {
+        const pPrev = rawPts[Math.max(0, i - 1)]
+        const pCurr = rawPts[i]
+        const pNext = rawPts[i + 1]
+        const pAfter = rawPts[Math.min(rawPts.length - 1, i + 2)]
+
+        const m0x = i === 0 ? pCurr.x : (pPrev.x + pCurr.x) / 2
+        const m0y = i === 0 ? pCurr.y : (pPrev.y + pCurr.y) / 2
+        const m1x = i === rawPts.length - 2 ? pNext.x : (pCurr.x + pNext.x) / 2
+        const m1y = i === rawPts.length - 2 ? pNext.y : (pCurr.y + pNext.y) / 2
+
+        for (let s = 0; s < SUBS; s += 1) {
+          const u = s / SUBS
+          const inv = 1 - u
+          const x = inv * inv * m0x + 2 * inv * u * pCurr.x + u * u * m1x
+          const y = inv * inv * m0y + 2 * inv * u * pCurr.y + u * u * m1y
+          const tx = 2 * inv * (pCurr.x - m0x) + 2 * u * (m1x - pCurr.x)
+          const ty = 2 * inv * (pCurr.y - m0y) + 2 * u * (m1y - pCurr.y)
+          const fallbackTx = pCurr.x - pNext.x
+          const fallbackTy = pCurr.y - pNext.y
+          const angle = Math.atan2(
+            Math.hypot(tx, ty) > 0.01 ? -ty : fallbackTy,
+            Math.hypot(tx, ty) > 0.01 ? -tx : fallbackTx
+          )
+          const frac = (i + u) / (rawPts.length - 1)
+          // Subtle lateral slither ripple along mid-body
+          const waveStrength = Math.sin(frac * Math.PI) * unit * 0.09
+          const slither = Math.sin(t * 9.5 - frac * snake.length * 0.85) * waveStrength
+          const nx = -Math.sin(angle)
+          const ny = Math.cos(angle)
+          densePts.push({
+            x: x + nx * slither,
+            y: y + ny * slither,
+            progress: 1 - frac,
+            angle
+          })
+        }
+        // Keep compiler happy with pAfter unused
+        void pAfter
+      }
+      const tailRaw = rawPts[rawPts.length - 1]
+      const tailPrev = rawPts[rawPts.length - 2]
+      densePts.push({
+        x: tailRaw.x,
+        y: tailRaw.y,
+        progress: 0,
+        angle: Math.atan2(tailPrev.y - tailRaw.y, tailPrev.x - tailRaw.x)
+      })
+
+      const radiusAt = (progress: number) => {
+        // Taper gracefully toward the tail, slightly fuller behind the neck
+        const swallowBulge =
+          eatPulseRef.current > 0
+            ? Math.exp(-Math.pow((progress - (1 - eatPulseRef.current)) * 7, 2)) * unit * 0.12
+            : 0
+        const neckPinch = progress > 0.9 ? 1 - (progress - 0.9) * 1.4 : 1
+        return unit * (0.1 + 0.34 * Math.pow(progress, 0.58)) * neckPinch + swallowBulge
+      }
+
+      // 1. Soft 3D ground drop shadow along spline
       ctx.save()
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)'
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-      for (let i = pts.length - 1; i >= 1; i -= 1) {
-        const progress = 1 - i / pts.length
-        const r = unit * (0.14 + 0.28 * Math.pow(progress, 0.65))
-        ctx.lineWidth = r * 2
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
+      for (let i = densePts.length - 1; i >= 0; i -= 1) {
+        const pt = densePts[i]
+        const r = radiusAt(pt.progress)
         ctx.beginPath()
-        ctx.moveTo(pts[i].x, pts[i].y + 5)
-        ctx.lineTo(pts[i - 1].x, pts[i - 1].y + 5)
-        ctx.stroke()
+        ctx.arc(pt.x, pt.y + 5.5, r * 1.04, 0, Math.PI * 2)
+        ctx.fill()
       }
       ctx.restore()
 
-      // 2. Smooth tapered organic body (outer dark-jade contour + bright emerald fill + dorsal scales)
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-      for (let i = pts.length - 1; i >= 1; i -= 1) {
-        const p1 = pts[i]
-        const p2 = pts[i - 1]
-        const progress = 1 - i / pts.length
-        const radius = unit * (0.12 + 0.3 * Math.pow(progress, 0.6))
-
-        // Deep forest contour
-        ctx.strokeStyle = '#064e3b'
-        ctx.lineWidth = radius * 2 + 3
+      // 2. Dark deep-forest belly / outline pass
+      for (let i = densePts.length - 1; i >= 0; i -= 1) {
+        const pt = densePts[i]
+        const r = radiusAt(pt.progress)
+        ctx.fillStyle = '#052e16'
         ctx.beginPath()
-        ctx.moveTo(p1.x, p1.y)
-        ctx.lineTo(p2.x, p2.y)
-        ctx.stroke()
+        ctx.arc(pt.x, pt.y, r + 2.2, 0, Math.PI * 2)
+        ctx.fill()
+      }
 
-        // Vibrant emerald body
-        ctx.strokeStyle = '#10b981'
-        ctx.lineWidth = radius * 2
+      // 3. Cylindrical emerald-to-jade shaded body pass
+      for (let i = densePts.length - 1; i >= 0; i -= 1) {
+        const pt = densePts[i]
+        const r = radiusAt(pt.progress)
+        const grad = ctx.createRadialGradient(
+          pt.x - r * 0.28,
+          pt.y - r * 0.28,
+          r * 0.1,
+          pt.x,
+          pt.y,
+          r * 1.05
+        )
+        grad.addColorStop(0, '#6ee7b7')
+        grad.addColorStop(0.45, '#10b981')
+        grad.addColorStop(1, '#047857')
+        ctx.fillStyle = grad
         ctx.beginPath()
-        ctx.moveTo(p1.x, p1.y)
-        ctx.lineTo(p2.x, p2.y)
-        ctx.stroke()
+        ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2)
+        ctx.fill()
+      }
 
-        // Glossy top dorsal ridge highlight + diamond scale chevron
-        const mx = (p1.x + p2.x) / 2
-        const my = (p1.y + p2.y) / 2
-        const segAngle = Math.atan2(p2.y - p1.y, p2.x - p1.x)
+      // 4. Crisp dorsal diamond viper markings + wet highlight ridge
+      for (let i = densePts.length - 3; i >= 2; i -= 3) {
+        const pt = densePts[i]
+        const r = radiusAt(pt.progress)
+        if (r < 3.5) continue
         ctx.save()
-        ctx.translate(mx, my)
-        ctx.rotate(segAngle)
-        ctx.fillStyle = i % 2 === 0 ? '#047857' : '#34d399'
+        ctx.translate(pt.x, pt.y)
+        ctx.rotate(pt.angle)
+
+        // Deep jade chevron diamond
+        ctx.fillStyle = '#064e3b'
         ctx.beginPath()
-        ctx.moveTo(radius * 0.55, 0)
-        ctx.lineTo(0, -radius * 0.45)
-        ctx.lineTo(-radius * 0.55, 0)
-        ctx.lineTo(0, radius * 0.45)
+        ctx.moveTo(r * 0.72, 0)
+        ctx.lineTo(0, -r * 0.56)
+        ctx.lineTo(-r * 0.72, 0)
+        ctx.lineTo(0, r * 0.56)
+        ctx.closePath()
+        ctx.fill()
+
+        // Inner golden-lime scale core
+        ctx.fillStyle = i % 6 === 0 ? '#a7f3d0' : '#34d399'
+        ctx.beginPath()
+        ctx.moveTo(r * 0.36, 0)
+        ctx.lineTo(0, -r * 0.26)
+        ctx.lineTo(-r * 0.36, 0)
+        ctx.lineTo(0, r * 0.26)
         ctx.closePath()
         ctx.fill()
         ctx.restore()
       }
 
-      // 3. Sculpted Viper Head with flared cheeks, nostrils, glowing slit eyes & flicking forked tongue
-      const head = pts[0]
-      const neck = pts[1]
-      const angle = Math.atan2(head.y - neck.y, head.x - neck.x)
-      const hr = unit * 0.52
+      // 5. Sculpted Viper Head with contoured cheeks, eye-tracking amber slit pupils & flicking tongue
+      const head = rawPts[0]
+      const neck = rawPts[1]
+      const headAngle = Math.atan2(head.y - neck.y, head.x - neck.x)
+      const hr = unit * 0.58
       const distToFood = Math.hypot(head.x - fx, head.y - fy)
 
       ctx.save()
       ctx.translate(head.x, head.y)
-      ctx.rotate(angle)
+      ctx.rotate(headAngle)
 
-      // Flicking forked crimson tongue
-      if (distToFood < unit * 6 || Math.sin(t * 6.5) > 0.6) {
-        const len = hr * 1.15 + 5 + Math.sin(t * 30) * 3
+      // Flicking forked crimson tongue (extends faster when hunting close to apple)
+      const tongueCycle = Math.sin(t * (distToFood < unit * 5 ? 11 : 5.5))
+      if (distToFood < unit * 5.5 || tongueCycle > 0.45) {
+        const ext = Math.max(0.25, (tongueCycle + 1) / 2)
+        const len = hr * (0.95 + 0.55 * ext)
         ctx.strokeStyle = '#ef4444'
-        ctx.lineWidth = 2
+        ctx.lineWidth = 2.1
+        ctx.lineCap = 'round'
         ctx.beginPath()
-        ctx.moveTo(hr * 0.9, 0)
+        ctx.moveTo(hr * 0.88, 0)
         ctx.lineTo(len, 0)
-        ctx.lineTo(len + 5, -3.5)
+        ctx.lineTo(len + 5.5, -3.6)
         ctx.moveTo(len, 0)
-        ctx.lineTo(len + 5, 3.5)
+        ctx.lineTo(len + 5.5, 3.6)
         ctx.stroke()
       }
 
-      // Pear-shaped viper skull
-      const headGrad = ctx.createRadialGradient(hr * 0.2, 0, hr * 0.1, 0, 0, hr * 1.2)
-      headGrad.addColorStop(0, '#34d399')
-      headGrad.addColorStop(0.65, '#059669')
-      headGrad.addColorStop(1, '#064e3b')
-      ctx.fillStyle = headGrad
-      ctx.strokeStyle = '#064e3b'
-      ctx.lineWidth = 1.8
+      // Head shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)'
       ctx.beginPath()
-      ctx.moveTo(hr * 1.18, 0)
-      ctx.bezierCurveTo(hr * 0.95, -hr * 0.65, hr * 0.1, -hr * 0.98, -hr * 0.62, -hr * 0.82)
-      ctx.quadraticCurveTo(-hr * 1.0, 0, -hr * 0.62, hr * 0.82)
-      ctx.bezierCurveTo(hr * 0.1, hr * 0.98, hr * 0.95, hr * 0.65, hr * 1.18, 0)
+      ctx.ellipse(-2, 4, hr * 1.12, hr * 0.82, 0, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Sculpted arrowhead viper skull
+      const skullGrad = ctx.createRadialGradient(hr * 0.15, -hr * 0.2, hr * 0.1, 0, 0, hr * 1.25)
+      skullGrad.addColorStop(0, '#6ee7b7')
+      skullGrad.addColorStop(0.5, '#059669')
+      skullGrad.addColorStop(1, '#064e3b')
+      ctx.fillStyle = skullGrad
+      ctx.strokeStyle = '#052e16'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(hr * 1.22, 0)
+      ctx.bezierCurveTo(hr * 0.96, -hr * 0.58, hr * 0.15, -hr * 1.02, -hr * 0.58, -hr * 0.86)
+      ctx.quadraticCurveTo(-hr * 1.02, 0, -hr * 0.58, hr * 0.86)
+      ctx.bezierCurveTo(hr * 0.15, hr * 1.02, hr * 0.96, hr * 0.58, hr * 1.22, 0)
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
 
-      // Subtle nostrils near snout
-      ctx.fillStyle = '#022c22'
+      // Crown diamond crest on forehead
+      ctx.fillStyle = '#064e3b'
       ctx.beginPath()
-      ctx.arc(hr * 0.72, -hr * 0.18, 1.3, 0, Math.PI * 2)
-      ctx.arc(hr * 0.72, hr * 0.18, 1.3, 0, Math.PI * 2)
+      ctx.moveTo(hr * 0.38, 0)
+      ctx.lineTo(-hr * 0.12, -hr * 0.34)
+      ctx.lineTo(-hr * 0.56, 0)
+      ctx.lineTo(-hr * 0.12, hr * 0.34)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = '#34d399'
+      ctx.beginPath()
+      ctx.moveTo(hr * 0.16, 0)
+      ctx.lineTo(-hr * 0.12, -hr * 0.16)
+      ctx.lineTo(-hr * 0.34, 0)
+      ctx.lineTo(-hr * 0.12, hr * 0.16)
+      ctx.closePath()
       ctx.fill()
 
-      // Fierce amber reptile eyes with vertical slit pupils & white glint
+      // Nostrils near snout
+      ctx.fillStyle = '#022c22'
+      ctx.beginPath()
+      ctx.ellipse(hr * 0.8, -hr * 0.18, 1.8, 1.1, 0.3, 0, Math.PI * 2)
+      ctx.ellipse(hr * 0.8, hr * 0.18, 1.8, 1.1, -0.3, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Glowing amber reptile eyes with pupils tracking the apple direction
+      const relFoodAngle = Math.atan2(fy - head.y, fx - head.x) - headAngle
+      const lookX = Math.cos(relFoodAngle) * 1.2
+      const lookY = Math.sin(relFoodAngle) * 0.8
+
       for (const side of [-1, 1]) {
+        const ex = hr * 0.22
+        const ey = side * hr * 0.46
+        // Dark brow socket
+        ctx.fillStyle = '#052e16'
+        ctx.beginPath()
+        ctx.ellipse(ex, ey, 5.4, 3.6, side * 0.26, 0, Math.PI * 2)
+        ctx.fill()
+        // Amber iris
         ctx.fillStyle = '#fbbf24'
         ctx.beginPath()
-        ctx.ellipse(hr * 0.2, side * hr * 0.44, 4.2, 2.9, side * 0.22, 0, Math.PI * 2)
+        ctx.ellipse(ex, ey, 4.4, 2.9, side * 0.26, 0, Math.PI * 2)
         ctx.fill()
+        // Vertical reptile slit pupil
         ctx.fillStyle = '#09090b'
         ctx.beginPath()
-        ctx.ellipse(hr * 0.24, side * hr * 0.44, 1.1, 2.5, 0, 0, Math.PI * 2)
+        ctx.ellipse(ex + lookX, ey + lookY * 0.5, 1.15, 2.5, 0, 0, Math.PI * 2)
         ctx.fill()
+        // White glint
         ctx.fillStyle = '#ffffff'
         ctx.beginPath()
-        ctx.arc(hr * 0.34, side * hr * 0.44 - 0.8, 0.9, 0, Math.PI * 2)
+        ctx.arc(ex + 1.4, ey - 0.9, 1.0, 0, Math.PI * 2)
         ctx.fill()
       }
       ctx.restore()
@@ -339,9 +500,9 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
     // Eat burst particles
     for (const s of sparksRef.current) {
       ctx.fillStyle = s.color
-      ctx.globalAlpha = Math.max(0, s.life * 2)
+      ctx.globalAlpha = Math.max(0, s.life * 2.1)
       ctx.beginPath()
-      ctx.arc(s.x, s.y, 2.6, 0, Math.PI * 2)
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2)
       ctx.fill()
     }
     ctx.globalAlpha = 1
@@ -362,13 +523,16 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
     },
     onTick: (dt, actions: GameEngineActions) => {
       clockRef.current += dt
+      if (eatPulseRef.current > 0) {
+        eatPulseRef.current = Math.max(0, eatPulseRef.current - dt * 1.4)
+      }
       if (bonusRef.current) {
         bonusRef.current.life -= dt
         if (bonusRef.current.life <= 0) bonusRef.current = null
       }
 
       const level = actions.getMetrics().level
-      const interval = Math.max(0.068, 0.125 - (level - 1) * 0.006)
+      const interval = Math.max(0.068, 0.122 - (level - 1) * 0.0055)
       stepIntervalRef.current = interval
       stepAccRef.current += dt
 
@@ -379,7 +543,9 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
 
       while (stepAccRef.current >= interval) {
         stepAccRef.current -= interval
-        dirRef.current = nextDirRef.current
+        const queued = dirQueueRef.current.shift()
+        if (queued) dirRef.current = queued
+
         const snake = snakeRef.current
         if (!snake.length) break
         prevSnakeRef.current = snake.map((c) => ({ ...c }))
@@ -405,24 +571,27 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
         snakeRef.current = nextSnake
 
         if (ateFood || ateBonus) {
+          eatPulseRef.current = 1
           const sx = (head.x + 0.5) * cw
           const sy = (head.y + 0.5) * ch
-          for (let i = 0; i < 14; i += 1) {
-            const a = (Math.PI * 2 * i) / 14
+          for (let i = 0; i < 16; i += 1) {
+            const a = (Math.PI * 2 * i) / 16 + Math.random() * 0.25
+            const mag = 75 + Math.random() * 75
             sparksRef.current.push({
               x: sx,
               y: sy,
-              vx: Math.cos(a) * 105,
-              vy: Math.sin(a) * 105,
-              life: 0.42,
-              color: ateBonus ? readCanvasPalette().accent : '#ef4444'
+              vx: Math.cos(a) * mag,
+              vy: Math.sin(a) * mag,
+              life: 0.45,
+              size: 2.2 + Math.random() * 1.8,
+              color: ateBonus ? '#fbbf24' : i % 3 === 0 ? '#34d399' : '#ef4444'
             })
           }
           actions.registerHit()
           actions.completeWord(ateBonus ? 'bonus' : 'apple', ateBonus ? 45 : 15)
           if (ateFood) {
             foodRef.current = spawnFood(nextSnake)
-            if (!bonusRef.current && Math.random() < 0.28) {
+            if (!bonusRef.current && Math.random() < 0.3) {
               const spot = spawnFood([...nextSnake, foodRef.current])
               bonusRef.current = { x: spot.x, y: spot.y, life: 6 }
             }

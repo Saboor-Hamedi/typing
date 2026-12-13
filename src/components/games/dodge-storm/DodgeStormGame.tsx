@@ -1,8 +1,10 @@
 /**
- * Nova Dodge — Upgraded 360-degree thruster ship & meteor survival arena.
- * Features a directional triangular starship with exhaust trail particles,
- * spinning 5-point Star Cores that emit a shockwave ring pushing nearby
- * meteors away on capture, and flaming meteor tails.
+ * Nova Dodge — High-craft Canvas 2D space starfighter & meteor survival arena.
+ * Features a 2-layer parallax starfield + nebula glow, sculpted twin-wing
+ * interceptor starfighter with cockpit glass, energy shield halo, dual plasma
+ * engines & Spacebar hyper-dash, rotating jagged molten asteroids with crater
+ * detail & fiery comet tails, and radiant orbital Star Cores that blast radial
+ * shockwaves clearing nearby hazards.
  */
 
 import { useCallback, useEffect, useRef } from 'react'
@@ -10,18 +12,25 @@ import { fitCanvasToContainer, readCanvasPalette, useGameEngine } from '../../..
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
-interface Meteor {
+interface Asteroid {
   x: number
   y: number
   vx: number
   vy: number
   r: number
+  rot: number
+  vrot: number
+  vertices: number[]
 }
 
 interface ThrusterSpark {
   x: number
   y: number
+  vx: number
+  vy: number
   life: number
+  size: number
+  color: string
 }
 
 interface Shockwave {
@@ -31,24 +40,56 @@ interface Shockwave {
   life: number
 }
 
+const STARFIELD = Array.from({ length: 64 }, (_, i) => ({
+  x: ((i * 73.13) % 100) / 100,
+  y: ((i * 41.77) % 100) / 100,
+  size: i % 5 === 0 ? 2.1 : i % 2 === 0 ? 1.3 : 0.9,
+  twinkle: i * 0.9,
+  layer: i % 3 === 0 ? 1 : 0.45
+}))
+
+function createAsteroidVertices(sides = 9): number[] {
+  return Array.from({ length: sides }, (_, idx) => {
+    const jitter = 0.72 + ((Math.sin(idx * 3.7 + Math.random() * 6) + 1) * 0.5) * 0.42
+    return jitter
+  })
+}
+
 export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('dodge-storm')
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const playerRef = useRef({ x: 400, y: 240, angle: -Math.PI / 2 })
+  const playerRef = useRef({ x: 400, y: 240, vx: 0, vy: 0, angle: -Math.PI / 2 })
   const keysRef = useRef({ up: false, down: false, left: false, right: false })
-  const meteorsRef = useRef<Meteor[]>([])
+  const asteroidsRef = useRef<Asteroid[]>([])
   const trailRef = useRef<ThrusterSpark[]>([])
   const wavesRef = useRef<Shockwave[]>([])
   const starRef = useRef({ x: 560, y: 200 })
   const spawnTimerRef = useRef(0)
   const invulnRef = useRef(0)
+  const dashTimerRef = useRef(0)
+  const dashCooldownRef = useRef(0)
   const clockRef = useRef(0)
 
   const placeStar = useCallback((width: number, height: number) => {
-    starRef.current = {
-      x: 64 + Math.random() * Math.max(100, width - 128),
-      y: 64 + Math.random() * Math.max(100, height - 128)
+    const p = playerRef.current
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const sx = 68 + Math.random() * Math.max(100, width - 136)
+      const sy = 68 + Math.random() * Math.max(100, height - 136)
+      if (Math.hypot(sx - p.x, sy - p.y) > 130) {
+        starRef.current = { x: sx, y: sy }
+        return
+      }
     }
+    starRef.current = { x: width * 0.7, y: height * 0.35 }
+  }, [])
+
+  const triggerDash = useCallback(() => {
+    if (dashCooldownRef.current > 0) return
+    dashTimerRef.current = 0.18
+    dashCooldownRef.current = 1.6
+    invulnRef.current = Math.max(invulnRef.current, 0.24)
+    const p = playerRef.current
+    wavesRef.current.push({ x: p.x, y: p.y, radius: 10, life: 0.45 })
   }, [])
 
   useEffect(() => {
@@ -77,97 +118,266 @@ export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
 
     const palette = readCanvasPalette()
     const t = clockRef.current
+    const p = playerRef.current
     ctx.clearRect(0, 0, width, height)
 
-    // Shockwave rings
+    // Deep cosmos backdrop with subtle atmospheric nebula clouds
+    ctx.fillStyle = palette.bg
+    ctx.fillRect(0, 0, width, height)
+
+    const neb1 = ctx.createRadialGradient(width * 0.24, height * 0.28, 12, width * 0.24, height * 0.28, width * 0.38)
+    neb1.addColorStop(0, `${palette.accent}14`)
+    neb1.addColorStop(1, 'transparent')
+    ctx.fillStyle = neb1
+    ctx.fillRect(0, 0, width, height)
+
+    const neb2 = ctx.createRadialGradient(width * 0.78, height * 0.72, 12, width * 0.78, height * 0.72, width * 0.36)
+    neb2.addColorStop(0, `${palette.error}10`)
+    neb2.addColorStop(1, 'transparent')
+    ctx.fillStyle = neb2
+    ctx.fillRect(0, 0, width, height)
+
+    // Twinkling parallax starfield
+    for (const s of STARFIELD) {
+      const sx = (s.x * width - (p.x - width / 2) * 0.03 * s.layer + width) % width
+      const sy = (s.y * height - (p.y - height / 2) * 0.03 * s.layer + height) % height
+      const twinkle = 0.35 + Math.sin(t * 2.4 + s.twinkle) * 0.3
+      ctx.fillStyle = palette.text
+      ctx.globalAlpha = Math.max(0.12, twinkle)
+      ctx.beginPath()
+      ctx.arc(sx, sy, s.size, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+
+    // Radial plasma shockwave rings
     for (const w of wavesRef.current) {
       ctx.strokeStyle = palette.accent
       ctx.globalAlpha = Math.max(0, w.life)
-      ctx.lineWidth = 2.5
+      ctx.lineWidth = 3
       ctx.beginPath()
       ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2)
+      ctx.stroke()
+
+      ctx.strokeStyle = '#ffffff'
+      ctx.globalAlpha = Math.max(0, w.life * 0.5)
+      ctx.lineWidth = 1.2
+      ctx.beginPath()
+      ctx.arc(w.x, w.y, Math.max(4, w.radius - 6), 0, Math.PI * 2)
       ctx.stroke()
     }
     ctx.globalAlpha = 1
 
-    // Spinning 5-point Star Core
+    // ── Radiant Orbital Star Core ──
     const star = starRef.current
     ctx.save()
     ctx.translate(star.x, star.y)
-    ctx.rotate(t * 2.4)
-    ctx.fillStyle = `${palette.accent}25`
+
+    const starHalo = ctx.createRadialGradient(0, 0, 3, 0, 0, 34)
+    starHalo.addColorStop(0, `${palette.accent}55`)
+    starHalo.addColorStop(1, 'transparent')
+    ctx.fillStyle = starHalo
     ctx.beginPath()
-    ctx.arc(0, 0, 18 + Math.sin(t * 6) * 3, 0, Math.PI * 2)
+    ctx.arc(0, 0, 34, 0, Math.PI * 2)
     ctx.fill()
 
+    // Counter-rotating orbital telemetry rings
+    ctx.strokeStyle = `${palette.accent}88`
+    ctx.lineWidth = 1.4
+    ctx.save()
+    ctx.rotate(t * 2.2)
+    ctx.beginPath()
+    ctx.ellipse(0, 0, 19, 8.5, 0.4, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+
+    ctx.save()
+    ctx.rotate(-t * 1.8)
+    ctx.beginPath()
+    ctx.ellipse(0, 0, 19, 8.5, -0.4, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+
+    // Glowing crystal star core
+    ctx.rotate(t * 2.5)
     ctx.fillStyle = palette.accent
     ctx.beginPath()
-    for (let i = 0; i < 10; i += 1) {
-      const r = i % 2 === 0 ? 10 : 4.5
-      const a = (Math.PI * i) / 5
+    for (let i = 0; i < 8; i += 1) {
+      const r = i % 2 === 0 ? 11.5 : 4.6
+      const a = (Math.PI * i) / 4
       if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r)
       else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r)
     }
     ctx.closePath()
     ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.arc(0, 0, 3.6, 0, Math.PI * 2)
+    ctx.fill()
     ctx.restore()
 
-    // Flaming meteors with velocity tails
-    for (const m of meteorsRef.current) {
+    // ── Jagged Rotating Molten Asteroids with Fiery Comet Tails ──
+    for (const m of asteroidsRef.current) {
       const spd = Math.hypot(m.vx, m.vy) || 1
-      const tx = m.x - (m.vx / spd) * m.r * 2.4
-      const ty = m.y - (m.vy / spd) * m.r * 2.4
-      ctx.strokeStyle = `${palette.error}55`
-      ctx.lineWidth = m.r * 1.2
-      ctx.lineCap = 'round'
-      ctx.beginPath()
-      ctx.moveTo(m.x, m.y)
-      ctx.lineTo(tx, ty)
-      ctx.stroke()
+      const ux = m.vx / spd
+      const uy = m.vy / spd
+      const tailLen = m.r * 3.4
 
-      ctx.fillStyle = palette.error
+      // Fiery reentry plasma tail
+      const tailGrad = ctx.createLinearGradient(m.x, m.y, m.x - ux * tailLen, m.y - uy * tailLen)
+      tailGrad.addColorStop(0, 'rgba(251, 146, 60, 0.72)')
+      tailGrad.addColorStop(0.45, 'rgba(239, 68, 68, 0.36)')
+      tailGrad.addColorStop(1, 'rgba(239, 68, 68, 0)')
+      ctx.fillStyle = tailGrad
+      const nx = -uy
+      const ny = ux
       ctx.beginPath()
-      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2)
-      ctx.fill()
-    }
-
-    // Ship thruster trail
-    for (const tr of trailRef.current) {
-      ctx.fillStyle = palette.accent
-      ctx.globalAlpha = Math.max(0, tr.life * 1.4)
-      ctx.beginPath()
-      ctx.arc(tr.x, tr.y, 3.2 * tr.life, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.globalAlpha = 1
-
-    // Directional starship
-    const p = playerRef.current
-    const blinkOff = invulnRef.current > 0 && Math.floor(t * 18) % 2 === 0
-    if (!blinkOff) {
-      ctx.save()
-      ctx.translate(p.x, p.y)
-      ctx.rotate(p.angle)
-      ctx.fillStyle = palette.accent
-      ctx.beginPath()
-      ctx.moveTo(15, 0)
-      ctx.lineTo(-11, -10)
-      ctx.lineTo(-6, 0)
-      ctx.lineTo(-11, 10)
+      ctx.moveTo(m.x + nx * m.r * 0.85, m.y + ny * m.r * 0.85)
+      ctx.lineTo(m.x - ux * tailLen, m.y - uy * tailLen)
+      ctx.lineTo(m.x - nx * m.r * 0.85, m.y - ny * m.r * 0.85)
       ctx.closePath()
       ctx.fill()
 
-      ctx.fillStyle = palette.bg
+      // Jagged rocky asteroid hull
+      ctx.save()
+      ctx.translate(m.x, m.y)
+      ctx.rotate(m.rot)
+      const rockGrad = ctx.createRadialGradient(-m.r * 0.3, -m.r * 0.3, m.r * 0.1, 0, 0, m.r * 1.15)
+      rockGrad.addColorStop(0, '#94a3b8')
+      rockGrad.addColorStop(0.55, '#475569')
+      rockGrad.addColorStop(1, '#1e293b')
+      ctx.fillStyle = rockGrad
+      ctx.strokeStyle = '#f97316'
+      ctx.lineWidth = 1.6
       ctx.beginPath()
-      ctx.arc(2, 0, 3, 0, Math.PI * 2)
+      m.vertices.forEach((mult, idx) => {
+        const a = (Math.PI * 2 * idx) / m.vertices.length
+        const vx = Math.cos(a) * m.r * mult
+        const vy = Math.sin(a) * m.r * mult
+        if (idx === 0) ctx.moveTo(vx, vy)
+        else ctx.lineTo(vx, vy)
+      })
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+
+      // Surface craters
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)'
+      ctx.beginPath()
+      ctx.arc(-m.r * 0.25, -m.r * 0.15, m.r * 0.24, 0, Math.PI * 2)
+      ctx.arc(m.r * 0.28, m.r * 0.22, m.r * 0.17, 0, Math.PI * 2)
       ctx.fill()
       ctx.restore()
     }
 
+    // Ship plasma thruster & explosion sparks
+    for (const tr of trailRef.current) {
+      ctx.fillStyle = tr.color
+      ctx.globalAlpha = Math.max(0, tr.life * 1.7)
+      ctx.beginPath()
+      ctx.arc(tr.x, tr.y, tr.size * tr.life, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+
+    // ── Sculpted Twin-Wing Interceptor Starfighter ──
+    const blinkOff = invulnRef.current > 0 && dashTimerRef.current <= 0 && Math.floor(t * 18) % 2 === 0
+    if (!blinkOff) {
+      ctx.save()
+      ctx.translate(p.x, p.y)
+      ctx.rotate(p.angle)
+
+      // Subtle dash shield bubble
+      if (dashTimerRef.current > 0) {
+        ctx.strokeStyle = palette.accent
+        ctx.fillStyle = `${palette.accent}22`
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(0, 0, 24, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+      }
+
+      // Dual engine plasma plumes
+      const thrusting = Math.hypot(p.vx, p.vy) > 30 || dashTimerRef.current > 0
+      const flameLen = (thrusting ? 14 : 6) + Math.sin(t * 50) * 3.5 + (dashTimerRef.current > 0 ? 10 : 0)
+      for (const wy of [-6.5, 6.5]) {
+        const fGrad = ctx.createLinearGradient(-11, wy, -11 - flameLen, wy)
+        fGrad.addColorStop(0, '#ffffff')
+        fGrad.addColorStop(0.45, palette.accent)
+        fGrad.addColorStop(1, 'transparent')
+        ctx.fillStyle = fGrad
+        ctx.beginPath()
+        ctx.moveTo(-10, wy - 2.6)
+        ctx.lineTo(-10 - flameLen, wy)
+        ctx.lineTo(-10, wy + 2.6)
+        ctx.closePath()
+        ctx.fill()
+      }
+
+      // Swept metallic twin wings
+      ctx.fillStyle = '#334155'
+      ctx.strokeStyle = palette.accent
+      ctx.lineWidth = 1.2
+      ctx.beginPath()
+      ctx.moveTo(8, 0)
+      ctx.lineTo(-8, -17)
+      ctx.lineTo(-14, -14)
+      ctx.lineTo(-9, -4)
+      ctx.lineTo(-9, 4)
+      ctx.lineTo(-14, 14)
+      ctx.lineTo(-8, 17)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+
+      // Wingtip accent stripes
+      ctx.fillStyle = palette.accent
+      ctx.fillRect(-11, -15, 4, 2.5)
+      ctx.fillRect(-11, 12.5, 4, 2.5)
+
+      // Sleek forward fuselage
+      const hullGrad = ctx.createLinearGradient(-12, 0, 19, 0)
+      hullGrad.addColorStop(0, '#475569')
+      hullGrad.addColorStop(0.6, '#e2e8f0')
+      hullGrad.addColorStop(1, '#ffffff')
+      ctx.fillStyle = hullGrad
+      ctx.beginPath()
+      ctx.moveTo(20, 0)
+      ctx.quadraticCurveTo(8, -7, -11, -6.5)
+      ctx.lineTo(-13, 0)
+      ctx.lineTo(-11, 6.5)
+      ctx.quadraticCurveTo(8, 7, 20, 0)
+      ctx.closePath()
+      ctx.fill()
+
+      // Tinted cyan-accent glass cockpit canopy
+      ctx.fillStyle = '#0f172a'
+      ctx.beginPath()
+      ctx.ellipse(3.5, 0, 6.5, 3.2, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = palette.accent
+      ctx.beginPath()
+      ctx.ellipse(4.2, -0.7, 4.4, 1.4, 0, 0, Math.PI * 2)
+      ctx.fill()
+
+      ctx.restore()
+    }
+
+    // Subtle HUD cue (with dash cooldown indicator)
     ctx.font = '600 10px "JetBrains Mono Variable", monospace'
     ctx.textAlign = 'left'
     ctx.fillStyle = palette.sub
-    ctx.fillText('ARROWS / WASD · COLLECT STAR CORES TO PULSE SHOCKWAVES', 22, 28)
+    ctx.fillText('WASD / ARROWS · SPACE TO HYPER-DASH', 20, 26)
+
+    const dashReady = dashCooldownRef.current <= 0
+    ctx.textAlign = 'right'
+    ctx.fillStyle = dashReady ? palette.accent : palette.sub
+    ctx.fillText(
+      dashReady ? 'DASH READY' : `DASH ${dashCooldownRef.current.toFixed(1)}s`,
+      width - 20,
+      26
+    )
   }, [])
 
   const engine = useGameEngine({
@@ -175,14 +385,16 @@ export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
     initialLives: 3,
     onReset: () => {
       const rect = canvasRef.current?.getBoundingClientRect()
-      const w = rect?.width ?? 800
-      const h = rect?.height ?? 460
-      playerRef.current = { x: w / 2, y: h / 2, angle: -Math.PI / 2 }
-      meteorsRef.current = []
+      const w = rect?.width ?? 820
+      const h = rect?.height ?? 480
+      playerRef.current = { x: w / 2, y: h / 2, vx: 0, vy: 0, angle: -Math.PI / 2 }
+      asteroidsRef.current = []
       trailRef.current = []
       wavesRef.current = []
       spawnTimerRef.current = 0
       invulnRef.current = 0
+      dashTimerRef.current = 0
+      dashCooldownRef.current = 0
       clockRef.current = 0
       placeStar(w, h)
       drawFrame()
@@ -190,17 +402,27 @@ export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
     onStart: () => {
       const rect = canvasRef.current?.getBoundingClientRect()
       if (rect) {
-        playerRef.current = { x: rect.width / 2, y: rect.height / 2, angle: -Math.PI / 2 }
+        playerRef.current = {
+          x: rect.width / 2,
+          y: rect.height / 2,
+          vx: 0,
+          vy: 0,
+          angle: -Math.PI / 2
+        }
         placeStar(rect.width, rect.height)
       }
     },
     onTick: (dt, actions) => {
       clockRef.current += dt
       invulnRef.current = Math.max(0, invulnRef.current - dt)
+      dashTimerRef.current = Math.max(0, dashTimerRef.current - dt)
+      dashCooldownRef.current = Math.max(0, dashCooldownRef.current - dt)
+
       const rect = canvasRef.current?.getBoundingClientRect()
-      const width = rect?.width ?? 800
-      const height = rect?.height ?? 460
+      const width = rect?.width ?? 820
+      const height = rect?.height ?? 480
       const level = actions.getMetrics().level
+      const palette = readCanvasPalette()
 
       let dx = 0
       let dy = 0
@@ -208,29 +430,60 @@ export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
       if (keysRef.current.right) dx += 1
       if (keysRef.current.up) dy -= 1
       if (keysRef.current.down) dy += 1
+
       const p = playerRef.current
+      const speed = dashTimerRef.current > 0 ? 640 : 340
       if (dx !== 0 || dy !== 0) {
         const mag = Math.hypot(dx, dy)
-        const speed = 325
-        p.x = Math.max(18, Math.min(width - 18, p.x + (dx / mag) * speed * dt))
-        p.y = Math.max(18, Math.min(height - 18, p.y + (dy / mag) * speed * dt))
-        p.angle = Math.atan2(dy, dx)
+        const targetVx = (dx / mag) * speed
+        const targetVy = (dy / mag) * speed
+        p.vx += (targetVx - p.vx) * Math.min(1, dt * 14)
+        p.vy += (targetVy - p.vy) * Math.min(1, dt * 14)
+        p.angle = Math.atan2(p.vy, p.vx)
+      } else if (dashTimerRef.current > 0) {
+        p.vx = Math.cos(p.angle) * speed
+        p.vy = Math.sin(p.angle) * speed
+      } else {
+        p.vx *= Math.pow(0.08, dt)
+        p.vy *= Math.pow(0.08, dt)
+      }
+
+      p.x = Math.max(22, Math.min(width - 22, p.x + p.vx * dt))
+      p.y = Math.max(22, Math.min(height - 22, p.y + p.vy * dt))
+
+      if (Math.hypot(p.vx, p.vy) > 45) {
         trailRef.current.push({
-          x: p.x - Math.cos(p.angle) * 11,
-          y: p.y - Math.sin(p.angle) * 11,
-          life: 0.45
+          x: p.x - Math.cos(p.angle) * 14 + (Math.random() - 0.5) * 4,
+          y: p.y - Math.sin(p.angle) * 14 + (Math.random() - 0.5) * 4,
+          vx: -Math.cos(p.angle) * 40,
+          vy: -Math.sin(p.angle) * 40,
+          life: 0.42,
+          size: dashTimerRef.current > 0 ? 6 : 4,
+          color: dashTimerRef.current > 0 ? '#ffffff' : palette.accent
         })
       }
 
-      // Capture Star Core -> emit radial shockwave that repels nearby meteors!
+      // Capture Star Core -> plasma shockwave blasts nearby asteroids outward!
       const star = starRef.current
-      if (Math.hypot(p.x - star.x, p.y - star.y) < 25) {
-        wavesRef.current.push({ x: star.x, y: star.y, radius: 14, life: 0.85 })
-        for (const m of meteorsRef.current) {
+      if (Math.hypot(p.x - star.x, p.y - star.y) < 30) {
+        wavesRef.current.push({ x: star.x, y: star.y, radius: 14, life: 0.9 })
+        for (let i = 0; i < 16; i += 1) {
+          const a = (Math.PI * 2 * i) / 16
+          trailRef.current.push({
+            x: star.x,
+            y: star.y,
+            vx: Math.cos(a) * 150,
+            vy: Math.sin(a) * 150,
+            life: 0.5,
+            size: 4.5,
+            color: palette.accent
+          })
+        }
+        for (const m of asteroidsRef.current) {
           const dist = Math.hypot(m.x - star.x, m.y - star.y)
-          if (dist < 190 && dist > 1) {
-            m.vx += ((m.x - star.x) / dist) * 180
-            m.vy += ((m.y - star.y) / dist) * 180
+          if (dist < 220 && dist > 1) {
+            m.vx += ((m.x - star.x) / dist) * 230
+            m.vy += ((m.y - star.y) / dist) * 230
           }
         }
         actions.registerHit()
@@ -238,47 +491,71 @@ export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
         placeStar(width, height)
       }
 
+      // Spawn rotating molten asteroids from arena perimeter
       spawnTimerRef.current -= dt
-      if (spawnTimerRef.current <= 0 && meteorsRef.current.length < 18 + level * 2) {
+      if (spawnTimerRef.current <= 0 && asteroidsRef.current.length < 16 + level * 2) {
         const edge = Math.floor(Math.random() * 4)
-        const mx = edge === 0 ? -12 : edge === 1 ? width + 12 : Math.random() * width
-        const my = edge === 2 ? -12 : edge === 3 ? height + 12 : Math.random() * height
-        const angle = Math.atan2(p.y - my, p.x - mx) + (Math.random() - 0.5) * 0.55
-        const spd = 140 + (level - 1) * 18 + Math.random() * 80
-        meteorsRef.current.push({
+        const mx = edge === 0 ? -18 : edge === 1 ? width + 18 : Math.random() * width
+        const my = edge === 2 ? -18 : edge === 3 ? height + 18 : Math.random() * height
+        const angle = Math.atan2(p.y - my, p.x - mx) + (Math.random() - 0.5) * 0.52
+        const spd = 135 + (level - 1) * 17 + Math.random() * 75
+        asteroidsRef.current.push({
           x: mx,
           y: my,
           vx: Math.cos(angle) * spd,
           vy: Math.sin(angle) * spd,
-          r: 7 + Math.random() * 6
+          r: 10 + Math.random() * 8,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 3.8,
+          vertices: createAsteroidVertices(9)
         })
-        spawnTimerRef.current = Math.max(0.28, 0.72 - (level - 1) * 0.04)
+        spawnTimerRef.current = Math.max(0.3, 0.74 - (level - 1) * 0.04)
       }
 
-      const kept: Meteor[] = []
-      for (const m of meteorsRef.current) {
+      const kept: Asteroid[] = []
+      for (const m of asteroidsRef.current) {
         m.x += m.vx * dt
         m.y += m.vy * dt
-        if (Math.hypot(p.x - m.x, p.y - m.y) < m.r + 11 && invulnRef.current <= 0) {
-          invulnRef.current = 1.2
+        m.rot += m.vrot * dt
+        if (Math.hypot(p.x - m.x, p.y - m.y) < m.r * 0.85 + 12 && invulnRef.current <= 0) {
+          invulnRef.current = 1.25
+          for (let i = 0; i < 14; i += 1) {
+            const a = (Math.PI * 2 * i) / 14
+            trailRef.current.push({
+              x: p.x,
+              y: p.y,
+              vx: Math.cos(a) * 140,
+              vy: Math.sin(a) * 140,
+              life: 0.45,
+              size: 4.5,
+              color: palette.error
+            })
+          }
           actions.loseLife(1)
           continue
         }
-        if (m.x > -40 && m.x < width + 40 && m.y > -40 && m.y < height + 40) kept.push(m)
+        if (m.x > -60 && m.x < width + 60 && m.y > -60 && m.y < height + 60) kept.push(m)
       }
-      meteorsRef.current = kept
+      asteroidsRef.current = kept
 
       trailRef.current = trailRef.current
-        .map((tr) => ({ ...tr, life: tr.life - dt }))
+        .map((tr) => ({
+          ...tr,
+          x: tr.x + tr.vx * dt,
+          y: tr.y + tr.vy * dt,
+          life: tr.life - dt
+        }))
         .filter((tr) => tr.life > 0)
 
       wavesRef.current = wavesRef.current
-        .map((w) => ({ ...w, radius: w.radius + 260 * dt, life: w.life - dt * 1.4 }))
+        .map((w) => ({ ...w, radius: w.radius + 290 * dt, life: w.life - dt * 1.4 }))
         .filter((w) => w.life > 0)
 
       drawFrame()
     },
-    onKey: () => undefined,
+    onKey: (char) => {
+      if (char === ' ') triggerDash()
+    },
     onSpecialKey: () => undefined
   })
 
@@ -287,7 +564,7 @@ export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Steer your starship with Arrow Keys or WASD · capture Star Cores to blast shockwaves"
+      footerHint="Steer your starfighter with WASD / Arrows · press Space to hyper-dash · capture Star Cores"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

@@ -131,6 +131,53 @@ export function toggleFavoriteGame(gameId: GameId): GameHighScore {
   return next
 }
 
+export interface UpdateGameScorePatch {
+  bestScore?: number
+  bestWpm?: number
+  bestCombo?: number
+  bestWords?: number
+  plays?: number
+  isFavorite?: boolean
+}
+
+export function updateGameScore(gameId: GameId, patch: UpdateGameScorePatch): GameHighScore {
+  const store = loadGameScores()
+  const prev = store[gameId] ?? { ...EMPTY_HIGH_SCORE }
+  const next: GameHighScore = {
+    bestScore:
+      patch.bestScore !== undefined
+        ? Math.max(0, Math.round(Number(patch.bestScore) || 0))
+        : prev.bestScore,
+    bestWpm:
+      patch.bestWpm !== undefined
+        ? Math.max(0, Math.min(500, Math.round(Number(patch.bestWpm) || 0)))
+        : prev.bestWpm,
+    bestCombo:
+      patch.bestCombo !== undefined
+        ? Math.max(0, Math.round(Number(patch.bestCombo) || 0))
+        : prev.bestCombo,
+    bestWords:
+      patch.bestWords !== undefined
+        ? Math.max(0, Math.round(Number(patch.bestWords) || 0))
+        : prev.bestWords,
+    plays:
+      patch.plays !== undefined ? Math.max(0, Math.round(Number(patch.plays) || 0)) : prev.plays,
+    isFavorite: patch.isFavorite !== undefined ? Boolean(patch.isFavorite) : prev.isFavorite,
+    updatedAt: new Date().toISOString()
+  }
+  store[gameId] = next
+  writeCache(store)
+  return next
+}
+
+export function resetGameScore(gameId: GameId): GameHighScore {
+  const store = loadGameScores()
+  const empty: GameHighScore = { ...EMPTY_HIGH_SCORE }
+  store[gameId] = empty
+  writeCache(store)
+  return empty
+}
+
 export function clearGameScores(): void {
   try {
     globalThis.localStorage?.removeItem(STORAGE_KEY)

@@ -292,6 +292,69 @@ export async function getHistory(limit = 100): Promise<TestResult[]> {
   return readLocalResults().slice(0, limit)
 }
 
+export interface UpdateResultPatch {
+  wpm?: number
+  raw_wpm?: number
+  accuracy?: number
+  consistency?: number
+  errors?: number
+  duration?: number
+  mode?: string
+  mode_limit?: number
+}
+
+export async function updateResult(
+  id: number,
+  patch: UpdateResultPatch
+): Promise<TestResult | null> {
+  const results = readLocalResults()
+  const index = results.findIndex((item) => item.id === id)
+  if (index === -1) return null
+  const current = results[index]
+  const next: TestResult = {
+    ...current,
+    wpm: patch.wpm !== undefined ? Math.max(0, Math.min(500, Math.round(finiteOr(patch.wpm)))) : current.wpm,
+    raw_wpm:
+      patch.raw_wpm !== undefined
+        ? Math.max(0, Math.min(600, Math.round(finiteOr(patch.raw_wpm))))
+        : current.raw_wpm,
+    accuracy:
+      patch.accuracy !== undefined
+        ? Math.round(Math.max(0, Math.min(100, finiteOr(patch.accuracy))) * 10) / 10
+        : current.accuracy,
+    consistency:
+      patch.consistency !== undefined
+        ? Math.round(Math.max(0, Math.min(100, finiteOr(patch.consistency))) * 10) / 10
+        : current.consistency,
+    errors:
+      patch.errors !== undefined
+        ? Math.max(0, Math.round(finiteOr(patch.errors)))
+        : current.errors,
+    duration:
+      patch.duration !== undefined
+        ? Math.max(1, Math.round(finiteOr(patch.duration)))
+        : current.duration,
+    mode: patch.mode !== undefined && patch.mode.trim() ? patch.mode.trim() : current.mode,
+    mode_limit:
+      patch.mode_limit !== undefined
+        ? Math.max(0, Math.round(finiteOr(patch.mode_limit)))
+        : current.mode_limit
+  }
+
+  if (isTauri()) {
+    try {
+      return await invokeCommand<TestResult>('update_result', { id, patch: next })
+    } catch {
+      // Fallback to local mirror if desktop binary does not expose update_result yet.
+    }
+  }
+
+  const updated = [...results]
+  updated[index] = next
+  writeLocalResults(updated)
+  return next
+}
+
 export async function deleteResult(id: number): Promise<void> {
   if (isTauri()) {
     try {
@@ -444,6 +507,63 @@ export async function saveLevelAttempt(attempt: LevelAttempt): Promise<LevelReco
   saved[String(level)] = next
   localStorage.setItem(LS_LEVELS, JSON.stringify(saved))
   return next
+}
+
+export interface UpdateLevelPatch {
+  best_wpm?: number
+  best_accuracy?: number
+  attempts?: number
+  completed_at?: string | null
+}
+
+export async function updateLevelRecord(
+  level: number,
+  patch: UpdateLevelPatch
+): Promise<LevelRecord> {
+  const num = Math.round(finiteOr(level, -1))
+  if (num < 1 || num > LEVEL_COUNT) {
+    throw new Error(`Invalid level: ${level}`)
+  }
+  const definition = getLevel(num)
+  const saved = readLocalLevels()
+  const prev = saved[String(num)] ?? emptyLevel(num)
+  const next: LevelRecord = {
+    ...prev,
+    level: num,
+    image_name: definition.imageName,
+    best_wpm:
+      patch.best_wpm !== undefined
+        ? Math.max(0, Math.min(500, Math.round(finiteOr(patch.best_wpm))))
+        : prev.best_wpm,
+    best_accuracy:
+      patch.best_accuracy !== undefined
+        ? Math.round(Math.max(0, Math.min(100, finiteOr(patch.best_accuracy))) * 10) / 10
+        : prev.best_accuracy,
+    attempts:
+      patch.attempts !== undefined
+        ? Math.max(0, Math.round(finiteOr(patch.attempts)))
+        : prev.attempts,
+    completed_at: patch.completed_at !== undefined ? patch.completed_at : prev.completed_at,
+    tampered: false
+  }
+  saved[String(num)] = next
+  localStorage.setItem(LS_LEVELS, JSON.stringify(saved))
+  return next
+}
+
+export async function resetLevelRecord(level: number): Promise<LevelRecord> {
+  const num = Math.round(finiteOr(level, -1))
+  if (num < 1 || num > LEVEL_COUNT) {
+    throw new Error(`Invalid level: ${level}`)
+  }
+  const saved = readLocalLevels()
+  delete saved[String(num)]
+  localStorage.setItem(LS_LEVELS, JSON.stringify(saved))
+  return emptyLevel(num)
+}
+
+export async function resetAllLevels(): Promise<void> {
+  localStorage.removeItem(LS_LEVELS)
 }
 
 export async function getSetting(key: string): Promise<string | null> {
@@ -613,6 +733,39 @@ export async function clearKeyStats(): Promise<void> {
   localStorage.removeItem(LS_KEY_STATS)
 }
 
+export async function updateKeyStat(
+  key: string,
+  patch: { hits: number; misses: number }
+): Promise<KeyStatRecord | null> {
+  const cleanKey = key.toLowerCase().slice(0, 1)
+  if (!cleanKey) return null
+  const hits = Math.max(0, Math.round(finiteOr(patch.hits)))
+  const misses = Math.max(0, Math.round(finiteOr(patch.misses)))
+  const map = readLocalKeyStats()
+  if (hits + misses === 0) {
+    delete map[cleanKey]
+    localStorage.setItem(LS_KEY_STATS, JSON.stringify(map))
+    return null
+  }
+  map[cleanKey] = { hits, misses }
+  localStorage.setItem(LS_KEY_STATS, JSON.stringify(map))
+  const total = hits + misses
+  return {
+    key: cleanKey,
+    hits,
+    misses,
+    accuracy: Math.round((hits / total) * 1000) / 10
+  }
+}
+
+export async function deleteKeyStat(key: string): Promise<void> {
+  const cleanKey = key.toLowerCase().slice(0, 1)
+  if (!cleanKey) return
+  const map = readLocalKeyStats()
+  delete map[cleanKey]
+  localStorage.setItem(LS_KEY_STATS, JSON.stringify(map))
+}
+
 /* ── Guided Lesson Progress ─────────────────────────────────────────────────── */
 
 function readLocalLessons(): Record<string, LessonProgressRecord> {
@@ -759,3 +912,95 @@ export async function clearMissedWords(): Promise<void> {
   }
   localStorage.removeItem(LS_MISSED_WORDS)
 }
+
+export async function updateMissedWord(
+  word: string,
+  patch: { word?: string; misses: number }
+): Promise<MissedWordRecord | null> {
+  const originalKey = sanitizeMissedWord(word)
+  if (!originalKey) return null
+  const nextWord = patch.word !== undefined ? sanitizeMissedWord(patch.word) : originalKey
+  if (!nextWord) return null
+  const misses = Math.max(1, Math.round(finiteOr(patch.misses, 1)))
+  const map = readLocalMissedWords()
+  const existing = map[originalKey]
+  if (nextWord !== originalKey) {
+    delete map[originalKey]
+  }
+  const updated: MissedWordRecord = {
+    word: nextWord,
+    misses,
+    last_missed_at: existing?.last_missed_at ?? new Date().toISOString()
+  }
+  map[nextWord] = updated
+  localStorage.setItem(LS_MISSED_WORDS, JSON.stringify(map))
+  return updated
+}
+
+export async function deleteMissedWord(word: string): Promise<void> {
+  const key = sanitizeMissedWord(word) ?? word.trim().toLowerCase()
+  if (!key) return
+  const map = readLocalMissedWords()
+  delete map[key]
+  localStorage.setItem(LS_MISSED_WORDS, JSON.stringify(map))
+}
+
+/* ── Local Data Backup & Restore ────────────────────────────────────────────── */
+
+const BACKUP_KEYS = [
+  LS_RESULTS,
+  LS_SETTINGS,
+  LS_LEVELS,
+  LS_KEY_STATS,
+  LS_LESSONS,
+  LS_MISSED_WORDS,
+  'tz.gameScores.v1'
+] as const
+
+export function exportAllLocalData(): string {
+  const payload: Record<string, unknown> = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    storage: {} as Record<string, unknown>
+  }
+  const storage = payload.storage as Record<string, unknown>
+  for (const key of BACKUP_KEYS) {
+    try {
+      const raw = localStorage.getItem(key)
+      if (raw !== null) storage[key] = JSON.parse(raw)
+    } catch {
+      // skip corrupted entries
+    }
+  }
+  return JSON.stringify(payload, null, 2)
+}
+
+export function importAllLocalData(jsonText: string): { importedKeys: number } {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(jsonText)
+  } catch {
+    throw new Error('Invalid JSON file. Please choose a valid TypingZone backup.')
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Backup file must contain a JSON object.')
+  }
+  const candidate =
+    'storage' in parsed && parsed.storage && typeof parsed.storage === 'object'
+      ? (parsed.storage as Record<string, unknown>)
+      : (parsed as Record<string, unknown>)
+
+  let importedKeys = 0
+  for (const key of BACKUP_KEYS) {
+    if (!(key in candidate)) continue
+    const value = candidate[key]
+    if (value === null || value === undefined) continue
+    localStorage.setItem(key, JSON.stringify(value))
+    importedKeys += 1
+  }
+  if (importedKeys === 0) {
+    throw new Error('No recognized TypingZone data found in this backup.')
+  }
+  return { importedKeys }
+}
+

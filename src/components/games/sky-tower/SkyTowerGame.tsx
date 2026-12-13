@@ -1,8 +1,8 @@
 /**
- * Sky Tower — Animated Canvas 2D skyscraper crane & block stacking game.
- * A swaying crane suspends a glowing floor block above your growing tower.
- * Typing the blueprint word welds the floor cleanly with spark bursts as the
- * camera climbs higher into the sky.
+ * Skyscraper — Animated Canvas 2D crane & tower construction game.
+ * Features drifting sky clouds, an industrial lattice crane boom with trolley &
+ * steel hook suspending each blueprint floor, glowing lit architectural windows,
+ * and welding spark showers as your skyscraper climbs higher.
  */
 
 import { useCallback, useRef } from 'react'
@@ -31,6 +31,11 @@ interface WeldSpark {
 }
 
 const BLOCK_H = 30
+const CLOUDS = [
+  { x: 0.14, y: 0.24, w: 84, spd: 8 },
+  { x: 0.72, y: 0.18, w: 96, spd: 6 },
+  { x: 0.85, y: 0.44, w: 72, spd: 11 }
+]
 
 export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('sky-tower')
@@ -69,22 +74,53 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
     const centerX = width / 2
 
     ctx.clearRect(0, 0, width, height)
+    ctx.fillStyle = palette.bg
+    ctx.fillRect(0, 0, width, height)
+
+    // Drifting ambient sky clouds
+    ctx.fillStyle = `${palette.elevated}88`
+    for (const c of CLOUDS) {
+      const cx = ((c.x * width + t * c.spd) % (width + 140)) - 70
+      const cy = c.y * height
+      ctx.beginPath()
+      ctx.roundRect(cx, cy, c.w, 16, 8)
+      ctx.roundRect(cx + 16, cy - 10, c.w * 0.56, 16, 8)
+      ctx.fill()
+    }
+
+    // Overhead crane lattice girder
+    ctx.fillStyle = palette.elevated
+    ctx.fillRect(0, 0, width, 16)
+    ctx.strokeStyle = palette.line
+    ctx.lineWidth = 1.2
+    for (let x = 0; x < width; x += 28) {
+      ctx.beginPath()
+      ctx.moveTo(x, 0)
+      ctx.lineTo(x + 14, 16)
+      ctx.lineTo(x + 28, 0)
+      ctx.stroke()
+    }
 
     // Altitude indicator on left
     const floors = blocksRef.current.length
     ctx.font = '700 20px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = palette.accent
     ctx.textAlign = 'left'
-    ctx.fillText(`F${floors}`, 24, 40)
+    ctx.fillText(`F${floors}`, 24, 48)
     ctx.font = '600 10px "Inter Variable", sans-serif'
     ctx.fillStyle = palette.sub
-    ctx.fillText(`${floors * 4}M HEIGHT`, 24, 56)
+    ctx.fillText(`${floors * 4}M HEIGHT`, 24, 64)
 
-    // Ground foundation
+    // Concrete foundation pedestal
     ctx.fillStyle = palette.elevated
-    ctx.fillRect(centerX - 110, baseY, 220, 14)
+    ctx.strokeStyle = palette.line
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.roundRect(centerX - 118, baseY, 236, 18, 4)
+    ctx.fill()
+    ctx.stroke()
 
-    // Show up to the top 8 stacked floors so camera climbs smoothly
+    // Stacked architectural skyscraper floors
     const visible = blocksRef.current.slice(-8)
     ctx.font = '600 11px "JetBrains Mono Variable", monospace'
     ctx.textAlign = 'center'
@@ -93,42 +129,56 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
     visible.forEach((blk, idx) => {
       const y = baseY - (idx + 1) * (BLOCK_H + 3)
       const x = centerX + blk.offsetX - blk.width / 2
-      ctx.fillStyle = palette.surface
-      ctx.strokeStyle = idx === visible.length - 1 ? palette.accent : palette.line
-      ctx.lineWidth = idx === visible.length - 1 ? 1.8 : 1.2
+      const isTop = idx === visible.length - 1
+
+      const floorGrad = ctx.createLinearGradient(x, y, x + blk.width, y)
+      floorGrad.addColorStop(0, palette.elevated)
+      floorGrad.addColorStop(0.5, palette.surface)
+      floorGrad.addColorStop(1, palette.elevated)
+      ctx.fillStyle = floorGrad
+      ctx.strokeStyle = isTop ? palette.accent : palette.line
+      ctx.lineWidth = isTop ? 1.8 : 1.2
       ctx.beginPath()
-      ctx.roundRect(x, y, blk.width, BLOCK_H, 6)
+      ctx.roundRect(x, y, blk.width, BLOCK_H, 5)
       ctx.fill()
       ctx.stroke()
 
-      // Subtle architectural window slots
-      ctx.fillStyle = `${palette.accent}35`
+      // Lit glass window grid
       for (let wx = x + 10; wx < x + blk.width - 14; wx += 18) {
-        ctx.fillRect(wx, y + 6, 8, 5)
+        ctx.fillStyle = (wx + blk.floor * 7) % 3 === 0 ? `${palette.accent}55` : `${palette.accent}24`
+        ctx.fillRect(wx, y + 5, 9, 6)
       }
 
-      ctx.fillStyle = palette.sub
-      ctx.fillText(blk.label, centerX + blk.offsetX, y + 20)
+      ctx.fillStyle = isTop ? palette.text : palette.sub
+      ctx.fillText(blk.label, centerX + blk.offsetX, y + 21)
     })
 
-    // Swaying crane cable & suspended block
+    // Swaying crane trolley, twin cables, steel hook & suspended blueprint floor
     const word = wordRef.current
     if (word) {
       const sway = Math.sin(t * 2.4) * 32
       const craneX = centerX + sway
-      const blockY = 86
+      const blockY = 98
 
-      // Crane beam & cable
-      ctx.strokeStyle = palette.line
-      ctx.lineWidth = 2
+      // Moving crane trolley on top beam
+      ctx.fillStyle = palette.accent
       ctx.beginPath()
-      ctx.moveTo(centerX, 0)
-      ctx.lineTo(craneX, blockY - 22)
+      ctx.roundRect(craneX - 16, 10, 32, 10, 3)
+      ctx.fill()
+
+      // Twin steel cables
+      ctx.strokeStyle = palette.sub
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      ctx.moveTo(craneX - 8, 20)
+      ctx.lineTo(craneX - 24, blockY - 22)
+      ctx.moveTo(craneX + 8, 20)
+      ctx.lineTo(craneX + 24, blockY - 22)
       ctx.stroke()
 
       ctx.font = '600 19px "JetBrains Mono Variable", monospace'
       const tw = ctx.measureText(word).width
-      const bw = Math.max(150, tw + 38)
+      const bw = Math.max(156, tw + 42)
       const bx = craneX - bw / 2
       const ratio = Math.max(0, craneTimerRef.current / Math.max(0.1, craneMaxRef.current))
 
@@ -136,7 +186,7 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       ctx.strokeStyle = ratio < 0.3 ? palette.error : palette.accent
       ctx.lineWidth = 2
       ctx.beginPath()
-      ctx.roundRect(bx, blockY - 22, bw, 46, 10)
+      ctx.roundRect(bx, blockY - 22, bw, 46, 8)
       ctx.fill()
       ctx.stroke()
 
@@ -219,23 +269,22 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
         const floorNum = blocksRef.current.length + 1
         blocksRef.current.push({
           floor: floorNum,
-          width: Math.max(116, 172 - Math.min(48, floorNum * 1.5)),
+          width: Math.max(116, 176 - Math.min(48, floorNum * 1.5)),
           offsetX: sway,
           label: current
         })
 
-        // Emit weld sparks at tower top
         const rect = canvasRef.current?.getBoundingClientRect()
         if (rect) {
           const visibleCount = Math.min(8, blocksRef.current.length)
           const weldY = rect.height - 34 - visibleCount * (BLOCK_H + 3)
-          for (let i = 0; i < 14; i += 1) {
+          for (let i = 0; i < 16; i += 1) {
             sparksRef.current.push({
               x: rect.width / 2 + (Math.random() - 0.5) * 90,
               y: weldY,
-              vx: (Math.random() - 0.5) * 140,
-              vy: -60 - Math.random() * 90,
-              life: 0.45
+              vx: (Math.random() - 0.5) * 155,
+              vy: -65 - Math.random() * 95,
+              life: 0.48
             })
           }
         }

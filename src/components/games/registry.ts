@@ -1,5 +1,5 @@
 /**
- * Central metadata registry for all 10 endless offline typing games.
+ * Central metadata registry for all 20 endless offline typing games.
  * Each game lives in its own folder under `src/components/games/<id>/`.
  */
 
@@ -24,10 +24,10 @@ export const GAMES: GameMeta[] = [
     title: 'Viper',
     tagline: 'Slither, grow, and hunt glowing fruit',
     description:
-      'Guide a smooth, slithering viper across the arena with Arrow Keys or WASD. Eat glowing fruit and bonus orbs to grow longer.',
+      'Guide a smooth, slithering viper across the arena with Arrow Keys or WASD. Eat shaded apples and golden bonus orbs to grow longer.',
     rules: [
-      'Use Arrow Keys or WASD to steer across the arena.',
-      'Eat glowing orbs to grow and catch timed crimson bonus cores for +45.',
+      'Use Arrow Keys or WASD to steer smoothly across the arena.',
+      'Eat apples to grow and catch timed golden bonus orbs for +45.',
       'You have 3 shield lives before game over.'
     ],
     accentBadge: 'Arcade'
@@ -35,12 +35,12 @@ export const GAMES: GameMeta[] = [
   {
     id: 'brick-breaker',
     title: 'Brickstorm',
-    tagline: 'Bounce a plasma ball to shatter endless brick walls',
+    tagline: 'Pilot a hover-paddle to shatter armored crystal bricks',
     description:
-      'Classic Arkanoid brick breaker controlled with ← / →, A / D, or your mouse. Angle shots off your paddle to smash armored brick waves.',
+      'Sci-fi Arkanoid brick breaker controlled with ← / →, A / D, or your mouse. Angle plasma shots to fracture armored waves and catch multi-ball & wide capsules.',
     rules: [
-      'Move your paddle with ← / →, A / D, or mouse cursor.',
-      'Hit bricks off the paddle edges to curve sharp angles.',
+      'Move your hover-paddle with ← / →, A / D, or mouse cursor.',
+      'Catch falling WIDE, ×2 BALL, and +50 capsules to dominate waves.',
       'Clear every brick to trigger the next armored wave.'
     ],
     accentBadge: 'Arcade'
@@ -48,13 +48,13 @@ export const GAMES: GameMeta[] = [
   {
     id: 'dodge-storm',
     title: 'Nova Dodge',
-    tagline: '360° meteor survival & star core hunter',
+    tagline: '360° starfighter survival & Star Core hunter',
     description:
-      'Weave through incoming meteor storms in 360° using Arrow Keys or WASD while hunting golden Star Cores for escalating multipliers.',
+      'Pilot a twin-wing interceptor through rotating molten asteroids in 360° using WASD/Arrows and Spacebar hyper-dash while hunting orbital Star Cores.',
     rules: [
-      'Steer freely in 8 directions with Arrow Keys or WASD.',
-      'Collect golden Star Cores to score and push waves higher.',
-      'Avoid crimson meteors — 3 hull hits end the run.'
+      'Steer freely in 360° with Arrow Keys or WASD and press Space to hyper-dash.',
+      'Capture orbital Star Cores to unleash meteor-repelling plasma shockwaves.',
+      'Avoid molten asteroids — 3 hull hits end the run.'
     ],
     accentBadge: 'Survival'
   },

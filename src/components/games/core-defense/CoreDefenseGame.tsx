@@ -1,11 +1,11 @@
 /**
- * Core Defense — 4-directional radial typing defense game.
- * Threats spawn along North, South, East, and West axes and converge on
- * the central core. Typing a threat's starting letter locks on & vaporizes it.
+ * Core Guard — Animated 4-axis tactical radar & plasma turret defense game.
+ * Threats converge from North, South, East, and West toward the orbital reactor
+ * core. Typing a threat's starting letter locks the turret onto that axis and
+ * fires a live plasma laser pulse on every keystroke until vaporized.
  */
 
 import { useCallback, useRef, useState } from 'react'
-import { Shield } from 'lucide-react'
 import { useGameEngine, type GameEngineActions } from '../../../engine'
 import { cn } from '../../../lib/utils'
 import GameShell from '../GameShell'
@@ -18,7 +18,7 @@ interface Threat {
   text: string
   typed: number
   axis: Axis
-  /** Distance from center in percentage units (46 = edge, 8 = core hit). */
+  /** Distance from center in percentage units (44 = edge, 10 = core hit). */
   distance: number
   speed: number
 }
@@ -33,11 +33,27 @@ function threatPosition(axis: Axis, distance: number): { left: string; top: stri
   return { left: `${50 + distance}%`, top: '50%' }
 }
 
+function threatCoords(axis: Axis, distance: number): { x: number; y: number } {
+  if (axis === 'north') return { x: 50, y: 50 - distance }
+  if (axis === 'south') return { x: 50, y: 50 + distance }
+  if (axis === 'west') return { x: 50 - distance, y: 50 }
+  return { x: 50 + distance, y: 50 }
+}
+
+function axisRotation(axis: Axis | null): number {
+  if (axis === 'north') return 0
+  if (axis === 'east') return 90
+  if (axis === 'south') return 180
+  if (axis === 'west') return 270
+  return 0
+}
+
 export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('core-defense')
   const [threats, setThreats] = useState<Threat[]>([])
   const [lockedId, setLockedId] = useState<number | null>(null)
   const [hitFlash, setHitFlash] = useState(false)
+  const [beamTarget, setBeamTarget] = useState<{ x: number; y: number; axis: Axis } | null>(null)
 
   const threatsRef = useRef<Threat[]>([])
   const lockedRef = useRef<number | null>(null)
@@ -49,7 +65,6 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
     const active = threatsRef.current
     if (active.length >= Math.min(6, 3 + Math.floor(level / 2))) return
 
-    // Pick an axis that has the fewest threats near the outer edge
     const outerAxes = new Set(active.filter((t) => t.distance > 34).map((t) => t.axis))
     const openAxes = AXES.filter((axis) => !outerAxes.has(axis))
     const pool = openAxes.length > 0 ? openAxes : AXES
@@ -85,6 +100,7 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       setThreats([])
       setLockedId(null)
       setHitFlash(false)
+      setBeamTarget(null)
     },
     onStart: (actions) => {
       spawnThreat(actions)
@@ -130,7 +146,6 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
         lockedRef.current !== null ? active.find((t) => t.id === lockedRef.current) : undefined
 
       if (!target) {
-        // Lock onto the closest matching threat to protect the core
         const candidates = active
           .filter((t) => t.text[0] === char)
           .sort((a, b) => a.distance - b.distance)
@@ -149,6 +164,10 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       }
 
       actions.registerHit()
+      const coords = threatCoords(target.axis, target.distance)
+      setBeamTarget({ ...coords, axis: target.axis })
+      window.setTimeout(() => setBeamTarget(null), 130)
+
       const nextTyped = target.typed + 1
 
       if (nextTyped >= target.text.length) {
@@ -168,31 +187,75 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
     }
   })
 
+  const lockedThreat = threats.find((t) => t.id === lockedId) ?? null
+  const turretAngle = axisRotation(beamTarget?.axis ?? lockedThreat?.axis ?? null)
+
   return (
     <GameShell
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Defend the reactor core on all 4 axes · type any word's first letter to lock on"
+      footerHint="Defend the reactor core on all 4 axes · type any word's first letter to lock and fire"
     >
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {/* Crosshair axis lines */}
-        <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-line/45" />
-        <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-line/45" />
+        {/* Tactical Radar Rings & Laser Beam SVG Layer */}
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+          aria-hidden="true"
+        >
+          <line x1="0" y1="50" x2="100" y2="50" stroke="var(--c-line)" strokeWidth="0.25" opacity="0.65" />
+          <line x1="50" y1="0" x2="50" y2="100" stroke="var(--c-line)" strokeWidth="0.25" opacity="0.65" />
+          <ellipse cx="50" cy="50" rx="18" ry="24" fill="none" stroke="var(--c-line)" strokeWidth="0.2" strokeDasharray="1.5 1.5" opacity="0.6" />
+          <ellipse cx="50" cy="50" rx="34" ry="42" fill="none" stroke="var(--c-line)" strokeWidth="0.2" opacity="0.45" />
+          {beamTarget && (
+            <>
+              <line
+                x1="50"
+                y1="50"
+                x2={beamTarget.x}
+                y2={beamTarget.y}
+                stroke="var(--c-accent)"
+                strokeWidth="1.2"
+                opacity="0.45"
+              />
+              <line
+                x1="50"
+                y1="50"
+                x2={beamTarget.x}
+                y2={beamTarget.y}
+                stroke="#ffffff"
+                strokeWidth="0.35"
+              />
+            </>
+          )}
+        </svg>
 
-        {/* Central Reactor Core */}
+        {/* Central Reactor Turret Core */}
         <div
           className={cn(
-            'pointer-events-none absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 transition-all duration-200',
+            'pointer-events-none absolute left-1/2 top-1/2 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 transition-all duration-150',
             hitFlash
-              ? 'scale-110 border-error bg-error/20 text-error shadow-[0_0_30px_var(--c-error)]'
-              : 'border-accent/60 bg-surface text-accent shadow-[0_0_24px_-6px_var(--c-accent)]'
+              ? 'scale-110 border-error bg-error/20 shadow-[0_0_32px_var(--c-error)]'
+              : 'border-accent/70 bg-surface shadow-[0_0_26px_-6px_var(--c-accent)]'
           )}
         >
-          <Shield size={22} />
+          <svg
+            viewBox="0 0 64 64"
+            className="h-16 w-16 transition-transform duration-100"
+            style={{ transform: `rotate(${turretAngle}deg)` }}
+            aria-hidden="true"
+          >
+            <circle cx="32" cy="32" r="24" fill="none" stroke="var(--c-accent)" strokeWidth="1.5" strokeDasharray="8 6" opacity="0.6" />
+            <circle cx="32" cy="32" r="14" fill="#1e293b" stroke="var(--c-accent)" strokeWidth="2" />
+            {/* Directional plasma barrel */}
+            <rect x="29" y="6" width="6" height="16" rx="2" fill="var(--c-accent)" />
+            <circle cx="32" cy="32" r="6" fill={hitFlash ? 'var(--c-error)' : 'var(--c-accent)'} />
+          </svg>
         </div>
 
-        {/* Incoming radial threats */}
+        {/* Incoming radial threat pods */}
         {threats.map((threat) => {
           const isLocked = threat.id === lockedId
           const isClose = threat.distance < 20
@@ -200,9 +263,9 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
             <div
               key={threat.id}
               className={cn(
-                'pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-xl border px-3 py-1 font-mono text-sm font-medium tracking-wide whitespace-nowrap',
+                'pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-xl border px-3 py-1 font-mono text-sm font-medium tracking-wide whitespace-nowrap transition-shadow',
                 isLocked
-                  ? 'z-10 border-accent bg-surface/95 ring-1 ring-accent/40'
+                  ? 'z-10 border-accent bg-surface/95 shadow-[0_0_18px_-4px_var(--c-accent)]'
                   : isClose
                     ? 'border-error/70 bg-surface/95 text-error'
                     : 'border-line/70 bg-surface/85 text-text'

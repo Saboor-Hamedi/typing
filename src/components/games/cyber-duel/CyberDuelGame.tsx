@@ -1,8 +1,9 @@
 /**
- * Shadow Duel — Animated Canvas 2D martial-arts fighting game.
- * Two articulated fighters clash in a dojo arena. Typing attack words launches
- * animated dashes, punches, and kicks; when the rival telegraphs a red strike,
- * typing the parry word blocks and counters for heavy damage.
+ * Shadow Strike — Animated Canvas 2D martial-arts cyber-dojo duel.
+ * Two sculpted, articulated cyber-samurai fighters clash beneath a moonlit
+ * torii dojo silhouette. Typing attack words launches animated dashes, crescent
+ * blade/energy strikes, and flying kicks; typing red parry words counters for
+ * heavy shockwave damage.
  */
 
 import { useCallback, useRef } from 'react'
@@ -21,6 +22,15 @@ interface HitSpark {
   vx: number
   vy: number
   life: number
+  size: number
+  color: string
+}
+
+interface SlashArc {
+  x: number
+  y: number
+  facing: 1 | -1
+  life: number
   color: string
 }
 
@@ -38,19 +48,28 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
   const roundRef = useRef(1)
   const enemyHpRef = useRef(100)
   const enemyMaxHpRef = useRef(100)
-  const playerAnimRef = useRef(0) // >0 = striking forward
-  const enemyAnimRef = useRef(0) // >0 = striking left
+  const playerAnimRef = useRef(0)
+  const enemyAnimRef = useRef(0)
   const enemyHitRef = useRef(0)
   const playerHitRef = useRef(0)
   const bannerRef = useRef('')
   const sparksRef = useRef<HitSpark[]>([])
+  const slashesRef = useRef<SlashArc[]>([])
   const clockRef = useRef(0)
 
-  const spawnSparks = useCallback((x: number, y: number, color: string, count = 14) => {
+  const spawnSparks = useCallback((x: number, y: number, color: string, count = 16) => {
     for (let i = 0; i < count; i += 1) {
       const a = Math.random() * Math.PI * 2
-      const s = 70 + Math.random() * 140
-      sparksRef.current.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.4, color })
+      const s = 85 + Math.random() * 165
+      sparksRef.current.push({
+        x,
+        y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s - 30,
+        life: 0.45,
+        size: 2.2 + Math.random() * 2.2,
+        color
+      })
     }
   }, [])
 
@@ -71,68 +90,204 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     attackMaxRef.current = duration
   }, [])
 
-  const drawFighter = (
+  const drawSamuraiFighter = (
     ctx: CanvasRenderingContext2D,
     x: number,
     floorY: number,
     facing: 1 | -1,
-    color: string,
+    primaryColor: string,
+    armorColor: string,
+    accentColor: string,
     strike: number,
     recoil: number,
-    bob: number
+    bob: number,
+    t: number
   ) => {
+    const lunge = strike * 68 * facing
+    const knock = recoil * -28 * facing
+    const fx = x + lunge + knock
+    const fy = floorY
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.34)'
+    ctx.beginPath()
+    ctx.ellipse(fx, floorY + 3, 26 + strike * 10, 6.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+
     ctx.save()
-    const lunge = strike * 48 * facing
-    const knock = recoil * -22 * facing
-    ctx.translate(x + lunge + knock, floorY + bob)
+    ctx.translate(fx, fy + bob)
     ctx.scale(facing, 1)
 
-    ctx.strokeStyle = color
-    ctx.fillStyle = color
-    ctx.lineWidth = 4.5
-    ctx.lineCap = 'round'
+    const lean = strike * 0.28 - recoil * 0.22
 
-    // Head + headband trail
+    // Flowing cloth headband & waist sash ribbons
+    const w1 = Math.sin(t * 9 + facing) * 5
+    const w2 = Math.cos(t * 9 + facing) * 7
+    ctx.fillStyle = primaryColor
     ctx.beginPath()
-    ctx.arc(0, -76, 12, 0, Math.PI * 2)
+    ctx.moveTo(-7, -86)
+    ctx.quadraticCurveTo(-24, -89 + w1, -40, -79 + w2)
+    ctx.lineTo(-36, -73 + w2)
+    ctx.quadraticCurveTo(-21, -82 + w1, -7, -81)
+    ctx.closePath()
     ctx.fill()
-    ctx.lineWidth = 2.5
+
+    // Back waist sash tail
+    ctx.fillStyle = `${primaryColor}cc`
     ctx.beginPath()
-    ctx.moveTo(-10, -78)
-    ctx.lineTo(-26, -72 + Math.sin(clockRef.current * 8) * 3)
+    ctx.moveTo(-6, -42)
+    ctx.quadraticCurveTo(-18, -32 + w1 * 0.5, -24, -18 + w2 * 0.5)
+    ctx.lineTo(-16, -16 + w2 * 0.5)
+    ctx.quadraticCurveTo(-10, -28 + w1 * 0.5, -2, -38)
+    ctx.closePath()
+    ctx.fill()
+
+    // Back leg (hakama martial arts trousers + greave)
+    ctx.save()
+    ctx.translate(-5, -36)
+    ctx.rotate(-0.34 - strike * 0.28)
+    ctx.fillStyle = '#0f172a'
+    ctx.beginPath()
+    ctx.roundRect(-7, 0, 14, 24, 5)
+    ctx.fill()
+    ctx.fillStyle = armorColor
+    ctx.beginPath()
+    ctx.roundRect(-5, 20, 10, 18, 4)
+    ctx.fill()
+    ctx.fillStyle = primaryColor
+    ctx.beginPath()
+    ctx.roundRect(-5, 33, 14, 6, 2.5)
+    ctx.fill()
+    ctx.restore()
+
+    // Front leg (combat lunge or high flying kick)
+    ctx.save()
+    ctx.translate(6, -36)
+    ctx.rotate(strike > 0.35 ? -1.15 : 0.26 + strike * 0.3)
+    ctx.fillStyle = '#1e293b'
+    ctx.beginPath()
+    ctx.roundRect(-7, 0, 14, 24, 5)
+    ctx.fill()
+    ctx.fillStyle = armorColor
+    ctx.beginPath()
+    ctx.roundRect(-5.5, 20, 11, 18, 4)
+    ctx.fill()
+    ctx.fillStyle = primaryColor
+    ctx.beginPath()
+    ctx.roundRect(-5, 33, 15, 6.5, 2.5)
+    ctx.fill()
+    ctx.restore()
+
+    // Layered Martial Arts Gi / Cyber-Armor Torso
+    ctx.save()
+    ctx.translate(0, -68)
+    ctx.rotate(lean)
+
+    // Torso tunic
+    ctx.fillStyle = armorColor
+    ctx.strokeStyle = primaryColor
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.roundRect(-13, 0, 26, 33, 7)
+    ctx.fill()
     ctx.stroke()
 
-    // Torso
-    ctx.lineWidth = 5
+    // Diagonal kimono lapel + energy core V-trim
+    ctx.strokeStyle = primaryColor
+    ctx.lineWidth = 3
     ctx.beginPath()
-    ctx.moveTo(0, -64)
-    ctx.lineTo(strike > 0.2 ? 10 : 0, -28)
+    ctx.moveTo(-7, 2)
+    ctx.lineTo(4, 22)
+    ctx.moveTo(7, 2)
+    ctx.lineTo(-2, 16)
     ctx.stroke()
 
-    // Legs (combat stance or flying kick)
+    // Waist obi belt
+    ctx.fillStyle = primaryColor
+    ctx.fillRect(-13, 25, 26, 6)
+
+    // Layered armored shoulder pauldron
+    ctx.fillStyle = '#334155'
+    ctx.strokeStyle = accentColor
+    ctx.lineWidth = 1.2
     ctx.beginPath()
-    ctx.moveTo(strike > 0.2 ? 10 : 0, -28)
-    ctx.lineTo(-16, 0)
-    ctx.moveTo(strike > 0.2 ? 10 : 0, -28)
-    if (strike > 0.4) {
-      ctx.lineTo(36, -34) // High kick!
-    } else {
-      ctx.lineTo(18, 0)
-    }
+    ctx.roundRect(-16, -2, 12, 11, 4)
+    ctx.fill()
     ctx.stroke()
 
-    // Arms (punch or guard)
+    // Back arm (guarding)
+    ctx.save()
+    ctx.translate(-8, 6)
+    ctx.rotate(0.55)
+    ctx.fillStyle = '#1e293b'
     ctx.beginPath()
-    ctx.moveTo(2, -54)
-    if (strike > 0.1) {
-      ctx.lineTo(42, -52) // Full punch extension
-    } else {
-      ctx.lineTo(20, -46)
-    }
-    ctx.moveTo(0, -54)
-    ctx.lineTo(-14, -40)
-    ctx.stroke()
+    ctx.roundRect(-4.5, 0, 9, 20, 4)
+    ctx.fill()
+    ctx.restore()
 
+    // Front striking arm + glowing energy gauntlet/blade
+    ctx.save()
+    ctx.translate(7, 6)
+    const armAngle = strike > 0.1 ? -1.45 : -0.65
+    ctx.rotate(armAngle)
+    ctx.fillStyle = armorColor
+    ctx.beginPath()
+    ctx.roundRect(-4.5, 0, 9, 17, 4)
+    ctx.fill()
+    ctx.fillStyle = primaryColor
+    ctx.beginPath()
+    ctx.roundRect(-5, 14, 10, 11, 4)
+    ctx.fill()
+
+    // Energy katana / plasma edge visible during strike or guard
+    ctx.fillStyle = strike > 0.15 ? '#ffffff' : primaryColor
+    ctx.beginPath()
+    ctx.moveTo(0, 24)
+    ctx.lineTo(3.5, 58)
+    ctx.lineTo(-1, 64)
+    ctx.lineTo(-3.5, 24)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+
+    // Sculpted Masked Cyber-Samurai Head
+    ctx.save()
+    ctx.translate(1, -14)
+    // Helmet crest / oni-style ear fins
+    ctx.fillStyle = '#1e293b'
+    ctx.beginPath()
+    ctx.moveTo(-8, -8)
+    ctx.lineTo(-15, -18)
+    ctx.lineTo(-3, -11)
+    ctx.closePath()
+    ctx.fill()
+
+    // Head dome
+    ctx.fillStyle = armorColor
+    ctx.beginPath()
+    ctx.arc(0, 0, 12.5, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Headband wrap
+    ctx.fillStyle = primaryColor
+    ctx.fillRect(-12, -5.5, 24, 4)
+
+    // Glowing fierce visor eyes
+    ctx.fillStyle = '#090d16'
+    ctx.beginPath()
+    ctx.roundRect(0, -2, 12.5, 6.5, 2.5)
+    ctx.fill()
+    ctx.fillStyle = accentColor
+    ctx.beginPath()
+    ctx.moveTo(3, 0)
+    ctx.lineTo(11, -1.2)
+    ctx.lineTo(10, 2.6)
+    ctx.lineTo(3, 2.2)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+
+    ctx.restore()
     ctx.restore()
   }
 
@@ -143,24 +298,67 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     if (!ctx) return
 
     const palette = readCanvasPalette()
-    const floorY = height * 0.78
+    const floorY = height * 0.8
     const t = clockRef.current
 
     ctx.clearRect(0, 0, width, height)
+    ctx.fillStyle = palette.bg
+    ctx.fillRect(0, 0, width, height)
 
-    // Dojo horizon & floor
-    ctx.fillStyle = `${palette.elevated}55`
+    // Moonlit Dojo Backdrop: large luminous moon + torii gate silhouette
+    const moonX = width * 0.5
+    const moonY = height * 0.42
+    const moonR = Math.min(width, height) * 0.22
+    const moonGrad = ctx.createRadialGradient(moonX, moonY, moonR * 0.2, moonX, moonY, moonR * 1.45)
+    moonGrad.addColorStop(0, `${palette.accent}24`)
+    moonGrad.addColorStop(0.6, `${palette.accent}0b`)
+    moonGrad.addColorStop(1, 'transparent')
+    ctx.fillStyle = moonGrad
+    ctx.beginPath()
+    ctx.arc(moonX, moonY, moonR * 1.45, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.fillStyle = `${palette.surface}cc`
+    ctx.strokeStyle = `${palette.line}99`
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.arc(moonX, moonY, moonR * 0.68, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    // Torii gate silhouette behind fighters
+    ctx.fillStyle = `${palette.elevated}cc`
+    const gateW = Math.min(280, width * 0.34)
+    const gateTop = floorY - Math.min(185, height * 0.38)
+    ctx.fillRect(moonX - gateW / 2 - 14, gateTop, gateW + 28, 12)
+    ctx.fillRect(moonX - gateW / 2, gateTop + 26, gateW, 8)
+    ctx.fillRect(moonX - gateW * 0.36, gateTop + 10, 14, floorY - gateTop - 10)
+    ctx.fillRect(moonX + gateW * 0.36 - 14, gateTop + 10, 14, floorY - gateTop - 10)
+
+    // Dojo timber deck floor with subtle perspective plank lines
+    ctx.fillStyle = palette.surface
     ctx.fillRect(0, floorY, width, height - floorY)
-    ctx.strokeStyle = palette.line
+    ctx.strokeStyle = palette.accent
+    ctx.globalAlpha = 0.45
     ctx.lineWidth = 2
     ctx.beginPath()
     ctx.moveTo(0, floorY)
     ctx.lineTo(width, floorY)
     ctx.stroke()
+    ctx.globalAlpha = 1
 
-    // Top Fighter HP Bar (Opponent)
+    ctx.strokeStyle = `${palette.line}55`
+    ctx.lineWidth = 1
+    for (let i = -4; i <= 4; i += 1) {
+      ctx.beginPath()
+      ctx.moveTo(width / 2 + i * 75, floorY)
+      ctx.lineTo(width / 2 + i * 135, height)
+      ctx.stroke()
+    }
+
+    // Top Fighter HP Bars
     const oppName = OPPONENTS[(roundRef.current - 1) % OPPONENTS.length]
-    const barW = Math.min(280, width * 0.4)
+    const barW = Math.min(280, width * 0.38)
     const bx = width - barW - 24
     ctx.font = '700 11px "Inter Variable", sans-serif'
     ctx.textAlign = 'right'
@@ -175,48 +373,75 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     ctx.roundRect(bx, 34, barW * Math.max(0, enemyHpRef.current / enemyMaxHpRef.current), 10, 5)
     ctx.fill()
 
-    // Player label
+    // Player label + action banner
     ctx.textAlign = 'left'
     ctx.fillStyle = palette.accent
-    ctx.fillText('YOU · STRIKER', 24, 26)
+    ctx.fillText('YOU · CYBER STRIKER', 24, 26)
     if (bannerRef.current) {
       ctx.font = '700 13px "JetBrains Mono Variable", monospace'
       ctx.fillStyle = isParryRef.current ? palette.error : palette.accent
       ctx.fillText(bannerRef.current, 24, 46)
     }
 
-    // Fighters
-    const leftX = width * 0.34
-    const rightX = width * 0.66
-    const bob = Math.sin(t * 5) * 2.5
+    // Articulated Cyber-Samurai Fighters
+    const leftX = width * 0.33
+    const rightX = width * 0.67
+    const bob = Math.sin(t * 5.2) * 2.5
 
-    drawFighter(
+    drawSamuraiFighter(
       ctx,
       leftX,
       floorY,
       1,
       palette.accent,
+      '#1e293b',
+      palette.accent,
       playerAnimRef.current,
       playerHitRef.current,
-      bob
+      bob,
+      t
     )
-    drawFighter(
+    drawSamuraiFighter(
       ctx,
       rightX,
       floorY,
       -1,
       palette.error,
+      '#271722',
+      '#fb7185',
       enemyAnimRef.current,
       enemyHitRef.current,
-      -bob
+      -bob,
+      t
     )
+
+    // Crescent Blade Slash Arcs
+    for (const sl of slashesRef.current) {
+      ctx.save()
+      ctx.translate(sl.x, sl.y)
+      ctx.scale(sl.facing, 1)
+      ctx.strokeStyle = sl.color
+      ctx.globalAlpha = Math.max(0, sl.life * 2.4)
+      ctx.lineWidth = 6 * sl.life + 1
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(0, 0, 52, -1.1, 0.9)
+      ctx.stroke()
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.arc(0, 0, 52, -0.9, 0.7)
+      ctx.stroke()
+      ctx.restore()
+    }
+    ctx.globalAlpha = 1
 
     // Impact sparks
     for (const s of sparksRef.current) {
       ctx.fillStyle = s.color
-      ctx.globalAlpha = Math.max(0, s.life * 2.5)
+      ctx.globalAlpha = Math.max(0, s.life * 2.2)
       ctx.beginPath()
-      ctx.arc(s.x, s.y, 3, 0, Math.PI * 2)
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2)
       ctx.fill()
     }
     ctx.globalAlpha = 1
@@ -226,16 +451,16 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     if (word) {
       ctx.font = '600 22px "JetBrains Mono Variable", monospace'
       const tw = ctx.measureText(word).width
-      const pw = Math.max(190, tw + 48)
+      const pw = Math.max(200, tw + 52)
       const px = width / 2 - pw / 2
-      const py = height * 0.2
+      const py = height * 0.16
       const parry = isParryRef.current
 
       ctx.fillStyle = `${palette.surface}f5`
       ctx.strokeStyle = parry ? palette.error : palette.accent
       ctx.lineWidth = 2
       ctx.beginPath()
-      ctx.roundRect(px, py, pw, 64, 14)
+      ctx.roundRect(px, py, pw, 66, 14)
       ctx.fill()
       ctx.stroke()
 
@@ -251,15 +476,15 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       const restStr = word.slice(typedRef.current)
       const sx = width / 2 - tw / 2
       ctx.fillStyle = palette.accent
-      ctx.fillText(typedStr, sx, py + 37)
+      ctx.fillText(typedStr, sx, py + 38)
       ctx.fillStyle = parry ? palette.error : palette.text
-      ctx.fillText(restStr, sx + ctx.measureText(typedStr).width, py + 37)
+      ctx.fillText(restStr, sx + ctx.measureText(typedStr).width, py + 38)
 
       const ratio = Math.max(0, attackTimerRef.current / Math.max(0.1, attackMaxRef.current))
       ctx.fillStyle = palette.elevated
-      ctx.fillRect(px + 16, py + 53, pw - 32, 4)
+      ctx.fillRect(px + 16, py + 55, pw - 32, 4)
       ctx.fillStyle = parry || ratio < 0.3 ? palette.error : palette.accent
-      ctx.fillRect(px + 16, py + 53, (pw - 32) * ratio, 4)
+      ctx.fillRect(px + 16, py + 55, (pw - 32) * ratio, 4)
     }
   }, [])
 
@@ -276,6 +501,7 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       playerHitRef.current = 0
       bannerRef.current = ''
       sparksRef.current = []
+      slashesRef.current = []
       wordRef.current = ''
       typedRef.current = 0
       drawFrame()
@@ -283,14 +509,24 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     onStart: (actions) => loadPrompt(actions, false),
     onTick: (dt, actions) => {
       clockRef.current += dt
-      playerAnimRef.current = Math.max(0, playerAnimRef.current - dt * 3.5)
-      enemyAnimRef.current = Math.max(0, enemyAnimRef.current - dt * 3.5)
+      playerAnimRef.current = Math.max(0, playerAnimRef.current - dt * 3.4)
+      enemyAnimRef.current = Math.max(0, enemyAnimRef.current - dt * 3.4)
       enemyHitRef.current = Math.max(0, enemyHitRef.current - dt * 4)
       playerHitRef.current = Math.max(0, playerHitRef.current - dt * 4)
 
       sparksRef.current = sparksRef.current
-        .map((s) => ({ ...s, x: s.x + s.vx * dt, y: s.y + s.vy * dt, life: s.life - dt }))
+        .map((s) => ({
+          ...s,
+          x: s.x + s.vx * dt,
+          y: s.y + s.vy * dt,
+          vy: s.vy + 220 * dt,
+          life: s.life - dt
+        }))
         .filter((s) => s.life > 0)
+
+      slashesRef.current = slashesRef.current
+        .map((sl) => ({ ...sl, life: sl.life - dt * 2.8 }))
+        .filter((sl) => sl.life > 0)
 
       if (wordRef.current) {
         attackTimerRef.current = Math.max(0, attackTimerRef.current - dt)
@@ -299,7 +535,16 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
           playerHitRef.current = 1
           bannerRef.current = 'HIT TAKEN!'
           const rect = canvasRef.current?.getBoundingClientRect()
-          if (rect) spawnSparks(rect.width * 0.36, rect.height * 0.62, readCanvasPalette().error)
+          if (rect) {
+            spawnSparks(rect.width * 0.36, rect.height * 0.62, readCanvasPalette().error, 18)
+            slashesRef.current.push({
+              x: rect.width * 0.38,
+              y: rect.height * 0.65,
+              facing: -1,
+              life: 0.45,
+              color: readCanvasPalette().error
+            })
+          }
           const ended = actions.loseLife(1)
           if (!ended) loadPrompt(actions, false)
         }
@@ -330,7 +575,17 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
         bannerRef.current = wasParry ? `COUNTER PARRY -${dmg}!` : `STRIKE -${dmg}!`
 
         const rect = canvasRef.current?.getBoundingClientRect()
-        if (rect) spawnSparks(rect.width * 0.64, rect.height * 0.62, readCanvasPalette().accent, 18)
+        if (rect) {
+          const palette = readCanvasPalette()
+          spawnSparks(rect.width * 0.64, rect.height * 0.62, palette.accent, 22)
+          slashesRef.current.push({
+            x: rect.width * 0.6,
+            y: rect.height * 0.65,
+            facing: 1,
+            life: 0.45,
+            color: palette.accent
+          })
+        }
 
         if (enemyHpRef.current <= 0) {
           roundRef.current += 1
@@ -339,7 +594,6 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
           bannerRef.current = `KO! ROUND ${roundRef.current}`
           loadPrompt(actions, false)
         } else {
-          // Every ~3rd exchange triggers an enemy parry telegraph
           const nextParry = !wasParry && Math.random() < 0.38
           loadPrompt(actions, nextParry)
         }
@@ -353,7 +607,7 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Type attack words to strike · type red parry words quickly to counter-hit"
+      footerHint="Type attack words to slash · type red parry words quickly to counter-strike"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

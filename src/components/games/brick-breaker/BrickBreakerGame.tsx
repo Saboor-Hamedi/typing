@@ -1,8 +1,10 @@
 /**
- * Brickstorm — Upgraded Canvas 2D Arkanoid / Brick Breaker.
- * Features a glowing plasma ball comet trail, glossy multi-hit bricks,
- * falling Wide-Paddle & Bonus power-up capsules, paddle impact glow,
- * and endless regenerating waves.
+ * Brickstorm — High-craft Canvas 2D sci-fi energy Arkanoid / Brick Breaker.
+ * Features framed arena rails, multi-tier beveled crystal/alloy bricks with
+ * fracture cracks on damaged armor, sculpted metallic hover-paddle craft with
+ * plasma bumper strip & side thrusters, accurate axis-aware ball reflection,
+ * multi-ball / wide-paddle / bonus capsules, ribbon comet trails, and floating
+ * combo popups.
  */
 
 import { useCallback, useEffect, useRef } from 'react'
@@ -15,6 +17,16 @@ interface Brick {
   row: number
   hp: number
   maxHp: number
+  tier: 'ruby' | 'amber' | 'emerald' | 'cyan'
+  hitFlash: number
+}
+
+interface Ball {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  trail: { x: number; y: number }[]
 }
 
 interface Shard {
@@ -22,55 +34,90 @@ interface Shard {
   y: number
   vx: number
   vy: number
+  rot: number
+  vrot: number
   life: number
+  size: number
   color: string
 }
 
 interface Capsule {
   x: number
   y: number
-  kind: 'wide' | 'bonus'
+  kind: 'wide' | 'multi' | 'bonus'
 }
 
-const COLS = 9
-const ROWS = 4
+interface Popup {
+  x: number
+  y: number
+  text: string
+  life: number
+  color: string
+}
+
+const COLS = 10
+const ROWS = 5
+const BALL_R = 7.5
+
+const TIER_COLORS: Record<Brick['tier'], { top: string; base: string; edge: string; glow: string }> = {
+  ruby: { top: '#fb7185', base: '#e11d48', edge: '#881337', glow: 'rgba(244, 63, 94, 0.35)' },
+  amber: { top: '#fcd34d', base: '#f59e0b', edge: '#92400e', glow: 'rgba(245, 158, 11, 0.32)' },
+  cyan: { top: '#67e8f9', base: '#06b6d4', edge: '#155e75', glow: 'rgba(6, 182, 212, 0.3)' },
+  emerald: { top: '#6ee7b7', base: '#10b981', edge: '#065f46', glow: 'rgba(16, 185, 129, 0.3)' }
+}
+
+const ROW_TIERS: Brick['tier'][] = ['ruby', 'amber', 'amber', 'cyan', 'emerald']
 
 export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('brick-breaker')
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const bricksRef = useRef<Brick[]>([])
+  const ballsRef = useRef<Ball[]>([])
   const shardsRef = useRef<Shard[]>([])
   const capsulesRef = useRef<Capsule[]>([])
-  const trailRef = useRef<{ x: number; y: number }[]>([])
+  const popupsRef = useRef<Popup[]>([])
   const paddleXRef = useRef(0.5)
   const wideTimerRef = useRef(0)
   const paddleGlowRef = useRef(0)
   const keysRef = useRef({ left: false, right: false })
-  const ballRef = useRef({ x: 400, y: 300, vx: 210, vy: -275 })
   const waveRef = useRef(1)
+  const clockRef = useRef(0)
 
   const buildBricks = useCallback((wave: number) => {
     const list: Brick[] = []
     for (let r = 0; r < ROWS; r += 1) {
       for (let c = 0; c < COLS; c += 1) {
-        const armored = r === 0 && wave >= 2
-        list.push({ col: c, row: r, hp: armored ? 2 : 1, maxHp: armored ? 2 : 1 })
+        // Architectural wave patterns on higher waves (leave clean gaps for trick shots)
+        if (wave % 2 === 0 && r === 2 && (c === 0 || c === COLS - 1)) continue
+        if (wave >= 3 && r === 4 && (c === 4 || c === 5)) continue
+        const armored = r === 0 || (r === 1 && wave >= 2)
+        const hp = r === 0 && wave >= 3 ? 3 : armored ? 2 : 1
+        list.push({
+          col: c,
+          row: r,
+          hp,
+          maxHp: hp,
+          tier: ROW_TIERS[r % ROW_TIERS.length],
+          hitFlash: 0
+        })
       }
     }
     bricksRef.current = list
   }, [])
 
-  const resetBall = useCallback((wave: number) => {
+  const spawnBall = useCallback((wave: number, xOverride?: number, yOverride?: number) => {
     const rect = canvasRef.current?.getBoundingClientRect()
-    const w = rect?.width ?? 800
-    const h = rect?.height ?? 460
-    const speedBoost = 1 + Math.min(0.65, (wave - 1) * 0.09)
-    trailRef.current = []
-    ballRef.current = {
-      x: w * paddleXRef.current,
-      y: h - 56,
-      vx: (Math.random() > 0.5 ? 1 : -1) * 215 * speedBoost,
-      vy: -285 * speedBoost
+    const w = rect?.width ?? 820
+    const h = rect?.height ?? 480
+    const speedBoost = 1 + Math.min(0.6, (wave - 1) * 0.08)
+    const angle = (Math.random() > 0.5 ? 1 : -1) * (0.42 + Math.random() * 0.25)
+    const speed = 355 * speedBoost
+    return {
+      x: xOverride ?? w * paddleXRef.current,
+      y: yOverride ?? h - 62,
+      vx: Math.sin(angle) * speed,
+      vy: -Math.cos(angle) * speed,
+      trail: []
     }
   }, [])
 
@@ -98,89 +145,293 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
     if (!ctx) return
 
     const palette = readCanvasPalette()
+    const t = clockRef.current
     ctx.clearRect(0, 0, width, height)
 
-    const pad = 28
-    const gap = 8
-    const brickW = (width - pad * 2 - gap * (COLS - 1)) / COLS
-    const brickH = 24
-    const topY = 44
+    // Deep sci-fi reactor deck background with subtle radial spotlight
+    ctx.fillStyle = palette.bg
+    ctx.fillRect(0, 0, width, height)
 
-    // Glossy layered bricks
+    const bgSpot = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.28,
+      20,
+      width * 0.5,
+      height * 0.45,
+      Math.max(width, height) * 0.72
+    )
+    bgSpot.addColorStop(0, `${palette.accent}12`)
+    bgSpot.addColorStop(1, 'transparent')
+    ctx.fillStyle = bgSpot
+    ctx.fillRect(0, 0, width, height)
+
+    // Perspective tech grid lines
+    ctx.strokeStyle = `${palette.line}40`
+    ctx.lineWidth = 1
+    const gridStep = 44
+    for (let x = gridStep; x < width; x += gridStep) {
+      ctx.beginPath()
+      ctx.moveTo(x, 0)
+      ctx.lineTo(x, height)
+      ctx.stroke()
+    }
+    for (let y = gridStep; y < height; y += gridStep) {
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.lineTo(width, y)
+      ctx.stroke()
+    }
+
+    // Side & top metallic bumper rails
+    const railW = 6
+    ctx.fillStyle = palette.elevated
+    ctx.fillRect(0, 0, railW, height)
+    ctx.fillRect(width - railW, 0, railW, height)
+    ctx.fillRect(0, 0, width, railW)
+    ctx.fillStyle = `${palette.accent}55`
+    ctx.fillRect(railW - 1.5, 0, 1.5, height)
+    ctx.fillRect(width - railW, 0, 1.5, height)
+    ctx.fillRect(0, railW - 1.5, width, 1.5)
+
+    // Subtle wave readout
+    ctx.font = '700 10px "JetBrains Mono Variable", monospace'
+    ctx.textAlign = 'left'
+    ctx.fillStyle = palette.sub
+    ctx.fillText(`SECTOR WAVE ${waveRef.current}`, 18, 24)
+    if (wideTimerRef.current > 0) {
+      ctx.textAlign = 'right'
+      ctx.fillStyle = '#34d399'
+      ctx.fillText(`WIDE SHIELD ${wideTimerRef.current.toFixed(1)}s`, width - 18, 24)
+    }
+
+    // ── Multi-tier beveled crystal/alloy bricks ──
+    const padX = 28
+    const gap = 7
+    const brickW = (width - padX * 2 - gap * (COLS - 1)) / COLS
+    const brickH = Math.min(26, Math.max(19, height * 0.052))
+    const topY = 40
+
     for (const b of bricksRef.current) {
-      const bx = pad + b.col * (brickW + gap)
+      const bx = padX + b.col * (brickW + gap)
       const by = topY + b.row * (brickH + gap)
-      ctx.fillStyle = b.hp > 1 ? palette.error : palette.accent
-      ctx.globalAlpha = b.hp > 1 ? 0.92 : 0.85 - b.row * 0.12
+      const theme = TIER_COLORS[b.tier]
+
+      // Subtle brick drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)'
+      ctx.beginPath()
+      ctx.roundRect(bx + 1, by + 3, brickW, brickH, 6)
+      ctx.fill()
+
+      // Main beveled gradient body
+      const grad = ctx.createLinearGradient(bx, by, bx, by + brickH)
+      grad.addColorStop(0, b.hitFlash > 0 ? '#ffffff' : theme.top)
+      grad.addColorStop(0.5, theme.base)
+      grad.addColorStop(1, theme.edge)
+      ctx.fillStyle = grad
       ctx.beginPath()
       ctx.roundRect(bx, by, brickW, brickH, 6)
       ctx.fill()
 
-      // Top specular highlight
-      ctx.fillStyle = 'rgba(255,255,255,0.22)'
-      ctx.fillRect(bx + 4, by + 3, brickW - 8, 3)
-    }
-    ctx.globalAlpha = 1
+      // Inner crystal facet sheen
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)'
+      ctx.beginPath()
+      ctx.roundRect(bx + 3, by + 2.5, brickW - 6, 4.5, 2.5)
+      ctx.fill()
 
-    // Falling power-up capsules
+      // Armored metallic rim & rivets for multi-HP bricks
+      if (b.maxHp > 1) {
+        ctx.strokeStyle = b.hp > 1 ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.18)'
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.roundRect(bx + 0.75, by + 0.75, brickW - 1.5, brickH - 1.5, 5.5)
+        ctx.stroke()
+
+        // Rivet pips showing remaining armor
+        ctx.fillStyle = 'rgba(255,255,255,0.75)'
+        for (let p = 0; p < b.hp; p += 1) {
+          ctx.beginPath()
+          ctx.arc(bx + brickW / 2 + (p - (b.hp - 1) / 2) * 8, by + brickH * 0.64, 1.8, 0, Math.PI * 2)
+          ctx.fill()
+        }
+
+        // Fracture crack overlay once chipped
+        if (b.hp < b.maxHp) {
+          ctx.strokeStyle = 'rgba(9, 13, 22, 0.78)'
+          ctx.lineWidth = 1.6
+          ctx.beginPath()
+          ctx.moveTo(bx + brickW * 0.28, by + 2)
+          ctx.lineTo(bx + brickW * 0.44, by + brickH * 0.5)
+          ctx.lineTo(bx + brickW * 0.36, by + brickH * 0.75)
+          ctx.lineTo(bx + brickW * 0.56, by + brickH - 2)
+          ctx.stroke()
+        }
+      }
+    }
+
+    // ── Falling Power-Up Capsules ──
     ctx.font = '700 9px "JetBrains Mono Variable", monospace'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const cap of capsulesRef.current) {
-      ctx.fillStyle = cap.kind === 'wide' ? palette.accent : '#22c55e'
+      const capColor =
+        cap.kind === 'wide' ? '#10b981' : cap.kind === 'multi' ? '#38bdf8' : '#fbbf24'
+      const glow = ctx.createRadialGradient(cap.x, cap.y, 2, cap.x, cap.y, 22)
+      glow.addColorStop(0, `${capColor}55`)
+      glow.addColorStop(1, 'transparent')
+      ctx.fillStyle = glow
       ctx.beginPath()
-      ctx.roundRect(cap.x - 18, cap.y - 9, 36, 18, 9)
+      ctx.arc(cap.x, cap.y, 22, 0, Math.PI * 2)
       ctx.fill()
-      ctx.fillStyle = palette.bg
-      ctx.fillText(cap.kind === 'wide' ? 'WIDE' : '+50', cap.x, cap.y + 0.5)
+
+      ctx.fillStyle = '#0f172a'
+      ctx.strokeStyle = capColor
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      ctx.roundRect(cap.x - 22, cap.y - 10, 44, 20, 10)
+      ctx.fill()
+      ctx.stroke()
+
+      ctx.fillStyle = capColor
+      ctx.fillText(cap.kind === 'wide' ? 'WIDE' : cap.kind === 'multi' ? '×2 BALL' : '+50', cap.x, cap.y + 0.5)
     }
 
-    // Brick shatter shards
+    // ── Shattered Brick Shards ──
     for (const s of shardsRef.current) {
+      ctx.save()
+      ctx.translate(s.x, s.y)
+      ctx.rotate(s.rot)
       ctx.fillStyle = s.color
-      ctx.globalAlpha = Math.max(0, s.life * 2)
-      ctx.fillRect(s.x - 2.2, s.y - 2.2, 4.4, 4.4)
+      ctx.globalAlpha = Math.max(0, s.life * 2.1)
+      ctx.fillRect(-s.size / 2, -s.size / 2, s.size, s.size * 0.7)
+      ctx.restore()
     }
     ctx.globalAlpha = 1
 
-    // Ball comet trail
-    trailRef.current.forEach((pt, idx) => {
-      const ratio = (idx + 1) / trailRef.current.length
-      ctx.fillStyle = palette.accent
-      ctx.globalAlpha = ratio * 0.35
-      ctx.beginPath()
-      ctx.arc(pt.x, pt.y, 2 + ratio * 5, 0, Math.PI * 2)
-      ctx.fill()
-    })
-    ctx.globalAlpha = 1
-
-    // Paddle with wide-boost & hit glow
-    const baseW = Math.min(132, width * 0.17)
-    const paddleW = wideTimerRef.current > 0 ? baseW * 1.45 : baseW
-    const paddleY = height - 34
+    // ── Sculpted Sci-Fi Hover Paddle Craft ──
+    const baseW = Math.min(138, width * 0.175)
+    const paddleW = wideTimerRef.current > 0 ? baseW * 1.42 : baseW
+    const paddleH = 15
+    const paddleY = height - 38
     const px = paddleXRef.current * width - paddleW / 2
+    const activeColor = wideTimerRef.current > 0 ? '#10b981' : palette.accent
 
+    // Hover thruster glow beneath paddle
+    const hoverGlow = ctx.createRadialGradient(
+      paddleXRef.current * width,
+      paddleY + paddleH + 4,
+      6,
+      paddleXRef.current * width,
+      paddleY + paddleH + 4,
+      paddleW * 0.6
+    )
+    hoverGlow.addColorStop(0, `${activeColor}48`)
+    hoverGlow.addColorStop(1, 'transparent')
+    ctx.fillStyle = hoverGlow
+    ctx.beginPath()
+    ctx.ellipse(paddleXRef.current * width, paddleY + paddleH + 4, paddleW * 0.55, 11, 0, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Impact pulse ring
     if (paddleGlowRef.current > 0) {
-      ctx.fillStyle = `${palette.accent}35`
+      ctx.strokeStyle = activeColor
+      ctx.globalAlpha = paddleGlowRef.current * 0.75
+      ctx.lineWidth = 2.5
       ctx.beginPath()
-      ctx.roundRect(px - 6, paddleY - 4, paddleW + 12, 20, 10)
+      ctx.roundRect(px - 5, paddleY - 4, paddleW + 10, paddleH + 8, 10)
+      ctx.stroke()
+      ctx.globalAlpha = 1
+    }
+
+    // Metallic chassis hull
+    const hullGrad = ctx.createLinearGradient(px, paddleY, px, paddleY + paddleH)
+    hullGrad.addColorStop(0, '#475569')
+    hullGrad.addColorStop(0.45, '#1e293b')
+    hullGrad.addColorStop(1, '#0f172a')
+    ctx.fillStyle = hullGrad
+    ctx.strokeStyle = '#94a3b8'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.roundRect(px, paddleY, paddleW, paddleH, 7.5)
+    ctx.fill()
+    ctx.stroke()
+
+    // Left & right armored bumper end-caps
+    ctx.fillStyle = activeColor
+    ctx.beginPath()
+    ctx.roundRect(px + 1, paddleY + 1, 13, paddleH - 2, [6.5, 2, 2, 6.5])
+    ctx.fill()
+    ctx.beginPath()
+    ctx.roundRect(px + paddleW - 14, paddleY + 1, 13, paddleH - 2, [2, 6.5, 6.5, 2])
+    ctx.fill()
+
+    // Glowing plasma deflector bar along top center
+    ctx.fillStyle = activeColor
+    ctx.beginPath()
+    ctx.roundRect(px + 18, paddleY + 2, paddleW - 36, 4.5, 2.2)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'
+    ctx.beginPath()
+    ctx.roundRect(px + 24, paddleY + 2.6, paddleW - 48, 1.8, 1)
+    ctx.fill()
+
+    // Subtle underside micro-thruster flames
+    const thrFlicker = 4 + Math.sin(t * 45) * 1.8
+    ctx.fillStyle = `${activeColor}cc`
+    for (const tx of [px + 24, px + paddleW - 24]) {
+      ctx.beginPath()
+      ctx.moveTo(tx - 4, paddleY + paddleH)
+      ctx.lineTo(tx + 4, paddleY + paddleH)
+      ctx.lineTo(tx, paddleY + paddleH + thrFlicker)
+      ctx.closePath()
       ctx.fill()
     }
-    ctx.fillStyle = wideTimerRef.current > 0 ? '#22c55e' : palette.accent
-    ctx.beginPath()
-    ctx.roundRect(px, paddleY, paddleW, 12, 6)
-    ctx.fill()
 
-    // Plasma ball
-    const ball = ballRef.current
-    ctx.fillStyle = `${palette.accent}38`
-    ctx.beginPath()
-    ctx.arc(ball.x, ball.y, 13, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = palette.text
-    ctx.beginPath()
-    ctx.arc(ball.x, ball.y, 7, 0, Math.PI * 2)
-    ctx.fill()
+    // ── Glowing Plasma Balls + Smooth Ribbon Trails ──
+    for (const ball of ballsRef.current) {
+      ball.trail.forEach((pt, idx) => {
+        const ratio = (idx + 1) / ball.trail.length
+        ctx.fillStyle = palette.accent
+        ctx.globalAlpha = ratio * 0.36
+        ctx.beginPath()
+        ctx.arc(pt.x, pt.y, 1.8 + ratio * (BALL_R * 0.75), 0, Math.PI * 2)
+        ctx.fill()
+      })
+      ctx.globalAlpha = 1
+
+      const aura = ctx.createRadialGradient(ball.x, ball.y, 2, ball.x, ball.y, BALL_R * 2.2)
+      aura.addColorStop(0, `${palette.accent}65`)
+      aura.addColorStop(1, 'transparent')
+      ctx.fillStyle = aura
+      ctx.beginPath()
+      ctx.arc(ball.x, ball.y, BALL_R * 2.2, 0, Math.PI * 2)
+      ctx.fill()
+
+      const orbGrad = ctx.createRadialGradient(
+        ball.x - 2.2,
+        ball.y - 2.2,
+        1,
+        ball.x,
+        ball.y,
+        BALL_R
+      )
+      orbGrad.addColorStop(0, '#ffffff')
+      orbGrad.addColorStop(0.55, palette.accent)
+      orbGrad.addColorStop(1, '#ffffff')
+      ctx.fillStyle = orbGrad
+      ctx.beginPath()
+      ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    // Floating score popups
+    ctx.font = '700 11px "JetBrains Mono Variable", monospace'
+    ctx.textAlign = 'center'
+    for (const p of popupsRef.current) {
+      ctx.fillStyle = p.color
+      ctx.globalAlpha = Math.max(0, p.life * 1.5)
+      ctx.fillText(p.text, p.x, p.y)
+    }
+    ctx.globalAlpha = 1
   }, [])
 
   const engine = useGameEngine({
@@ -193,147 +444,229 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
       paddleGlowRef.current = 0
       shardsRef.current = []
       capsulesRef.current = []
-      trailRef.current = []
+      popupsRef.current = []
+      clockRef.current = 0
       buildBricks(1)
-      resetBall(1)
+      ballsRef.current = [spawnBall(1)]
       drawFrame()
     },
     onStart: () => {
       buildBricks(1)
-      resetBall(1)
+      ballsRef.current = [spawnBall(1)]
     },
     onTick: (dt, actions) => {
+      clockRef.current += dt
       const rect = canvasRef.current?.getBoundingClientRect()
-      const width = rect?.width ?? 800
-      const height = rect?.height ?? 460
-      const baseW = Math.min(132, width * 0.17)
-      const paddleW = wideTimerRef.current > 0 ? baseW * 1.45 : baseW
-      const paddleY = height - 34
+      const width = rect?.width ?? 820
+      const height = rect?.height ?? 480
+      const baseW = Math.min(138, width * 0.175)
+      const paddleW = wideTimerRef.current > 0 ? baseW * 1.42 : baseW
+      const paddleY = height - 38
+      const railW = 6
 
       wideTimerRef.current = Math.max(0, wideTimerRef.current - dt)
-      paddleGlowRef.current = Math.max(0, paddleGlowRef.current - dt * 3)
+      paddleGlowRef.current = Math.max(0, paddleGlowRef.current - dt * 3.5)
 
-      if (keysRef.current.left) paddleXRef.current = Math.max(0.08, paddleXRef.current - dt * 0.95)
-      if (keysRef.current.right) paddleXRef.current = Math.min(0.92, paddleXRef.current + dt * 0.95)
-
-      const ball = ballRef.current
-      ball.x += ball.vx * dt
-      ball.y += ball.vy * dt
-
-      trailRef.current.push({ x: ball.x, y: ball.y })
-      if (trailRef.current.length > 10) trailRef.current.shift()
-
-      if (ball.x < 8) {
-        ball.x = 8
-        ball.vx = Math.abs(ball.vx)
-      } else if (ball.x > width - 8) {
-        ball.x = width - 8
-        ball.vx = -Math.abs(ball.vx)
+      const minRatio = (paddleW / 2 + railW + 4) / width
+      const maxRatio = 1 - minRatio
+      if (keysRef.current.left) {
+        paddleXRef.current = Math.max(minRatio, paddleXRef.current - dt * 1.05)
       }
-      if (ball.y < 8) {
-        ball.y = 8
-        ball.vy = Math.abs(ball.vy)
+      if (keysRef.current.right) {
+        paddleXRef.current = Math.min(maxRatio, paddleXRef.current + dt * 1.05)
       }
 
       const pCenter = paddleXRef.current * width
-      if (
-        ball.vy > 0 &&
-        ball.y + 7 >= paddleY &&
-        ball.y - 7 <= paddleY + 12 &&
-        Math.abs(ball.x - pCenter) <= paddleW / 2 + 6
-      ) {
-        const offset = (ball.x - pCenter) / (paddleW / 2)
-        const speed = Math.hypot(ball.vx, ball.vy)
-        const angle = offset * 1.05
-        ball.vx = Math.sin(angle) * speed
-        ball.vy = -Math.max(190, Math.cos(angle) * speed)
-        ball.y = paddleY - 8
-        paddleGlowRef.current = 1
-        actions.registerHit()
+
+      // Update bricks flash
+      for (const b of bricksRef.current) {
+        if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt * 6)
       }
 
       // Catch falling power-up capsules
       const keptCaps: Capsule[] = []
       for (const cap of capsulesRef.current) {
-        cap.y += 155 * dt
+        cap.y += 165 * dt
         if (
-          cap.y + 9 >= paddleY &&
-          cap.y - 9 <= paddleY + 14 &&
-          Math.abs(cap.x - pCenter) <= paddleW / 2 + 16
+          cap.y + 10 >= paddleY &&
+          cap.y - 10 <= paddleY + 16 &&
+          Math.abs(cap.x - pCenter) <= paddleW / 2 + 20
         ) {
-          if (cap.kind === 'wide') wideTimerRef.current = 8
-          else actions.completeWord('bonus', 50)
+          if (cap.kind === 'wide') {
+            wideTimerRef.current = 10
+            popupsRef.current.push({ x: cap.x, y: paddleY - 12, text: 'WIDE PADDLE!', life: 0.9, color: '#34d399' })
+          } else if (cap.kind === 'multi') {
+            if (ballsRef.current.length < 4) {
+              ballsRef.current.push(spawnBall(waveRef.current, pCenter, paddleY - 14))
+            }
+            popupsRef.current.push({ x: cap.x, y: paddleY - 12, text: 'MULTI-BALL!', life: 0.9, color: '#38bdf8' })
+          } else {
+            actions.completeWord('bonus', 50)
+            popupsRef.current.push({ x: cap.x, y: paddleY - 12, text: '+50 BONUS', life: 0.9, color: '#fbbf24' })
+          }
           actions.registerHit()
           continue
         }
-        if (cap.y < height + 20) keptCaps.push(cap)
+        if (cap.y < height + 24) keptCaps.push(cap)
       }
       capsulesRef.current = keptCaps
 
-      // Brick collisions
-      const pad = 28
-      const gap = 8
-      const brickW = (width - pad * 2 - gap * (COLS - 1)) / COLS
-      const brickH = 24
-      const topY = 44
-      const palette = readCanvasPalette()
+      // Update all balls & collisions
+      const padX = 28
+      const gap = 7
+      const brickW = (width - padX * 2 - gap * (COLS - 1)) / COLS
+      const brickH = Math.min(26, Math.max(19, height * 0.052))
+      const topY = 40
 
-      const remaining: Brick[] = []
-      let hitBrick = false
-      for (const b of bricksRef.current) {
-        const bx = pad + b.col * (brickW + gap)
-        const by = topY + b.row * (brickH + gap)
+      const survivingBalls: Ball[] = []
+      for (const ball of ballsRef.current) {
+        const prevX = ball.x
+        const prevY = ball.y
+        ball.x += ball.vx * dt
+        ball.y += ball.vy * dt
+
+        ball.trail.push({ x: ball.x, y: ball.y })
+        if (ball.trail.length > 12) ball.trail.shift()
+
+        // Wall reflections (respecting bumper rails)
+        if (ball.x < railW + BALL_R) {
+          ball.x = railW + BALL_R
+          ball.vx = Math.abs(ball.vx)
+        } else if (ball.x > width - railW - BALL_R) {
+          ball.x = width - railW - BALL_R
+          ball.vx = -Math.abs(ball.vx)
+        }
+        if (ball.y < railW + BALL_R) {
+          ball.y = railW + BALL_R
+          ball.vy = Math.abs(ball.vy)
+        }
+
+        // Prevent stuck horizontal loops
+        if (Math.abs(ball.vy) < 95) {
+          ball.vy = (ball.vy >= 0 ? 1 : -1) * 115
+        }
+
+        // Paddle reflection
         if (
-          !hitBrick &&
-          ball.x + 7 > bx &&
-          ball.x - 7 < bx + brickW &&
-          ball.y + 7 > by &&
-          ball.y - 7 < by + brickH
+          ball.vy > 0 &&
+          ball.y + BALL_R >= paddleY &&
+          ball.y - BALL_R <= paddleY + 15 &&
+          Math.abs(ball.x - pCenter) <= paddleW / 2 + BALL_R
         ) {
-          hitBrick = true
-          ball.vy = -ball.vy
-          b.hp -= 1
-          for (let i = 0; i < 8; i += 1) {
-            shardsRef.current.push({
-              x: bx + brickW / 2,
-              y: by + brickH / 2,
-              vx: (Math.random() - 0.5) * 170,
-              vy: (Math.random() - 0.5) * 170,
-              life: 0.42,
-              color: b.maxHp > 1 ? palette.error : palette.accent
-            })
-          }
-          if (b.hp <= 0) {
-            actions.registerHit()
-            actions.completeWord('brick', 8)
-            if (Math.random() < 0.16) {
-              capsulesRef.current.push({
-                x: bx + brickW / 2,
+          const offset = Math.max(-1, Math.min(1, (ball.x - pCenter) / (paddleW / 2)))
+          const speed = Math.min(540, Math.hypot(ball.vx, ball.vy) * 1.012)
+          const angle = offset * 1.08
+          ball.vx = Math.sin(angle) * speed
+          ball.vy = -Math.max(185, Math.cos(angle) * speed)
+          ball.y = paddleY - BALL_R - 1
+          paddleGlowRef.current = 1
+          actions.registerHit()
+        }
+
+        // Axis-aware Brick collisions
+        const remaining: Brick[] = []
+        let hitBrick = false
+        for (const b of bricksRef.current) {
+          const bx = padX + b.col * (brickW + gap)
+          const by = topY + b.row * (brickH + gap)
+          if (
+            !hitBrick &&
+            ball.x + BALL_R > bx &&
+            ball.x - BALL_R < bx + brickW &&
+            ball.y + BALL_R > by &&
+            ball.y - BALL_R < by + brickH
+          ) {
+            hitBrick = true
+            // Determine whether ball hit left/right edge vs top/bottom edge
+            const wasLeftOrRight = prevX + BALL_R <= bx + 2 || prevX - BALL_R >= bx + brickW - 2
+            const wasAboveOrBelow = prevY + BALL_R <= by + 2 || prevY - BALL_R >= by + brickH - 2
+            if (wasLeftOrRight && !wasAboveOrBelow) {
+              ball.vx = -ball.vx
+            } else {
+              ball.vy = -ball.vy
+            }
+
+            b.hp -= 1
+            b.hitFlash = 1
+            const color = TIER_COLORS[b.tier].top
+            for (let i = 0; i < 9; i += 1) {
+              shardsRef.current.push({
+                x: bx + brickW / 2 + (Math.random() - 0.5) * brickW * 0.5,
                 y: by + brickH / 2,
-                kind: Math.random() < 0.55 ? 'wide' : 'bonus'
+                vx: (Math.random() - 0.5) * 210,
+                vy: -40 + (Math.random() - 0.5) * 180,
+                rot: Math.random() * Math.PI,
+                vrot: (Math.random() - 0.5) * 10,
+                life: 0.48,
+                size: 4 + Math.random() * 4,
+                color
               })
             }
-            continue
+
+            if (b.hp <= 0) {
+              actions.registerHit()
+              const pts = b.maxHp > 1 ? 18 : 10
+              actions.completeWord('brick', pts)
+              popupsRef.current.push({
+                x: bx + brickW / 2,
+                y: by + brickH / 2,
+                text: `+${pts}`,
+                life: 0.55,
+                color
+              })
+              if (Math.random() < 0.18) {
+                const roll = Math.random()
+                capsulesRef.current.push({
+                  x: bx + brickW / 2,
+                  y: by + brickH / 2,
+                  kind: roll < 0.42 ? 'wide' : roll < 0.72 ? 'multi' : 'bonus'
+                })
+              }
+              continue
+            }
           }
+          remaining.push(b)
         }
-        remaining.push(b)
+        bricksRef.current = remaining
+
+        if (ball.y <= height + 18) {
+          survivingBalls.push(ball)
+        }
       }
-      bricksRef.current = remaining
+      ballsRef.current = survivingBalls
 
       if (bricksRef.current.length === 0) {
         waveRef.current += 1
         buildBricks(waveRef.current)
-        resetBall(waveRef.current)
+        ballsRef.current = [spawnBall(waveRef.current)]
+        popupsRef.current.push({
+          x: width / 2,
+          y: height * 0.45,
+          text: `WAVE ${waveRef.current}`,
+          life: 1.1,
+          color: readCanvasPalette().accent
+        })
       }
 
-      if (ball.y > height + 16) {
+      if (ballsRef.current.length === 0) {
         const ended = actions.loseLife(1)
-        if (!ended) resetBall(waveRef.current)
+        if (!ended) ballsRef.current = [spawnBall(waveRef.current)]
       }
 
       shardsRef.current = shardsRef.current
-        .map((s) => ({ ...s, x: s.x + s.vx * dt, y: s.y + s.vy * dt, life: s.life - dt }))
+        .map((s) => ({
+          ...s,
+          x: s.x + s.vx * dt,
+          y: s.y + s.vy * dt,
+          vy: s.vy + 260 * dt,
+          rot: s.rot + s.vrot * dt,
+          life: s.life - dt
+        }))
         .filter((s) => s.life > 0)
+
+      popupsRef.current = popupsRef.current
+        .map((p) => ({ ...p, y: p.y - 42 * dt, life: p.life - dt }))
+        .filter((p) => p.life > 0)
 
       drawFrame()
     },
@@ -346,7 +679,7 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Move paddle with ← / →, A / D, or mouse · catch WIDE and +50 capsules"
+      footerHint="Move hover-paddle with ← / →, A / D, or mouse · catch WIDE, ×2 BALL & +50 capsules"
     >
       <canvas
         ref={canvasRef}

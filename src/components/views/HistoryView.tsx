@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Inbox, Loader2, RotateCw, Trash2 } from 'lucide-react'
 import { useGlobalErrors } from '../../context/ErrorContext'
+import { useInfiniteScroll } from '../../hooks/useInfiniteScroll'
 import { clearHistory, deleteResult, getHistoryPage, getStats } from '../../lib/api'
 import type { HistoryStats, TestResult } from '../../types'
 import { formatDuration, timeAgo } from '../../lib/utils'
+import InfiniteScrollFooter from '../ui/InfiniteScrollFooter'
 import WpmChart from '../typing/WpmChart'
 
 const PAGE_SIZE = 50
@@ -21,118 +23,74 @@ const emptyStats: HistoryStats = {
   today_tests: 0
 }
 
-function mergeResults(current: TestResult[], incoming: TestResult[]): TestResult[] {
-  if (!incoming.length) return current
-  const known = new Set(current.map((result) => result.id))
-  return [...current, ...incoming.filter((result) => !known.has(result.id))]
-}
-
 export default function HistoryView() {
   const { reportWarning } = useGlobalErrors()
-  const [results, setResults] = useState<TestResult[]>([])
   const [stats, setStats] = useState<HistoryStats>(emptyStats)
-  const [loading, setLoading] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [loadMoreFailed, setLoadMoreFailed] = useState(false)
-  const [hasMore, setHasMore] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [confirmClear, setConfirmClear] = useState(false)
 
-  const resultsRef = useRef(results)
-  const hasMoreRef = useRef(hasMore)
-  const loadingRef = useRef(true)
-  const loadingMoreRef = useRef(false)
-  const generationRef = useRef(0)
-  const sentinelRef = useRef<HTMLDivElement>(null)
-
-  resultsRef.current = results
-  hasMoreRef.current = hasMore
-
-  const refresh = useCallback(async () => {
-    const generation = ++generationRef.current
-    loadingRef.current = true
-    loadingMoreRef.current = false
-    setLoading(true)
-    setLoadingMore(false)
-    setLoadMoreFailed(false)
-    setError(null)
-
+  const loadStats = useCallback(async () => {
     try {
-      const [page, nextStats] = await Promise.all([getHistoryPage(null, PAGE_SIZE), getStats()])
-      if (generation !== generationRef.current) return
-      setResults(page.results)
-      setHasMore(page.has_more)
+      const nextStats = await getStats()
       setStats(nextStats)
     } catch (cause) {
-      if (generation !== generationRef.current) return
-      const message = cause instanceof Error ? cause.message : 'Could not load history.'
-      setError(message)
-      reportWarning('History could not be loaded.', 'history', message)
-    } finally {
-      if (generation === generationRef.current) {
-        loadingRef.current = false
-        setLoading(false)
-      }
-    }
-  }, [reportWarning])
-
-  const loadMore = useCallback(async () => {
-    if (loadingRef.current || loadingMoreRef.current || !hasMoreRef.current) return
-    const cursor = resultsRef.current.at(-1)?.id
-    if (cursor === undefined) {
-      setHasMore(false)
-      return
-    }
-
-    const generation = generationRef.current
-    loadingMoreRef.current = true
-    setLoadingMore(true)
-    setLoadMoreFailed(false)
-    setError(null)
-
-    try {
-      const page = await getHistoryPage(cursor, PAGE_SIZE)
-      if (generation !== generationRef.current) return
-      setResults((current) => mergeResults(current, page.results))
-      setHasMore(page.has_more)
-    } catch (cause) {
-      if (generation !== generationRef.current) return
-      const message = cause instanceof Error ? cause.message : 'Could not load more history.'
-      setError(message)
-      setLoadMoreFailed(true)
-      reportWarning('More history could not be loaded.', 'history', message)
-    } finally {
-      if (generation === generationRef.current) {
-        loadingMoreRef.current = false
-        setLoadingMore(false)
-      }
+      const message = cause instanceof Error ? cause.message : 'Could not load stats.'
+      reportWarning('History stats could not be loaded.', 'history', message)
     }
   }, [reportWarning])
 
   useEffect(() => {
-    void refresh()
-  }, [refresh])
+    void loadStats()
+  }, [loadStats])
 
-  useEffect(() => {
-    const node = sentinelRef.current
-    if (!node || !hasMore || loading || loadMoreFailed) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void loadMore()
-      },
-      { rootMargin: '500px 0px' }
-    )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [hasMore, loading, loadMoreFailed, loadMore])
-
-  useEffect(() => {
-    if (!hasMore || loading || loadingMore || loadMoreFailed) return
-    const node = sentinelRef.current
-    if (!node) return
-    if (node.getBoundingClientRect().top < window.innerHeight + 500) {
-      void loadMore()
+  const fetchHistoryPage = useCallback(async (cursor: number | null, limit: number) => {
+    const page = await getHistoryPage(cursor, limit)
+    return {
+      items: page.results,
+      nextCursor: page.results.at(-1)?.id ?? null,
+      hasMore: page.has_more
     }
-  }, [results, hasMore, loading, loadingMore, loadMoreFailed, loadMore])
+  }, [])
+
+  const {
+    items: results,
+    loading,
+    loadingMore,
+    hasMore,
+    error: scrollError,
+    loadMoreFailed,
+    sentinelRef,
+    refresh: refreshList,
+    loadMore,
+    removeItem,
+    clearItems
+  } = useInfiniteScroll<TestResult, number>({
+    fetchPage: fetchHistoryPage,
+    getKey: (item) => item.id,
+    pageSize: PAGE_SIZE,
+    rootMargin: '500px 0px',
+    onError: (cause, phase) => {
+      const message =
+        cause instanceof Error
+          ? cause.message
+          : phase === 'initial'
+            ? 'Could not load history.'
+            : 'Could not load more history.'
+      reportWarning(
+        phase === 'initial'
+          ? 'History could not be loaded.'
+          : 'More history could not be loaded.',
+        'history',
+        message
+      )
+    }
+  })
+
+  const refresh = useCallback(async () => {
+    setActionError(null)
+    setConfirmClear(false)
+    await Promise.all([refreshList(), loadStats()])
+  }, [refreshList, loadStats])
 
   const trend = useMemo(
     () =>
@@ -146,36 +104,33 @@ export default function HistoryView() {
   )
 
   const handleDelete = async (id: number) => {
+    setActionError(null)
     try {
       await deleteResult(id)
-      setResults((current) => current.filter((result) => result.id !== id))
-      void getStats().then(setStats)
-      if (resultsRef.current.length <= 1 && hasMoreRef.current) void loadMore()
+      removeItem(id)
+      void loadStats()
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Could not delete result.'
-      setError(message)
+      setActionError(message)
       reportWarning('History item could not be deleted.', 'history', message)
     }
   }
 
   const handleClear = async () => {
-    if (!window.confirm('Delete your entire test history? This cannot be undone.')) return
+    setActionError(null)
     try {
       await clearHistory()
-      generationRef.current += 1
-      loadingRef.current = false
-      loadingMoreRef.current = false
-      setResults([])
+      clearItems()
       setStats(emptyStats)
-      setHasMore(false)
-      setLoadMoreFailed(false)
-      setError(null)
+      setConfirmClear(false)
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Could not clear history.'
-      setError(message)
+      setActionError(message)
       reportWarning('History could not be cleared.', 'history', message)
     }
   }
+
+  const error = actionError ?? scrollError
 
   return (
     <div className="mx-auto w-full max-w-[1160px]">
@@ -190,16 +145,37 @@ export default function HistoryView() {
           <p className="mt-1.5 text-sm text-sub">Every test, stored locally on your machine.</p>
         </div>
         <div className="flex items-center gap-2">
-          <button className="btn btn-ghost" onClick={() => void refresh()} disabled={loading}>
+          <button
+            className="btn btn-ghost whitespace-nowrap"
+            onClick={() => void refresh()}
+            disabled={loading}
+          >
             <RotateCw size={14} className={loading ? 'animate-spin' : undefined} /> Refresh
           </button>
-          <button
-            className="btn btn-ghost text-error hover:border-error/40"
-            onClick={() => void handleClear()}
-            disabled={!results.length}
-          >
-            <Trash2 size={14} /> Clear all
-          </button>
+          {confirmClear ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                className="btn border-error/50 bg-error/15 text-error hover:bg-error/25 whitespace-nowrap"
+                onClick={() => void handleClear()}
+              >
+                Confirm clear
+              </button>
+              <button
+                className="btn btn-ghost whitespace-nowrap"
+                onClick={() => setConfirmClear(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              className="btn btn-ghost text-error hover:border-error/40 whitespace-nowrap"
+              onClick={() => setConfirmClear(true)}
+              disabled={!results.length}
+            >
+              <Trash2 size={14} /> Clear all
+            </button>
+          )}
         </div>
       </div>
 
@@ -328,27 +304,16 @@ export default function HistoryView() {
           </div>
         )}
 
-        <div
-          ref={sentinelRef}
-          className="flex min-h-14 items-center justify-center border-t border-line/30 px-4 py-3 text-[11px] text-faint"
-          aria-live="polite"
-        >
-          {loadingMore ? (
-            <span className="flex items-center gap-2">
-              <Loader2 size={13} className="animate-spin" /> Loading more…
-            </span>
-          ) : loadMoreFailed ? (
-            <button className="btn btn-ghost !py-1.5" onClick={() => void loadMore()}>
-              Retry loading more
-            </button>
-          ) : hasMore ? (
-            <button className="btn btn-ghost !py-1.5" onClick={() => void loadMore()}>
-              Load more
-            </button>
-          ) : results.length ? (
-            <span>End of history</span>
-          ) : null}
-        </div>
+        <InfiniteScrollFooter
+          sentinelRef={sentinelRef}
+          loadingMore={loadingMore}
+          loadMoreFailed={loadMoreFailed}
+          hasMore={hasMore}
+          itemCount={results.length}
+          totalCount={stats.total_tests || null}
+          endLabel="End of history"
+          onLoadMore={loadMore}
+        />
       </div>
     </div>
   )
