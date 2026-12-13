@@ -1173,6 +1173,16 @@ fn init_db(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
             tests INTEGER NOT NULL DEFAULT 0,
             seconds REAL NOT NULL DEFAULT 0,
             best_wpm REAL NOT NULL DEFAULT 0
+         );
+
+         CREATE TABLE IF NOT EXISTS game_scores (
+            game_id TEXT PRIMARY KEY,
+            best_score INTEGER NOT NULL DEFAULT 0,
+            best_wpm REAL NOT NULL DEFAULT 0,
+            best_combo INTEGER NOT NULL DEFAULT 0,
+            best_words INTEGER NOT NULL DEFAULT 0,
+            plays INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL
          );",
     )?;
 
@@ -2628,6 +2638,108 @@ fn get_missed_words(
     read_missed_words(&conn, limit.unwrap_or(30))
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct GameScoreRecord {
+    game_id: String,
+    best_score: i64,
+    best_wpm: f64,
+    best_combo: i64,
+    best_words: i64,
+    plays: i64,
+    updated_at: String,
+}
+
+#[tauri::command]
+fn get_game_scores(state: State<'_, AppState>) -> Result<Vec<GameScoreRecord>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT game_id, best_score, best_wpm, best_combo, best_words, plays, updated_at
+             FROM game_scores",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(GameScoreRecord {
+                game_id: row.get(0)?,
+                best_score: row.get(1)?,
+                best_wpm: row.get(2)?,
+                best_combo: row.get(3)?,
+                best_words: row.get(4)?,
+                plays: row.get(5)?,
+                updated_at: row.get(6)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+
+    let mut out = Vec::new();
+    for item in rows {
+        out.push(item.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+fn save_game_score(
+    state: State<'_, AppState>,
+    game_id: String,
+    score: i64,
+    wpm: f64,
+    max_combo: i64,
+    words_cleared: i64,
+) -> Result<GameScoreRecord, String> {
+    let clean_id = game_id.trim();
+    if clean_id.is_empty() || clean_id.len() > 64 {
+        return Err("Invalid game_id".to_string());
+    }
+    let safe_score = score.max(0);
+    let safe_wpm = if wpm.is_finite() { wpm.clamp(0.0, 500.0) } else { 0.0 };
+    let safe_combo = max_combo.max(0);
+    let safe_words = words_cleared.max(0);
+    let now = Utc::now().to_rfc3339();
+
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    conn.execute(
+        "INSERT INTO game_scores (game_id, best_score, best_wpm, best_combo, best_words, plays, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6)
+         ON CONFLICT(game_id) DO UPDATE SET
+           best_score = MAX(best_score, excluded.best_score),
+           best_wpm = MAX(best_wpm, excluded.best_wpm),
+           best_combo = MAX(best_combo, excluded.best_combo),
+           best_words = MAX(best_words, excluded.best_words),
+           plays = plays + 1,
+           updated_at = excluded.updated_at",
+        params![clean_id, safe_score, safe_wpm, safe_combo, safe_words, now],
+    )
+    .map_err(|e| e.to_string())?;
+
+    conn.query_row(
+        "SELECT game_id, best_score, best_wpm, best_combo, best_words, plays, updated_at
+         FROM game_scores WHERE game_id = ?1",
+        params![clean_id],
+        |row| {
+            Ok(GameScoreRecord {
+                game_id: row.get(0)?,
+                best_score: row.get(1)?,
+                best_wpm: row.get(2)?,
+                best_combo: row.get(3)?,
+                best_words: row.get(4)?,
+                plays: row.get(5)?,
+                updated_at: row.get(6)?,
+            })
+        },
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn clear_game_scores(state: State<'_, AppState>) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    conn.execute("DELETE FROM game_scores", [])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn clear_missed_words(state: State<'_, AppState>) -> Result<(), String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
@@ -2680,6 +2792,9 @@ pub fn run() {
             record_missed_words,
             get_missed_words,
             clear_missed_words,
+            get_game_scores,
+            save_game_score,
+            clear_game_scores,
             get_setting,
             set_setting,
             get_all_settings

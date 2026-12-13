@@ -1,4 +1,5 @@
 import {
+  Gamepad2,
   GraduationCap,
   History,
   Keyboard,
@@ -20,6 +21,7 @@ interface SidebarProps {
 
 const NAV: { id: View; label: string; icon: typeof Keyboard }[] = [
   { id: 'type', label: 'Type', icon: Keyboard },
+  { id: 'games', label: 'Games', icon: Gamepad2 },
   { id: 'lessons', label: 'Lessons', icon: GraduationCap },
   { id: 'levels', label: 'Levels', icon: Trophy },
   { id: 'dashboard', label: 'Stats', icon: LayoutDashboard },

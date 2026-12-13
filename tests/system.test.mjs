@@ -31,6 +31,20 @@ import { CARET_STYLES } from '../src/lib/carets.ts'
 import { applySentenceCase, applySentenceCaseToRemaining } from '../src/lib/capitalize.ts'
 import { SOUND_PROFILES } from '../src/lib/sound.ts'
 import { getFingerForCode } from '../src/components/typing/VirtualKeyboard.tsx'
+import {
+  computeAccuracy,
+  computeLiveWpm,
+  computeMultiplier,
+  computeWaveLevel,
+  computeWordScore
+} from '../src/engine/scoring.ts'
+import { createWordDispenser } from '../src/engine/wordPool.ts'
+import {
+  evaluateArcadeLevelUnlock,
+  getArcadeLevelRequirement
+} from '../src/engine/progression.ts'
+import { clearGameScores, loadGameScores, recordGameScore } from '../src/engine/scores.ts'
+import { GAMES } from '../src/components/games/registry.ts'
 
 function createMemoryStorage() {
   const store = new Map()
@@ -339,5 +353,111 @@ test('guided lessons, missed-words drills, consistency, streaks, and PB detectio
   assert.equal(missed[1].word, 'typing')
   await clearMissedWords()
   assert.equal((await getMissedWords(10)).length, 0)
+})
+
+test('shared DRY game engine scoring, word dispenser, 15-game registry, progression, and high scores work cleanly', () => {
+  assert.equal(GAMES.length, 15)
+  assert.deepEqual(
+    GAMES.map((g) => g.id),
+    [
+      'raindrops',
+      'street-racer',
+      'cyber-duel',
+      'rooftop-runner',
+      'sky-tower',
+      'falling-words',
+      'speed-blitz',
+      'memory-flash',
+      'core-defense',
+      'anagram-burst',
+      'word-chain',
+      'track-runner',
+      'boss-raid',
+      'mirror-mind',
+      'pulse-cadence'
+    ]
+  )
+
+  // Tiered profile-avatar unlock curve: 1-5 easy, 6-10 moderate, 11-20 hard, 21-30 very hard
+  assert.equal(getArcadeLevelRequirement(1).tierLabel, 'Easy')
+  assert.equal(getArcadeLevelRequirement(5).tierLabel, 'Easy')
+  assert.equal(getArcadeLevelRequirement(6).tierLabel, 'Moderate')
+  assert.equal(getArcadeLevelRequirement(10).tierLabel, 'Moderate')
+  assert.equal(getArcadeLevelRequirement(15).tierLabel, 'Hard')
+  assert.equal(getArcadeLevelRequirement(21).tierLabel, 'Very Hard')
+  assert.equal(getArcadeLevelRequirement(30).tierLabel, 'Very Hard')
+
+  const easyPass = evaluateArcadeLevelUnlock(1, {
+    wpm: 15,
+    accuracy: 92,
+    wordsCleared: 8,
+    maxCombo: 2
+  })
+  assert.equal(easyPass.unlocked, true)
+
+  const hardFailCombo = evaluateArcadeLevelUnlock(25, {
+    wpm: 80,
+    accuracy: 98,
+    wordsCleared: 30,
+    maxCombo: 5
+  })
+  assert.equal(hardFailCombo.unlocked, false)
+
+  const hardPass = evaluateArcadeLevelUnlock(25, {
+    wpm: 80,
+    accuracy: 98,
+    wordsCleared: 30,
+    maxCombo: 14
+  })
+  assert.equal(hardPass.unlocked, true)
+
+  assert.equal(computeMultiplier(0), 1)
+  assert.equal(computeMultiplier(5), 2)
+  assert.equal(computeMultiplier(25), 5)
+  assert.equal(computeWordScore(5, 5, 10), 120)
+  assert.equal(computeAccuracy(18, 20), 90)
+  assert.equal(computeAccuracy(0, 0), 100)
+  assert.equal(computeLiveWpm(50, 10), 60)
+  assert.equal(computeWaveLevel(0), 1)
+  assert.equal(computeWaveLevel(16), 3)
+
+  const dispenser = createWordDispenser('mixed')
+  const blocked = ['a', 'b', 'c', 'd', 'e']
+  const picked = dispenser.next({ minLength: 4, maxLength: 8, excludeFirstLetters: blocked })
+  assert.ok(picked.length >= 4 && picked.length <= 8)
+  assert.equal(blocked.includes(picked[0]), false)
+
+  const chained = dispenser.next({ startsWith: 's', minLength: 3, maxLength: 8 })
+  assert.equal(chained[0], 's')
+
+  globalThis.localStorage = createMemoryStorage()
+  clearGameScores()
+  const initial = loadGameScores()
+  assert.equal(initial['falling-words'].bestScore, 0)
+
+  const firstRun = recordGameScore('falling-words', {
+    score: 420,
+    wpm: 68,
+    maxCombo: 9,
+    wordsCleared: 14
+  })
+  assert.equal(firstRun.isNewBest, true)
+  assert.equal(firstRun.record.bestScore, 420)
+  assert.equal(firstRun.record.plays, 1)
+
+  const lowerRun = recordGameScore('falling-words', {
+    score: 200,
+    wpm: 72,
+    maxCombo: 4,
+    wordsCleared: 8
+  })
+  assert.equal(lowerRun.isNewBest, false)
+  assert.equal(lowerRun.record.bestScore, 420)
+  assert.equal(lowerRun.record.bestWpm, 72)
+  assert.equal(lowerRun.record.plays, 2)
+
+  assert.equal(loadGameScores()['speed-blitz'].plays, 0)
+  clearGameScores()
+  assert.equal(loadGameScores()['falling-words'].plays, 0)
 })
 

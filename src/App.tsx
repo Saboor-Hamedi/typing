@@ -5,6 +5,7 @@ import Sidebar from './components/Sidebar'
 import ShortcutsSheet from './components/ShortcutsSheet'
 import TypingTest from './components/typing/TypingTest'
 import DashboardView from './components/views/DashboardView'
+import GamesView from './components/views/GamesView'
 import HistoryView from './components/views/HistoryView'
 import LessonsView from './components/views/LessonsView'
 import LevelsView from './components/views/LevelsView'
@@ -83,6 +84,12 @@ export default function App() {
       if (!(event.ctrlKey || event.metaKey)) return
       const key = event.key.toLowerCase()
       if (key === 'p') {
+        // Block WebView2/browser default print dialog
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
+      if (event.key === '?' || event.code === 'Slash') {
         event.preventDefault()
         event.stopPropagation()
         setShortcutsOpen((open) => !open)
@@ -159,7 +166,7 @@ export default function App() {
 
         <main
           className={`relative min-w-0 flex-1 ${
-            view === 'type' ? 'overflow-hidden' : 'overflow-y-auto'
+            view === 'type' || view === 'games' ? 'overflow-hidden' : 'overflow-y-auto'
           }`}
         >
           <ErrorBoundary
@@ -168,11 +175,11 @@ export default function App() {
           >
             <div
               className={`fade-up mx-auto flex ${
-                view === 'type' ? 'h-full min-h-0' : 'min-h-full'
+                view === 'type' || view === 'games' ? 'h-full min-h-0' : 'min-h-full'
               } w-full flex-col ${
                 zenActive
                   ? 'justify-center px-4 py-4 sm:px-8'
-                  : view === 'type'
+                  : view === 'type' || view === 'games'
                     ? 'px-3.5 py-3 sm:px-6 sm:py-4 lg:px-10 lg:py-4'
                     : 'px-3.5 py-5 sm:px-6 sm:py-7 lg:px-10 lg:py-8'
               }`}
@@ -197,6 +204,7 @@ export default function App() {
                   />
                 </div>
               )}
+              {view === 'games' && <GamesView onOpenClassic={() => navigate('type')} />}
               {view === 'lessons' && <LessonsView onStartLesson={openLesson} />}
               {view === 'levels' && <LevelsView onPlay={openLevel} />}
               {view === 'dashboard' && (

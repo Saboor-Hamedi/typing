@@ -3,7 +3,7 @@ export type Difficulty = 'beginner' | 'intermediate' | 'advanced' | 'mixed'
 export type QuoteLength = 'short' | 'long'
 export type CaretStyle = 'line' | 'block' | 'outline' | 'underline' | 'pill' | 'comet'
 export type SoundProfile = 'thock' | 'clicky' | 'typewriter' | 'soft'
-export type View = 'type' | 'lessons' | 'levels' | 'history' | 'dashboard' | 'settings'
+export type View = 'type' | 'games' | 'lessons' | 'levels' | 'history' | 'dashboard' | 'settings'
 
 export interface Settings {
   theme: string

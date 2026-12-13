@@ -1,0 +1,325 @@
+/**
+ * Crisp, theme-aware miniature visual thumbnails for all 10 typing games.
+ * Built with lightweight inline visuals using TypingZone's CSS theme tokens so
+ * every thumbnail loads instantly offline and adapts to all 8 app themes.
+ */
+
+import { Building2, Car, Droplets, Shield, Skull, Swords } from 'lucide-react'
+import type { GameId } from '../../engine'
+
+export default function GameThumbnail({ gameId }: { gameId: GameId }) {
+  return (
+    <div className="relative h-32 w-full overflow-hidden rounded-xl border border-line/55 bg-bg/85 select-none">
+      {/* Subtle blueprint grid backdrop */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-20"
+        style={{
+          backgroundImage:
+            'linear-gradient(var(--c-line) 1px, transparent 1px), linear-gradient(90deg, var(--c-line) 1px, transparent 1px)',
+          backgroundSize: '20px 20px'
+        }}
+      />
+
+      {gameId === 'raindrops' && (
+        <div className="relative h-full w-full font-mono text-[10px]">
+          <div className="absolute left-[24%] top-[18%] flex flex-col items-center">
+            <Droplets size={16} className="text-sub/70" />
+            <span className="-mt-1 rounded border border-line/70 bg-surface px-1.5 py-0.5 text-sub">
+              mist
+            </span>
+          </div>
+          <div className="absolute left-[56%] top-[34%] flex flex-col items-center transition-transform duration-300 group-hover:translate-y-1">
+            <Droplets size={18} className="text-accent" />
+            <span className="-mt-1 rounded border border-accent bg-surface px-1.5 py-0.5 shadow-[0_0_12px_-3px_var(--c-accent)]">
+              <span className="text-accent">ra</span>
+              <span className="text-text">in</span>
+            </span>
+          </div>
+          <div className="absolute inset-x-0 bottom-0 h-[24%] border-t border-accent/45 bg-gradient-to-t from-accent/15 to-transparent" />
+          <div className="absolute bottom-[9%] left-[32%] h-2.5 w-12 rounded-full border border-accent/55" />
+        </div>
+      )}
+
+      {gameId === 'street-racer' && (
+        <div className="relative h-full w-full overflow-hidden font-mono text-[10px]">
+          <div className="absolute inset-y-0 left-1/2 w-28 -translate-x-1/2 border-x border-accent/40 bg-surface/90">
+            <div className="absolute inset-y-0 left-1/3 border-l border-dashed border-line/70" />
+            <div className="absolute inset-y-0 left-2/3 border-l border-dashed border-line/70" />
+          </div>
+          <span className="absolute left-[40%] top-[20%] h-5 w-3 rounded bg-error/80" />
+          <div className="absolute bottom-[16%] left-1/2 flex -translate-x-1/2 flex-col items-center transition-transform duration-300 group-hover:-translate-y-1.5">
+            <Car size={20} className="text-accent" />
+            <span className="h-3 w-1.5 rounded-b-full bg-accent/80 blur-[1px]" />
+          </div>
+          <span className="absolute left-3 top-2.5 font-bold text-accent">214</span>
+        </div>
+      )}
+
+      {gameId === 'cyber-duel' && (
+        <div className="relative flex h-full w-full flex-col justify-between p-3 font-mono text-[9px]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-elevated">
+              <div className="h-full w-4/5 bg-accent" />
+            </div>
+            <span className="text-[8px] font-bold text-sub">VS</span>
+            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-elevated">
+              <div className="h-full w-3/5 bg-error" />
+            </div>
+          </div>
+          <div className="flex items-center justify-center gap-6">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/60 bg-accent-soft text-accent transition-transform duration-200 group-hover:translate-x-1">
+              <Swords size={16} />
+            </span>
+            <span className="rounded border border-error/60 bg-surface px-1.5 py-0.5 text-error">
+              parry
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-error/55 bg-error/15 text-error transition-transform duration-200 group-hover:-translate-x-1">
+              <Swords size={16} />
+            </span>
+          </div>
+          <div className="h-px w-full bg-line/70" />
+        </div>
+      )}
+
+      {gameId === 'rooftop-runner' && (
+        <div className="relative h-full w-full overflow-hidden font-mono text-[9px]">
+          <div className="absolute bottom-[24%] left-[10%] h-14 w-8 bg-elevated/70" />
+          <div className="absolute bottom-[24%] left-[32%] h-20 w-10 bg-elevated/60" />
+          <div className="absolute bottom-[24%] right-[16%] h-16 w-12 bg-elevated/70" />
+          <div className="absolute inset-x-0 bottom-[24%] h-0.5 bg-accent/60" />
+          <span className="absolute bottom-[40%] left-[24%] h-4 w-4 rounded-full bg-accent transition-transform duration-300 group-hover:-translate-y-2" />
+          <div className="absolute bottom-[24%] right-[24%] flex flex-col items-center">
+            <span className="mb-1 rounded border border-accent bg-surface px-1.5 py-0.5">
+              <span className="text-accent">va</span>ult
+            </span>
+            <span className="h-6 w-5 rounded-t border border-error/70 bg-elevated" />
+          </div>
+        </div>
+      )}
+
+      {gameId === 'sky-tower' && (
+        <div className="relative flex h-full w-full flex-col items-center justify-end pb-3 font-mono text-[9px]">
+          <div className="absolute top-0 left-1/2 h-8 w-px bg-line/80" />
+          <span className="mb-2 rounded border border-accent bg-surface px-2.5 py-0.5 transition-transform duration-300 group-hover:translate-y-1">
+            <span className="text-accent">st</span>eel
+          </span>
+          <div className="flex flex-col items-center gap-1">
+            <span className="flex h-4 w-20 items-center justify-center rounded border border-accent/60 bg-surface text-accent">
+              <Building2 size={10} />
+            </span>
+            <span className="h-4 w-24 rounded border border-line/70 bg-surface" />
+            <span className="h-4 w-28 rounded border border-line/60 bg-elevated/70" />
+          </div>
+        </div>
+      )}
+
+      {gameId === 'falling-words' && (
+        <div className="relative h-full w-full font-mono text-[10px]">
+          <span className="absolute left-[18%] top-[14%] rounded-md border border-line/70 bg-surface px-2 py-0.5 text-sub">
+            orbit
+          </span>
+          <span className="absolute left-[54%] top-[34%] rounded-md border border-accent bg-surface px-2 py-0.5 shadow-[0_0_12px_-3px_var(--c-accent)] transition-transform duration-300 group-hover:translate-y-1">
+            <span className="text-accent">sp</span>
+            <span className="text-text">ark</span>
+          </span>
+          <span className="absolute left-[26%] top-[62%] rounded-md border border-error/65 bg-surface px-2 py-0.5 text-error">
+            drift
+          </span>
+          <div className="absolute inset-x-0 bottom-[16%] h-px bg-gradient-to-r from-transparent via-error/70 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-[16%] bg-gradient-to-t from-error/15 to-transparent" />
+        </div>
+      )}
+
+      {gameId === 'speed-blitz' && (
+        <div className="relative flex h-full w-full flex-col items-center justify-center gap-2.5 px-5">
+          <div className="rounded-lg border border-line/70 bg-surface px-3.5 py-1.5 font-mono text-sm font-semibold tracking-wider transition-transform duration-200 group-hover:scale-105">
+            <span className="text-accent">vel</span>
+            <span className="border-b-2 border-accent text-text">o</span>
+            <span className="text-sub/60">city</span>
+          </div>
+          <div className="w-3/4">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-elevated">
+              <div className="h-full w-[64%] rounded-full bg-accent transition-all duration-300 group-hover:w-[82%]" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {gameId === 'memory-flash' && (
+        <div className="relative flex h-full w-full flex-col items-center justify-center gap-2 px-4">
+          <div className="flex items-center gap-1.5 font-mono text-xs font-semibold">
+            {['f', 'l', '•', '•', 'h'].map((ch, i) => (
+              <span
+                key={i}
+                className={
+                  i < 2
+                    ? 'flex h-8 w-7 items-center justify-center rounded-lg border border-accent/55 bg-accent-soft text-accent'
+                    : i === 2
+                      ? 'flex h-8 w-7 items-center justify-center rounded-lg border border-accent bg-surface text-text'
+                      : 'flex h-8 w-7 items-center justify-center rounded-lg border border-line/70 bg-surface/80 text-faint'
+                }
+              >
+                {ch}
+              </span>
+            ))}
+          </div>
+          <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-sub">
+            type from memory
+          </span>
+        </div>
+      )}
+
+      {gameId === 'core-defense' && (
+        <div className="relative h-full w-full font-mono text-[9px]">
+          <div className="absolute inset-x-0 top-1/2 h-px bg-line/60" />
+          <div className="absolute inset-y-0 left-1/2 w-px bg-line/60" />
+          <div className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-accent/70 bg-surface text-accent shadow-[0_0_16px_-4px_var(--c-accent)] transition-transform duration-300 group-hover:scale-110">
+            <Shield size={14} />
+          </div>
+          <span className="absolute left-1/2 top-[12%] -translate-x-1/2 rounded border border-accent bg-surface px-1.5 py-0.5">
+            <span className="text-accent">n</span>
+            <span className="text-text">ova</span>
+          </span>
+          <span className="absolute left-[14%] top-1/2 -translate-y-1/2 rounded border border-line/70 bg-surface px-1.5 py-0.5 text-sub">
+            pulse
+          </span>
+          <span className="absolute right-[12%] top-1/2 -translate-y-1/2 rounded border border-error/60 bg-surface px-1.5 py-0.5 text-error">
+            ion
+          </span>
+        </div>
+      )}
+
+      {gameId === 'anagram-burst' && (
+        <div className="relative flex h-full w-full flex-col items-center justify-center gap-2.5 font-mono">
+          <div className="flex gap-1.5 text-[11px] font-semibold">
+            {['R', 'T', 'A', 'S'].map((ch, i) => (
+              <span
+                key={i}
+                className={
+                  i === 3
+                    ? 'flex h-7 w-7 items-center justify-center rounded-md border border-line/35 bg-elevated/30 text-faint opacity-45'
+                    : 'flex h-7 w-7 items-center justify-center rounded-md border border-line/70 bg-surface text-text'
+                }
+              >
+                {ch}
+              </span>
+            ))}
+          </div>
+          <div className="flex gap-1.5 text-xs font-semibold">
+            <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent/60 bg-accent-soft text-accent">
+              s
+            </span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent bg-surface text-text">
+              _
+            </span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-md border border-line/50 bg-bg/60 text-faint">
+              _
+            </span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-md border border-line/50 bg-bg/60 text-faint">
+              _
+            </span>
+          </div>
+        </div>
+      )}
+
+      {gameId === 'word-chain' && (
+        <div className="relative flex h-full w-full items-center justify-center gap-1.5 px-3 font-mono text-xs font-semibold">
+          <span className="rounded-lg border border-line/60 bg-surface/80 px-2 py-1 text-sub">
+            cod<span className="text-accent">e</span>
+          </span>
+          <span className="text-faint">→</span>
+          <span className="rounded-lg border border-accent bg-surface px-2.5 py-1 shadow-[0_0_12px_-4px_var(--c-accent)]">
+            <span className="text-accent">e</span>
+            <span className="text-text">ch</span>
+            <span className="underline decoration-accent">o</span>
+          </span>
+          <span className="text-faint">→</span>
+          <span className="rounded-lg border border-line/60 bg-surface/60 px-2 py-1 text-sub">
+            <span className="text-accent">o</span>rbit
+          </span>
+        </div>
+      )}
+
+      {gameId === 'track-runner' && (
+        <div className="relative flex h-full w-full flex-col justify-center gap-2 px-4 font-mono text-[10px]">
+          <div className="absolute inset-y-0 left-[16%] w-0.5 bg-error/65" />
+          {[
+            { word: 'dash', x: '62%', accent: false },
+            { word: 'bolt', x: '36%', accent: true },
+            { word: 'rush', x: '74%', accent: false }
+          ].map((lane, idx) => (
+            <div
+              key={idx}
+              className="relative flex h-6 items-center rounded-lg border border-line/45 bg-surface/60"
+            >
+              <span
+                className={
+                  lane.accent
+                    ? 'absolute -translate-x-1/2 rounded border border-accent bg-surface px-2 py-0.5 text-text transition-transform duration-300 group-hover:-translate-x-[65%]'
+                    : 'absolute -translate-x-1/2 rounded border border-line/70 bg-surface px-2 py-0.5 text-sub'
+                }
+                style={{ left: lane.x }}
+              >
+                {lane.accent ? (
+                  <>
+                    <span className="text-accent">bo</span>lt
+                  </>
+                ) : (
+                  lane.word
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {gameId === 'boss-raid' && (
+        <div className="relative flex h-full w-full flex-col items-center justify-center gap-2 px-5">
+          <div className="flex w-full items-center gap-2 rounded-lg border border-line/65 bg-surface/90 px-2.5 py-1.5">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-error/15 text-error">
+              <Skull size={12} />
+            </span>
+            <div className="flex-1">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg">
+                <div className="h-full w-[58%] rounded-full bg-accent" />
+              </div>
+              <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-bg">
+                <div className="h-full w-[42%] rounded-full bg-error" />
+              </div>
+            </div>
+          </div>
+          <div className="rounded-md border border-accent/50 bg-surface px-3 py-0.5 font-mono text-xs font-semibold">
+            <span className="text-accent">str</span>
+            <span className="text-text">ike</span>
+          </div>
+        </div>
+      )}
+
+      {gameId === 'mirror-mind' && (
+        <div className="relative flex h-full w-full flex-col items-center justify-center gap-2 font-mono">
+          <div className="flex items-center gap-1 rounded-lg border border-line/70 bg-surface px-3 py-1.5 text-sm font-semibold tracking-widest">
+            <span className="text-sub">s</span>
+            <span className="text-sub">u</span>
+            <span className="text-sub">c</span>
+            <span className="border-b border-accent text-text">o</span>
+            <span className="text-accent">f</span>
+          </div>
+          <span className="text-[9px] uppercase tracking-[0.16em] text-faint">
+            right → left · focus
+          </span>
+        </div>
+      )}
+
+      {gameId === 'pulse-cadence' && (
+        <div className="relative flex h-full w-full items-center justify-center">
+          <div className="h-24 w-24 rounded-full border-2 border-accent/65 shadow-[0_0_22px_-4px_var(--c-accent)] transition-transform duration-300 group-hover:scale-110" />
+          <div className="absolute h-16 w-16 rounded-full border border-line/60" />
+          <span className="absolute rounded-lg border border-line/70 bg-surface/95 px-2.5 py-1 font-mono text-xs font-semibold">
+            <span className="text-accent">be</span>
+            <span className="text-text">at</span>
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
