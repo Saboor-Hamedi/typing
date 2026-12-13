@@ -32,9 +32,25 @@ interface SlashArc {
   facing: 1 | -1
   life: number
   color: string
+  large?: boolean
+}
+
+interface FloatDmg {
+  x: number
+  y: number
+  text: string
+  life: number
+  color: string
 }
 
 const OPPONENTS = ['Kuro', 'Vex', 'Ronin', 'Kaze', 'Titan', 'Shogun']
+const DOJO_PETALS = Array.from({ length: 18 }, (_, i) => ({
+  x: (i * 59 + 11) % 100,
+  y: (i * 37 + 7) % 75,
+  spdX: -18 - (i % 4) * 9,
+  spdY: 14 + (i % 3) * 8,
+  size: 2 + (i % 3)
+}))
 
 export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('cyber-duel')
@@ -48,6 +64,7 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
   const roundRef = useRef(1)
   const enemyHpRef = useRef(100)
   const enemyMaxHpRef = useRef(100)
+  const chiRef = useRef(0)
   const playerAnimRef = useRef(0)
   const enemyAnimRef = useRef(0)
   const enemyHitRef = useRef(0)
@@ -55,6 +72,7 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
   const bannerRef = useRef('')
   const sparksRef = useRef<HitSpark[]>([])
   const slashesRef = useRef<SlashArc[]>([])
+  const popupsRef = useRef<FloatDmg[]>([])
   const clockRef = useRef(0)
 
   const spawnSparks = useCallback((x: number, y: number, color: string, count = 16) => {
@@ -356,9 +374,21 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       ctx.stroke()
     }
 
-    // Top Fighter HP Bars
+    // Drifting moonlit sakura embers across dojo
+    for (const p of DOJO_PETALS) {
+      const px = ((p.x / 100) * width + t * p.spdX + width * 10) % width
+      const py = ((p.y / 100) * floorY + t * p.spdY) % floorY
+      ctx.fillStyle = palette.accent
+      ctx.globalAlpha = 0.25
+      ctx.beginPath()
+      ctx.ellipse(px, py, p.size * 1.4, p.size * 0.7, t + p.x, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+
+    // Top Fighter HP Bars & Player Shadow Chi Finisher Gauge
     const oppName = OPPONENTS[(roundRef.current - 1) % OPPONENTS.length]
-    const barW = Math.min(280, width * 0.38)
+    const barW = Math.min(280, width * 0.36)
     const bx = width - barW - 24
     ctx.font = '700 11px "Inter Variable", sans-serif'
     ctx.textAlign = 'right'
@@ -373,14 +403,26 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     ctx.roundRect(bx, 34, barW * Math.max(0, enemyHpRef.current / enemyMaxHpRef.current), 10, 5)
     ctx.fill()
 
-    // Player label + action banner
+    // Player label + Chi Finisher meter
+    const chiReady = chiRef.current >= 100
     ctx.textAlign = 'left'
-    ctx.fillStyle = palette.accent
-    ctx.fillText('YOU · CYBER STRIKER', 24, 26)
+    ctx.fillStyle = chiReady ? '#facc15' : palette.accent
+    ctx.fillText(chiReady ? 'YOU · DRAGON FINISHER READY!' : 'YOU · CYBER STRIKER', 24, 26)
+
+    const chiW = Math.min(180, width * 0.24)
+    ctx.fillStyle = palette.elevated
+    ctx.beginPath()
+    ctx.roundRect(24, 34, chiW, 8, 4)
+    ctx.fill()
+    ctx.fillStyle = chiReady ? '#facc15' : palette.accent
+    ctx.beginPath()
+    ctx.roundRect(24, 34, chiW * Math.min(1, chiRef.current / 100), 8, 4)
+    ctx.fill()
+
     if (bannerRef.current) {
-      ctx.font = '700 13px "JetBrains Mono Variable", monospace'
-      ctx.fillStyle = isParryRef.current ? palette.error : palette.accent
-      ctx.fillText(bannerRef.current, 24, 46)
+      ctx.font = '700 12px "JetBrains Mono Variable", monospace'
+      ctx.fillStyle = chiReady ? '#facc15' : isParryRef.current ? palette.error : palette.accent
+      ctx.fillText(bannerRef.current, 24, 58)
     }
 
     // Articulated Cyber-Samurai Fighters
@@ -417,20 +459,21 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
 
     // Crescent Blade Slash Arcs
     for (const sl of slashesRef.current) {
+      const r = sl.large ? 76 : 52
       ctx.save()
       ctx.translate(sl.x, sl.y)
       ctx.scale(sl.facing, 1)
       ctx.strokeStyle = sl.color
       ctx.globalAlpha = Math.max(0, sl.life * 2.4)
-      ctx.lineWidth = 6 * sl.life + 1
+      ctx.lineWidth = (sl.large ? 9 : 6) * sl.life + 1
       ctx.lineCap = 'round'
       ctx.beginPath()
-      ctx.arc(0, 0, 52, -1.1, 0.9)
+      ctx.arc(0, 0, r, -1.15, 0.95)
       ctx.stroke()
       ctx.strokeStyle = '#ffffff'
-      ctx.lineWidth = 2
+      ctx.lineWidth = sl.large ? 3 : 2
       ctx.beginPath()
-      ctx.arc(0, 0, 52, -0.9, 0.7)
+      ctx.arc(0, 0, r, -0.9, 0.7)
       ctx.stroke()
       ctx.restore()
     }
@@ -446,6 +489,16 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     }
     ctx.globalAlpha = 1
 
+    // Floating combat damage numbers
+    ctx.font = '700 15px "JetBrains Mono Variable", monospace'
+    ctx.textAlign = 'center'
+    for (const pop of popupsRef.current) {
+      ctx.fillStyle = pop.color
+      ctx.globalAlpha = Math.max(0, pop.life * 1.35)
+      ctx.fillText(pop.text, pop.x, pop.y)
+    }
+    ctx.globalAlpha = 1
+
     // Combat prompt card centered above fighters
     const word = wordRef.current
     if (word) {
@@ -455,9 +508,10 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       const px = width / 2 - pw / 2
       const py = height * 0.16
       const parry = isParryRef.current
+      const finisher = !parry && chiRef.current >= 100
 
       ctx.fillStyle = `${palette.surface}f5`
-      ctx.strokeStyle = parry ? palette.error : palette.accent
+      ctx.strokeStyle = parry ? palette.error : finisher ? '#facc15' : palette.accent
       ctx.lineWidth = 2
       ctx.beginPath()
       ctx.roundRect(px, py, pw, 66, 14)
@@ -466,8 +520,16 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
 
       ctx.font = '700 9px "Inter Variable", sans-serif'
       ctx.textAlign = 'center'
-      ctx.fillStyle = parry ? palette.error : palette.accent
-      ctx.fillText(parry ? 'INCOMING STRIKE — PARRY!' : 'ATTACK COMBO', width / 2, py + 15)
+      ctx.fillStyle = parry ? palette.error : finisher ? '#facc15' : palette.accent
+      ctx.fillText(
+        parry
+          ? 'INCOMING STRIKE — PARRY!'
+          : finisher
+            ? 'DRAGON FINISHER — 2× DAMAGE!'
+            : 'ATTACK COMBO',
+        width / 2,
+        py + 15
+      )
 
       ctx.font = '600 22px "JetBrains Mono Variable", monospace'
       ctx.textAlign = 'left'
@@ -495,6 +557,7 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       roundRef.current = 1
       enemyHpRef.current = 100
       enemyMaxHpRef.current = 100
+      chiRef.current = 0
       playerAnimRef.current = 0
       enemyAnimRef.current = 0
       enemyHitRef.current = 0
@@ -502,6 +565,7 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       bannerRef.current = ''
       sparksRef.current = []
       slashesRef.current = []
+      popupsRef.current = []
       wordRef.current = ''
       typedRef.current = 0
       drawFrame()
@@ -528,21 +592,34 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
         .map((sl) => ({ ...sl, life: sl.life - dt * 2.8 }))
         .filter((sl) => sl.life > 0)
 
+      popupsRef.current = popupsRef.current
+        .map((p) => ({ ...p, y: p.y - 46 * dt, life: p.life - dt }))
+        .filter((p) => p.life > 0)
+
       if (wordRef.current) {
         attackTimerRef.current = Math.max(0, attackTimerRef.current - dt)
         if (attackTimerRef.current <= 0) {
           enemyAnimRef.current = 1
           playerHitRef.current = 1
+          chiRef.current = Math.max(0, chiRef.current - 20)
           bannerRef.current = 'HIT TAKEN!'
           const rect = canvasRef.current?.getBoundingClientRect()
           if (rect) {
-            spawnSparks(rect.width * 0.36, rect.height * 0.62, readCanvasPalette().error, 18)
+            const err = readCanvasPalette().error
+            spawnSparks(rect.width * 0.36, rect.height * 0.62, err, 18)
             slashesRef.current.push({
               x: rect.width * 0.38,
               y: rect.height * 0.65,
               facing: -1,
               life: 0.45,
-              color: readCanvasPalette().error
+              color: err
+            })
+            popupsRef.current.push({
+              x: rect.width * 0.33,
+              y: rect.height * 0.55,
+              text: '-1 SHIELD',
+              life: 0.85,
+              color: err
             })
           }
           const ended = actions.loseLife(1)
@@ -566,32 +643,59 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
 
       if (typedRef.current >= current.length) {
         const wasParry = isParryRef.current
-        const dmg = wasParry ? 34 : 20 + current.length * 2
-        actions.completeWord(current, wasParry ? 30 : 12)
+        const isFinisher = !wasParry && chiRef.current >= 100
+        const baseDmg = wasParry ? 36 : 20 + current.length * 2
+        const dmg = isFinisher ? baseDmg * 2 : baseDmg
+        actions.completeWord(current, isFinisher ? 40 : wasParry ? 30 : 12)
+
+        if (isFinisher) {
+          chiRef.current = 0
+          actions.playSfx('powerup')
+        } else {
+          chiRef.current = Math.min(100, chiRef.current + (wasParry ? 38 : 24))
+        }
 
         playerAnimRef.current = 1
         enemyHitRef.current = 1
         enemyHpRef.current = Math.max(0, enemyHpRef.current - dmg)
-        bannerRef.current = wasParry ? `COUNTER PARRY -${dmg}!` : `STRIKE -${dmg}!`
+        bannerRef.current = isFinisher
+          ? `DRAGON FINISHER -${dmg}!`
+          : wasParry
+            ? `COUNTER PARRY -${dmg}!`
+            : `STRIKE -${dmg}!`
 
         const rect = canvasRef.current?.getBoundingClientRect()
         if (rect) {
           const palette = readCanvasPalette()
-          spawnSparks(rect.width * 0.64, rect.height * 0.62, palette.accent, 22)
+          const fxColor = isFinisher ? '#facc15' : palette.accent
+          spawnSparks(rect.width * 0.64, rect.height * 0.62, fxColor, isFinisher ? 34 : 22)
           slashesRef.current.push({
             x: rect.width * 0.6,
             y: rect.height * 0.65,
             facing: 1,
-            life: 0.45,
-            color: palette.accent
+            life: 0.5,
+            color: fxColor,
+            large: isFinisher
+          })
+          popupsRef.current.push({
+            x: rect.width * 0.67,
+            y: rect.height * 0.52,
+            text: isFinisher ? `FINISHER -${dmg}!` : wasParry ? `PARRY -${dmg}!` : `-${dmg}`,
+            life: 0.9,
+            color: fxColor
           })
         }
 
         if (enemyHpRef.current <= 0) {
+          const clearedRound = roundRef.current
           roundRef.current += 1
           enemyMaxHpRef.current = 100 + (roundRef.current - 1) * 35
           enemyHpRef.current = enemyMaxHpRef.current
           bannerRef.current = `KO! ROUND ${roundRef.current}`
+          actions.playSfx('bossko')
+          if (clearedRound % 2 === 0) {
+            actions.gainLife(1, `Round ${clearedRound} KO · +1 Shield`)
+          }
           loadPrompt(actions, false)
         } else {
           const nextParry = !wasParry && Math.random() < 0.38

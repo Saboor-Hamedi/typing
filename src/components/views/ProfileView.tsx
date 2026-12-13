@@ -100,8 +100,10 @@ export default function ProfileView({
   const [activeTab, setActiveTab] = useState<ProfileTableTab>('tests')
   const [liveTick, setLiveTick] = useState(0)
 
-  // Profile editor + Avatar picker UI states
+  // Profile editor + Inline Name Rename + Avatar picker UI states
   const [editingProfile, setEditingProfile] = useState(false)
+  const [quickRenaming, setQuickRenaming] = useState(false)
+  const [quickNameDraft, setQuickNameDraft] = useState(profile.displayName)
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false)
   const [draftName, setDraftName] = useState(profile.displayName)
   const [draftHandle, setDraftHandle] = useState(profile.handle)
@@ -109,8 +111,15 @@ export default function ProfileView({
   const [draftGoal, setDraftGoal] = useState(String(profile.goalWpm))
   const [coverFailed, setCoverFailed] = useState(false)
 
+  const quickNameInputRef = useRef<HTMLInputElement | null>(null)
   const coverInputRef = useRef<HTMLInputElement | null>(null)
   const tableScrollRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!quickRenaming) return
+    quickNameInputRef.current?.focus()
+    quickNameInputRef.current?.select()
+  }, [quickRenaming])
 
   const refreshLiveSnapshot = useCallback(async () => {
     try {
@@ -295,6 +304,20 @@ export default function ProfileView({
     setEditingProfile(true)
   }
 
+  const startQuickRename = () => {
+    setQuickNameDraft(profile.displayName)
+    setQuickRenaming(true)
+  }
+
+  const commitQuickRename = () => {
+    const trimmed = quickNameDraft.trim()
+    if (trimmed) {
+      const saved = saveUserProfile({ displayName: trimmed })
+      setProfile(saved)
+    }
+    setQuickRenaming(false)
+  }
+
   const saveProfileEdits = () => {
     const saved = saveUserProfile({
       displayName: draftName,
@@ -427,12 +450,60 @@ export default function ProfileView({
                 </button>
               </div>
 
-              {/* Name, Current Rank, Handle */}
+              {/* Name (click to rename inline), Current Rank, Handle */}
               <div className="pb-1">
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <h1 className="text-xl font-semibold tracking-tight text-text sm:text-2xl">
-                    {profile.displayName}
-                  </h1>
+                <div className="flex flex-wrap items-center gap-2">
+                  {quickRenaming ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        commitQuickRename()
+                      }}
+                      className="flex items-center gap-1.5"
+                    >
+                      <input
+                        ref={quickNameInputRef}
+                        type="text"
+                        value={quickNameDraft}
+                        onChange={(e) => setQuickNameDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setQuickRenaming(false)
+                        }}
+                        maxLength={48}
+                        aria-label="Rename display name"
+                        className="w-48 rounded-lg border border-accent bg-surface px-2.5 py-1 text-lg font-semibold text-text outline-none sm:w-56 sm:text-xl"
+                      />
+                      <button
+                        type="submit"
+                        aria-label="Save name"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-bg hover:opacity-90"
+                      >
+                        <Check size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Cancel rename"
+                        onClick={() => setQuickRenaming(false)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line/70 text-sub hover:text-text"
+                      >
+                        <X size={14} />
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startQuickRename}
+                      title="Click to rename"
+                      className="group/title inline-flex items-center gap-2 text-left"
+                    >
+                      <h1 className="text-xl font-semibold tracking-tight text-text transition-colors group-hover/title:text-accent sm:text-2xl">
+                        {profile.displayName}
+                      </h1>
+                      <span className="flex h-6 w-6 items-center justify-center rounded-md text-faint transition-colors group-hover/title:bg-elevated group-hover/title:text-accent">
+                        <Pencil size={13} />
+                      </span>
+                    </button>
+                  )}
                   <span className="text-xs text-faint">@{profile.handle}</span>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-sub">

@@ -80,9 +80,11 @@ export interface LevelUnlockOutcome {
   reason?: string
 }
 
+export type ArcadePace = 'chill' | 'standard' | 'pro'
+
 /** Transient HUD feedback event emitted by the shared engine for all 20 games. */
 export interface GameFeedbackEvent {
   id: number
-  kind: 'clear' | 'waveup' | 'damage' | 'milestone'
+  kind: 'clear' | 'waveup' | 'damage' | 'milestone' | 'heal' | 'powerup'
   label?: string
 }

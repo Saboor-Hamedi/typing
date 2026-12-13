@@ -1,8 +1,9 @@
 /**
- * Skyscraper — Animated Canvas 2D crane & tower construction game.
- * Features drifting sky clouds, an industrial lattice crane boom with trolley &
- * steel hook suspending each blueprint floor, glowing lit architectural windows,
- * and welding spark showers as your skyscraper climbs higher.
+ * Skyscraper — Realistic Canvas 2D Architectural Crane Builder.
+ * Features dynamic altitude sky transitions (dusk → twilight → starry stratosphere),
+ * physically animated girder drops with tower compression bounce, precision
+ * center-alignment bonuses, and illuminated Sky-Lobby milestone floors every
+ * 10 stories that restore a lost shield.
  */
 
 import { useCallback, useRef } from 'react'
@@ -20,6 +21,19 @@ interface TowerBlock {
   width: number
   offsetX: number
   label: string
+  isLobby: boolean
+}
+
+interface DroppingBlock {
+  xOffset: number
+  y: number
+  vy: number
+  targetY: number
+  width: number
+  label: string
+  floor: number
+  isLobby: boolean
+  isPerfect: boolean
 }
 
 interface WeldSpark {
@@ -28,14 +42,29 @@ interface WeldSpark {
   vx: number
   vy: number
   life: number
+  color: string
+}
+
+interface FloatPopup {
+  x: number
+  y: number
+  text: string
+  life: number
+  color: string
 }
 
 const BLOCK_H = 30
 const CLOUDS = [
-  { x: 0.14, y: 0.24, w: 84, spd: 8 },
-  { x: 0.72, y: 0.18, w: 96, spd: 6 },
-  { x: 0.85, y: 0.44, w: 72, spd: 11 }
+  { x: 0.14, y: 0.24, w: 88, spd: 8 },
+  { x: 0.72, y: 0.18, w: 102, spd: 6 },
+  { x: 0.85, y: 0.44, w: 74, spd: 11 }
 ]
+
+const STARS = Array.from({ length: 34 }, (_, i) => ({
+  x: (i * 43 + 9) % 100,
+  y: (i * 27 + 5) % 62,
+  r: 0.8 + (i % 3) * 0.45
+}))
 
 export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('sky-tower')
@@ -45,7 +74,10 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
   const craneTimerRef = useRef(5)
   const craneMaxRef = useRef(5)
   const blocksRef = useRef<TowerBlock[]>([])
+  const droppingRef = useRef<DroppingBlock | null>(null)
+  const bounceRef = useRef(0)
   const sparksRef = useRef<WeldSpark[]>([])
+  const popupsRef = useRef<FloatPopup[]>([])
   const clockRef = useRef(0)
 
   const loadBlueprint = useCallback((actions: GameEngineActions) => {
@@ -70,18 +102,39 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
 
     const palette = readCanvasPalette()
     const t = clockRef.current
-    const baseY = height - 34
+    const floors = blocksRef.current.length
+    const altitudeFactor = Math.min(1, floors / 24)
+    const bounceOffset = Math.sin(bounceRef.current * Math.PI) * 5
+    const baseY = height - 34 + bounceOffset
     const centerX = width / 2
 
     ctx.clearRect(0, 0, width, height)
-    ctx.fillStyle = palette.bg
+
+    // Dynamic altitude sky backdrop (warm horizon → deep stratosphere)
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, height)
+    skyGrad.addColorStop(0, palette.bg)
+    skyGrad.addColorStop(1, altitudeFactor > 0.5 ? palette.bg : `${palette.accent}14`)
+    ctx.fillStyle = skyGrad
     ctx.fillRect(0, 0, width, height)
+
+    // High-altitude stars fade in as your tower climbs into the stratosphere
+    if (altitudeFactor > 0.2) {
+      const starAlpha = (altitudeFactor - 0.2) / 0.8
+      ctx.fillStyle = palette.text
+      for (const s of STARS) {
+        ctx.globalAlpha = starAlpha * (0.35 + 0.35 * Math.sin(t * 2 + s.x))
+        ctx.beginPath()
+        ctx.arc((s.x / 100) * width, (s.y / 100) * height, s.r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.globalAlpha = 1
+    }
 
     // Drifting ambient sky clouds
     ctx.fillStyle = `${palette.elevated}88`
     for (const c of CLOUDS) {
       const cx = ((c.x * width + t * c.spd) % (width + 140)) - 70
-      const cy = c.y * height
+      const cy = c.y * height + altitudeFactor * 60
       ctx.beginPath()
       ctx.roundRect(cx, cy, c.w, 16, 8)
       ctx.roundRect(cx + 16, cy - 10, c.w * 0.56, 16, 8)
@@ -101,15 +154,28 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       ctx.stroke()
     }
 
-    // Altitude indicator on left
-    const floors = blocksRef.current.length
+    // Center plumb-line alignment guide
+    ctx.save()
+    ctx.setLineDash([4, 6])
+    ctx.strokeStyle = `${palette.accent}24`
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(centerX, 20)
+    ctx.lineTo(centerX, baseY)
+    ctx.stroke()
+    ctx.restore()
+
+    // Altitude & Zone telemetry on top-left
+    const zone =
+      floors >= 24 ? 'STRATOSPHERE' : floors >= 12 ? 'CLOUD LAYER' : floors >= 5 ? 'MID-RISE' : 'SKYLINE BASE'
     ctx.font = '700 20px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = palette.accent
     ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
     ctx.fillText(`F${floors}`, 24, 48)
     ctx.font = '600 10px "Inter Variable", sans-serif'
     ctx.fillStyle = palette.sub
-    ctx.fillText(`${floors * 4}M HEIGHT`, 24, 64)
+    ctx.fillText(`${floors * 4}M · ${zone}`, 24, 64)
 
     // Concrete foundation pedestal
     ctx.fillStyle = palette.elevated
@@ -132,36 +198,56 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       const isTop = idx === visible.length - 1
 
       const floorGrad = ctx.createLinearGradient(x, y, x + blk.width, y)
-      floorGrad.addColorStop(0, palette.elevated)
+      floorGrad.addColorStop(0, blk.isLobby ? `${palette.accent}35` : palette.elevated)
       floorGrad.addColorStop(0.5, palette.surface)
-      floorGrad.addColorStop(1, palette.elevated)
+      floorGrad.addColorStop(1, blk.isLobby ? `${palette.accent}35` : palette.elevated)
       ctx.fillStyle = floorGrad
-      ctx.strokeStyle = isTop ? palette.accent : palette.line
-      ctx.lineWidth = isTop ? 1.8 : 1.2
+      ctx.strokeStyle = blk.isLobby ? '#facc15' : isTop ? palette.accent : palette.line
+      ctx.lineWidth = blk.isLobby || isTop ? 1.8 : 1.2
       ctx.beginPath()
       ctx.roundRect(x, y, blk.width, BLOCK_H, 5)
       ctx.fill()
       ctx.stroke()
 
-      // Lit glass window grid
+      // Illuminated glass curtain wall windows
       for (let wx = x + 10; wx < x + blk.width - 14; wx += 18) {
-        ctx.fillStyle = (wx + blk.floor * 7) % 3 === 0 ? `${palette.accent}55` : `${palette.accent}24`
+        ctx.fillStyle = blk.isLobby
+          ? '#facc1570'
+          : (wx + blk.floor * 7) % 3 === 0
+            ? `${palette.accent}55`
+            : `${palette.accent}24`
         ctx.fillRect(wx, y + 5, 9, 6)
       }
 
-      ctx.fillStyle = isTop ? palette.text : palette.sub
-      ctx.fillText(blk.label, centerX + blk.offsetX, y + 21)
+      ctx.fillStyle = blk.isLobby ? '#facc15' : isTop ? palette.text : palette.sub
+      ctx.fillText(blk.isLobby ? `★ ${blk.label}` : blk.label, centerX + blk.offsetX, y + 21)
     })
+
+    // Physically falling steel girder currently dropping onto stack
+    const drop = droppingRef.current
+    if (drop) {
+      const dx = centerX + drop.xOffset - drop.width / 2
+      ctx.fillStyle = `${palette.surface}f2`
+      ctx.strokeStyle = drop.isPerfect ? '#facc15' : palette.accent
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.roundRect(dx, drop.y, drop.width, BLOCK_H, 5)
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = palette.accent
+      ctx.fillText(drop.label, centerX + drop.xOffset, drop.y + BLOCK_H / 2)
+    }
 
     // Swaying crane trolley, twin cables, steel hook & suspended blueprint floor
     const word = wordRef.current
     if (word) {
-      const sway = Math.sin(t * 2.4) * 32
+      const sway = Math.sin(t * 2.35) * 34
+      const nearCenter = Math.abs(sway) <= 10
       const craneX = centerX + sway
       const blockY = 98
 
       // Moving crane trolley on top beam
-      ctx.fillStyle = palette.accent
+      ctx.fillStyle = nearCenter ? '#facc15' : palette.accent
       ctx.beginPath()
       ctx.roundRect(craneX - 16, 10, 32, 10, 3)
       ctx.fill()
@@ -183,7 +269,7 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       const ratio = Math.max(0, craneTimerRef.current / Math.max(0.1, craneMaxRef.current))
 
       ctx.fillStyle = `${palette.surface}f5`
-      ctx.strokeStyle = ratio < 0.3 ? palette.error : palette.accent
+      ctx.strokeStyle = ratio < 0.3 ? palette.error : nearCenter ? '#facc15' : palette.accent
       ctx.lineWidth = 2
       ctx.beginPath()
       ctx.roundRect(bx, blockY - 22, bw, 46, 8)
@@ -207,12 +293,22 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
     }
 
     // Welding sparks
-    ctx.fillStyle = palette.accent
     for (const s of sparksRef.current) {
+      ctx.fillStyle = s.color
       ctx.globalAlpha = Math.max(0, s.life * 2)
       ctx.beginPath()
       ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2)
       ctx.fill()
+    }
+    ctx.globalAlpha = 1
+
+    // Floating alignment & floor popups
+    ctx.font = '700 13px "JetBrains Mono Variable", monospace'
+    ctx.textAlign = 'center'
+    for (const p of popupsRef.current) {
+      ctx.fillStyle = p.color
+      ctx.globalAlpha = Math.max(0, p.life * 1.4)
+      ctx.fillText(p.text, p.x, p.y)
     }
     ctx.globalAlpha = 1
   }, [])
@@ -222,7 +318,10 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
     initialLives: 3,
     onReset: () => {
       blocksRef.current = []
+      droppingRef.current = null
+      bounceRef.current = 0
       sparksRef.current = []
+      popupsRef.current = []
       wordRef.current = ''
       typedRef.current = 0
       clockRef.current = 0
@@ -231,6 +330,41 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
     onStart: (actions) => loadBlueprint(actions),
     onTick: (dt, actions) => {
       clockRef.current += dt
+      bounceRef.current = Math.max(0, bounceRef.current - dt * 4.5)
+
+      // Animate falling girder until it welds onto tower top
+      const drop = droppingRef.current
+      if (drop) {
+        drop.vy += 1550 * dt
+        drop.y += drop.vy * dt
+        if (drop.y >= drop.targetY) {
+          blocksRef.current.push({
+            floor: drop.floor,
+            width: drop.width,
+            offsetX: drop.xOffset,
+            label: drop.label,
+            isLobby: drop.isLobby
+          })
+          bounceRef.current = 1
+          const rect = canvasRef.current?.getBoundingClientRect()
+          const palette = readCanvasPalette()
+          if (rect) {
+            const weldX = rect.width / 2 + drop.xOffset
+            const sparkColor = drop.isPerfect || drop.isLobby ? '#facc15' : palette.accent
+            for (let i = 0; i < 18; i += 1) {
+              sparksRef.current.push({
+                x: weldX + (Math.random() - 0.5) * (drop.width * 0.7),
+                y: drop.targetY + BLOCK_H,
+                vx: (Math.random() - 0.5) * 165,
+                vy: -65 - Math.random() * 100,
+                life: 0.52,
+                color: sparkColor
+              })
+            }
+          }
+          droppingRef.current = null
+        }
+      }
 
       sparksRef.current = sparksRef.current
         .map((s) => ({
@@ -241,6 +375,10 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
           life: s.life - dt
         }))
         .filter((s) => s.life > 0)
+
+      popupsRef.current = popupsRef.current
+        .map((p) => ({ ...p, y: p.y - 44 * dt, life: p.life - dt }))
+        .filter((p) => p.life > 0)
 
       if (wordRef.current) {
         craneTimerRef.current = Math.max(0, craneTimerRef.current - dt)
@@ -265,32 +403,65 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       typedRef.current += 1
 
       if (typedRef.current >= current.length) {
-        const sway = Math.sin(clockRef.current * 2.4) * 10
-        const floorNum = blocksRef.current.length + 1
-        blocksRef.current.push({
-          floor: floorNum,
-          width: Math.max(116, 176 - Math.min(48, floorNum * 1.5)),
-          offsetX: sway,
-          label: current
-        })
-
-        const rect = canvasRef.current?.getBoundingClientRect()
-        if (rect) {
-          const visibleCount = Math.min(8, blocksRef.current.length)
-          const weldY = rect.height - 34 - visibleCount * (BLOCK_H + 3)
-          for (let i = 0; i < 16; i += 1) {
-            sparksRef.current.push({
-              x: rect.width / 2 + (Math.random() - 0.5) * 90,
-              y: weldY,
-              vx: (Math.random() - 0.5) * 155,
-              vy: -65 - Math.random() * 95,
-              life: 0.48
-            })
-          }
+        // If previous girder was still mid-drop, snap it onto the stack cleanly first
+        if (droppingRef.current) {
+          const prev = droppingRef.current
+          blocksRef.current.push({
+            floor: prev.floor,
+            width: prev.width,
+            offsetX: prev.xOffset,
+            label: prev.label,
+            isLobby: prev.isLobby
+          })
+          droppingRef.current = null
         }
 
-        const bonus = Math.round((craneTimerRef.current / Math.max(0.1, craneMaxRef.current)) * 22)
-        actions.completeWord(current, bonus)
+        const rawSway = Math.sin(clockRef.current * 2.35) * 34
+        const isPerfect = Math.abs(rawSway) <= 10
+        const floorNum = blocksRef.current.length + 1
+        const isLobby = floorNum % 10 === 0
+        const widthPx = Math.max(118, 178 - Math.min(46, floorNum * 1.4))
+        const clampedOffset = isPerfect ? 0 : rawSway * 0.35
+
+        const rect = canvasRef.current?.getBoundingClientRect()
+        const height = rect?.height ?? 480
+        const visibleNext = Math.min(8, blocksRef.current.length + 1)
+        const targetY = height - 34 - visibleNext * (BLOCK_H + 3)
+
+        droppingRef.current = {
+          xOffset: clampedOffset,
+          y: 98,
+          vy: 140,
+          targetY,
+          width: widthPx,
+          label: current,
+          floor: floorNum,
+          isLobby,
+          isPerfect
+        }
+
+        const speedBonus = Math.round((craneTimerRef.current / Math.max(0.1, craneMaxRef.current)) * 20)
+        const alignBonus = isPerfect ? 25 : 0
+        const gained = actions.completeWord(current, speedBonus + alignBonus)
+
+        if (rect) {
+          const palette = readCanvasPalette()
+          popupsRef.current.push({
+            x: rect.width / 2 + clampedOffset,
+            y: Math.max(130, targetY - 12),
+            text: isLobby
+              ? `FLOOR ${floorNum} SKY LOBBY · +1 SHIELD!`
+              : isPerfect
+                ? `PERFECT ALIGN +${gained}!`
+                : `+${gained}`,
+            life: 0.95,
+            color: isPerfect || isLobby ? '#facc15' : palette.accent
+          })
+        }
+
+        if (isLobby) {
+          actions.gainLife(1, `Floor ${floorNum} Sky Lobby · +1 Shield`)
+        }
         loadBlueprint(actions)
       }
       drawFrame()
@@ -302,7 +473,7 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Type each suspended blueprint word to weld the next floor onto your skyscraper"
+      footerHint="Weld each blueprint floor onto your tower · finish near center for +25 Perfect Align · every 10th floor restores a shield"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

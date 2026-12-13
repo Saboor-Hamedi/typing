@@ -85,6 +85,8 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
   const rivalsRef = useRef<RivalCar[]>([])
   const bannersRef = useRef<FloatingBanner[]>([])
   const lineCursorRef = useRef(0)
+  const lapRef = useRef(1)
+  const draftingRef = useRef<string | null>(null)
 
   const spawnRivals = useCallback(() => {
     rivalsRef.current = RIVAL_PRESETS.map((r) => ({
@@ -337,18 +339,58 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     }
     ctx.setLineDash([])
 
-    // Draw rivals
+    // Checkered 1.00 KM Lap Checkpoint strip scrolling across the asphalt
     const pxPerMeter = 2.45
+    const nextLapZ = Math.ceil(Math.max(1, playerZRef.current) / 1000) * 1000
+    for (const markerZ of [nextLapZ - 1000, nextLapZ]) {
+      if (markerZ <= 0) continue
+      const my = playerY - (markerZ - playerZRef.current) * pxPerMeter
+      if (my > -40 && my < height + 40) {
+        const sq = 12
+        const cols = Math.ceil(roadW / sq)
+        for (let r = 0; r < 2; r += 1) {
+          for (let c = 0; c < cols; c += 1) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(255,255,255,0.85)' : 'rgba(15,23,42,0.85)'
+            ctx.fillRect(roadLeft + c * sq, my - sq + r * sq, Math.min(sq, roadLeft + roadW - (roadLeft + c * sq)), sq)
+          }
+        }
+        ctx.font = '700 9px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = '#f2c14e'
+        ctx.fillText(`LAP ${Math.round(markerZ / 1000)} CHECKPOINT`, roadLeft + roadW / 2, my - 17)
+      }
+    }
+
+    // Draw rivals + aerodynamic slipstream lines when player drafts behind a rival
+    const px = roadLeft + playerXRef.current * roadW
     for (const rival of rivalsRef.current) {
       const rx = roadLeft + laneW * (rival.lane + 0.5)
       const ry = playerY - (rival.z - playerZRef.current) * pxPerMeter
       if (ry > -75 && ry < height + 75) {
+        const gap = rival.z - playerZRef.current
+        if (rival.lane === playerLaneRef.current && gap > 10 && gap < 62) {
+          ctx.save()
+          const streamGrad = ctx.createLinearGradient(rx, ry + 26, px, playerY - 28)
+          streamGrad.addColorStop(0, 'rgba(56, 189, 248, 0.55)')
+          streamGrad.addColorStop(1, 'rgba(56, 189, 248, 0.05)')
+          ctx.strokeStyle = streamGrad
+          ctx.lineWidth = 2
+          ctx.setLineDash([10, 8])
+          ctx.lineDashOffset = -roadOffsetRef.current * 1.6
+          for (const off of [-10, 0, 10]) {
+            ctx.beginPath()
+            ctx.moveTo(rx + off, ry + 28)
+            ctx.lineTo(px + off * 0.8, playerY - 28)
+            ctx.stroke()
+          }
+          ctx.setLineDash([])
+          ctx.restore()
+        }
         drawSportsCar(ctx, rx, ry, rival.color, false, 0, 0, rival.name)
       }
     }
 
     // Draw player GT sports car
-    const px = roadLeft + playerXRef.current * roadW
     drawSportsCar(
       ctx,
       px,
@@ -438,11 +480,18 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     })
 
     ctx.font = '600 10px "JetBrains Mono Variable", monospace'
-    ctx.fillStyle = nitroRef.current > 0.1 ? '#38bdf8' : palette.sub
+    ctx.fillStyle =
+      nitroRef.current > 0.1
+        ? '#38bdf8'
+        : draftingRef.current
+          ? '#f2c14e'
+          : palette.sub
     ctx.fillText(
       nitroRef.current > 0.1
         ? 'NITRO ACTIVE'
-        : `${(playerZRef.current / 1000).toFixed(2)} KM`,
+        : draftingRef.current
+          ? `DRAFTING ${draftingRef.current}`
+          : `LAP ${lapRef.current} · ${(playerZRef.current / 1000).toFixed(2)} KM`,
       width - 24,
       142
     )
@@ -509,6 +558,8 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       shakeRef.current = 0
       bannersRef.current = []
       lineCursorRef.current = 0
+      lapRef.current = 1
+      draftingRef.current = null
       spawnRivals()
       drawFrame()
     },
@@ -522,8 +573,19 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       nitroRef.current = Math.max(0, nitroRef.current - dt * 0.72)
       shakeRef.current = Math.max(0, shakeRef.current - dt * 4.5)
 
+      // Check aerodynamic slipstream drafting behind any rival in the same lane
+      const draftTarget = rivalsRef.current.find((r) => {
+        const gap = r.z - playerZRef.current
+        return r.lane === playerLaneRef.current && gap > 10 && gap < 62
+      })
+      draftingRef.current = draftTarget ? draftTarget.name : null
+
       const nitroBoost = nitroRef.current > 0 ? 52 * nitroRef.current : 0
-      const desired = Math.min(285, 130 + (level - 1) * 7 + Math.min(76, liveWpm * 0.68) + nitroBoost)
+      const draftBoost = draftTarget ? 18 : 0
+      const desired = Math.min(
+        298,
+        130 + (level - 1) * 7 + Math.min(76, liveWpm * 0.68) + nitroBoost + draftBoost
+      )
       speedRef.current += (desired - speedRef.current) * Math.min(1, dt * 2.4)
 
       const metersPerSec = speedRef.current * 0.29
@@ -533,6 +595,22 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       const rect = canvasRef.current?.getBoundingClientRect()
       const cx = (rect?.width ?? 800) / 2
       const py = (rect?.height ?? 500) * 0.65
+
+      // Lap checkpoint every 1.00 KM — restores +1 Shield
+      const currentLap = Math.floor(playerZRef.current / 1000) + 1
+      if (currentLap > lapRef.current) {
+        const finishedLap = lapRef.current
+        lapRef.current = currentLap
+        actions.gainLife(1, `Lap ${finishedLap} Complete · +1 Shield`)
+        bannersRef.current.push({
+          text: `LAP ${finishedLap} COMPLETE · +1 SHIELD`,
+          x: cx,
+          y: py - 74,
+          life: 1.35,
+          maxLife: 1.35,
+          color: '#f2c14e'
+        })
+      }
 
       // Update rivals and trigger overtake banners cleanly
       for (const rival of rivalsRef.current) {
@@ -544,6 +622,7 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
 
         if (!rival.passed && playerZRef.current > rival.z + 8) {
           rival.passed = true
+          actions.playSfx('powerup')
           bannersRef.current.push({
             text: `OVERTAKE ${rival.name}!`,
             x: cx,
@@ -615,12 +694,14 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
 
       if (typedRef.current >= current.length) {
         const ratio = paceTimerRef.current / Math.max(0.1, paceMaxRef.current)
-        const bonus = Math.round(ratio * 32)
+        const draftBonus = draftingRef.current ? 12 : 0
+        const bonus = Math.round(ratio * 32) + draftBonus
         actions.completeWord(current, bonus)
+        actions.playSfx('powerup')
         nitroRef.current = Math.min(1.25, nitroRef.current + 0.85)
         const rect = canvasRef.current?.getBoundingClientRect()
         bannersRef.current.push({
-          text: `NITRO BOOST +${bonus}`,
+          text: draftBonus > 0 ? `SLIPSTREAM NITRO +${bonus}` : `NITRO BOOST +${bonus}`,
           x: (rect?.width ?? 800) / 2,
           y: (rect?.height ?? 500) * 0.56,
           life: 0.95,
@@ -638,7 +719,7 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Complete lines cleanly to trigger Nitro Boost, climb gears, and overtake rivals"
+      footerHint="Draft behind rivals for extra speed · complete lines for Nitro Boost · every 1 KM lap restores +1 shield"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

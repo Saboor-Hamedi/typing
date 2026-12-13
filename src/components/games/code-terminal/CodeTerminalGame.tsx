@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useRef, useState } from 'react'
-import { BookOpen, CheckCircle2, Server, Terminal } from 'lucide-react'
+import { AlertTriangle, BookOpen, CheckCircle2, Server, Terminal } from 'lucide-react'
 import { useGameEngine, type GameEngineActions } from '../../../engine'
 import { cn } from '../../../lib/utils'
 import GameShell from '../GameShell'
@@ -19,6 +19,7 @@ interface DevCommand {
   cmd: string
   lesson: string
   stdout: string
+  incident?: boolean
 }
 
 interface LogEntry {
@@ -26,6 +27,7 @@ interface LogEntry {
   command: string
   stdout: string
   track: string
+  incident?: boolean
 }
 
 const DEV_COMMANDS: DevCommand[] = [
@@ -157,6 +159,37 @@ const DEV_COMMANDS: DevCommand[] = [
   }
 ]
 
+const P1_INCIDENTS: DevCommand[] = [
+  {
+    track: 'git',
+    cmd: 'git revert HEAD --no-edit',
+    lesson: 'P1 HOTFIX: Safely rolls back a broken production commit without rewriting history',
+    stdout: '[main 94f2e1a] Revert bad deploy · pipeline green',
+    incident: true
+  },
+  {
+    track: 'docker',
+    cmd: 'kubectl rollout undo deploy/api',
+    lesson: 'P1 HOTFIX: Immediately reverts the Kubernetes deployment to its previous healthy revision',
+    stdout: 'deployment.apps/api rolled back · 4/4 pods ready',
+    incident: true
+  },
+  {
+    track: 'sql',
+    cmd: 'select pg_terminate_backend(42)',
+    lesson: 'P1 HOTFIX: Terminates a runaway database lock blocking checkout writes',
+    stdout: 'pg_terminate_backend = true · lock queue cleared',
+    incident: true
+  },
+  {
+    track: 'shell',
+    cmd: 'systemctl reload nginx.service',
+    lesson: 'P1 HOTFIX: Reloads edge reverse-proxy config with zero dropped client connections',
+    stdout: 'nginx.service reloaded · 0 dropped requests',
+    incident: true
+  }
+]
+
 const TRACKS: { id: CommandTrack; label: string }[] = [
   { id: 'all', label: 'All DevOps' },
   { id: 'git', label: 'Git' },
@@ -172,26 +205,42 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
   const [typed, setTyped] = useState(0)
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [timeRatio, setTimeRatio] = useState(1)
+  const [timeLeftSec, setTimeLeftSec] = useState(10)
   const [missFlash, setMissFlash] = useState(false)
 
   const trackRef = useRef<CommandTrack>('all')
   const itemRef = useRef<DevCommand | null>(null)
   const typedRef = useRef(0)
   const cursorRef = useRef(0)
+  const completedCountRef = useRef(0)
   const timeLeftRef = useRef(10)
   const timeTotalRef = useRef(10)
   const logIdRef = useRef(1)
 
   const loadCommand = useCallback((actions: GameEngineActions) => {
     const level = actions.getMetrics().level
-    const pool =
-      trackRef.current === 'all'
-        ? DEV_COMMANDS
-        : DEV_COMMANDS.filter((item) => item.track === trackRef.current)
-    const next = pool[cursorRef.current % pool.length] ?? DEV_COMMANDS[0]
-    cursorRef.current += 1
+    const isIncidentTurn = completedCountRef.current > 0 && completedCountRef.current % 5 === 0
+    let next: DevCommand
+
+    if (isIncidentTurn) {
+      const incidentPool =
+        trackRef.current === 'all'
+          ? P1_INCIDENTS
+          : P1_INCIDENTS.filter((item) => item.track === trackRef.current)
+      next = incidentPool[Math.floor(completedCountRef.current / 5) % incidentPool.length] ?? P1_INCIDENTS[0]
+    } else {
+      const pool =
+        trackRef.current === 'all'
+          ? DEV_COMMANDS
+          : DEV_COMMANDS.filter((item) => item.track === trackRef.current)
+      next = pool[cursorRef.current % pool.length] ?? DEV_COMMANDS[0]
+      cursorRef.current += 1
+    }
+
     const duration =
-      Math.max(4.8, 10.2 - (level - 1) * 0.32) + Math.max(0, next.cmd.length - 16) * 0.17
+      Math.max(4.8, 10.2 - (level - 1) * 0.32) +
+      Math.max(0, next.cmd.length - 16) * 0.17 +
+      (next.incident ? 1.2 : 0)
 
     itemRef.current = next
     typedRef.current = 0
@@ -201,6 +250,7 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
     setActiveItem(next)
     setTyped(0)
     setTimeRatio(1)
+    setTimeLeftSec(duration)
   }, [])
 
   const engine = useGameEngine({
@@ -210,10 +260,12 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
       itemRef.current = null
       typedRef.current = 0
       cursorRef.current = Math.floor(Math.random() * DEV_COMMANDS.length)
+      completedCountRef.current = 0
       setActiveItem(null)
       setTyped(0)
       setLogs([])
       setTimeRatio(1)
+      setTimeLeftSec(10)
       setMissFlash(false)
     },
     onStart: (actions) => loadCommand(actions),
@@ -221,6 +273,7 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
       if (!itemRef.current) return
       timeLeftRef.current = Math.max(0, timeLeftRef.current - dt)
       setTimeRatio(timeLeftRef.current / Math.max(0.1, timeTotalRef.current))
+      setTimeLeftSec(timeLeftRef.current)
       if (timeLeftRef.current <= 0) {
         const ended = actions.loseLife(1)
         if (!ended) loadCommand(actions)
@@ -244,14 +297,20 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
 
       if (nextTyped >= current.cmd.length) {
         const ratio = timeLeftRef.current / Math.max(0.1, timeTotalRef.current)
-        actions.completeWord(current.cmd, Math.round(20 + ratio * 28))
+        completedCountRef.current += 1
+        const bonus = current.incident ? 45 + Math.round(ratio * 25) : Math.round(20 + ratio * 28)
+        actions.completeWord(current.cmd, bonus)
+        if (current.incident) {
+          actions.gainLife(1, 'P1 Incident Resolved · +1 Shield')
+        }
         setLogs((prev) => [
           ...prev.slice(-4),
           {
             id: logIdRef.current++,
             command: current.cmd,
             stdout: current.stdout,
-            track: current.track.toUpperCase()
+            track: current.track.toUpperCase(),
+            incident: current.incident
           }
         ])
         loadCommand(actions)
@@ -335,8 +394,13 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
                   <span className="mr-2 text-accent">$</span>
                   {entry.command}
                 </span>
-                <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-accent">
-                  <CheckCircle2 size={11} /> {entry.track}
+                <span
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1 text-[10px]',
+                    entry.incident ? 'font-semibold text-amber-400' : 'text-accent'
+                  )}
+                >
+                  <CheckCircle2 size={11} /> {entry.incident ? 'P1 RESOLVED' : entry.track}
                 </span>
               </div>
               <div className="mt-0.5 truncate pl-4 text-[11px] text-faint">{entry.stdout}</div>
@@ -347,13 +411,29 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
         {/* Educational Lesson Strip + Active CLI Prompt */}
         <div className="flex flex-col gap-2.5">
           {activeItem && (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-accent/25 bg-accent-soft/45 px-4 py-2 text-xs">
+            <div
+              className={cn(
+                'flex items-center justify-between gap-3 rounded-xl border px-4 py-2 text-xs',
+                activeItem.incident
+                  ? 'border-amber-400/50 bg-amber-400/10'
+                  : 'border-accent/25 bg-accent-soft/45'
+              )}
+            >
               <span className="flex items-center gap-2 text-text">
-                <BookOpen size={13} className="shrink-0 text-accent" />
+                {activeItem.incident ? (
+                  <AlertTriangle size={13} className="shrink-0 text-amber-400" />
+                ) : (
+                  <BookOpen size={13} className="shrink-0 text-accent" />
+                )}
                 <span>{activeItem.lesson}</span>
               </span>
-              <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
-                {activeItem.track}
+              <span
+                className={cn(
+                  'shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em]',
+                  activeItem.incident ? 'text-amber-400' : 'text-accent'
+                )}
+              >
+                {activeItem.incident ? 'P1 · +1 SHIELD' : activeItem.track}
               </span>
             </div>
           )}
@@ -363,23 +443,44 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
               'rounded-2xl border p-5 font-mono transition-colors',
               missFlash
                 ? 'border-error/70 bg-error/10'
-                : 'border-line/75 bg-bg/80 shadow-[0_10px_28px_-14px_var(--c-shadow)]'
+                : activeItem?.incident
+                  ? 'border-amber-400/60 bg-bg/85 shadow-[0_10px_28px_-14px_rgba(245,158,11,0.3)]'
+                  : 'border-line/75 bg-bg/80 shadow-[0_10px_28px_-14px_var(--c-shadow)]'
             )}
           >
             <div className="flex items-center gap-3 text-lg font-medium tracking-wide sm:text-2xl">
-              <Terminal size={18} className="shrink-0 text-accent" />
+              <Terminal
+                size={18}
+                className={cn('shrink-0', activeItem?.incident ? 'text-amber-400' : 'text-accent')}
+              />
               <div className="min-w-0 flex-1 break-all">
-                <span className="text-accent">{command.slice(0, typed)}</span>
-                <span className="border-b-2 border-accent text-text">{command[typed] ?? ''}</span>
+                <span className={activeItem?.incident ? 'text-amber-400' : 'text-accent'}>
+                  {command.slice(0, typed)}
+                </span>
+                <span className="rounded-[2px] border-b-2 border-accent bg-accent/20 text-text">
+                  {command[typed] ?? ''}
+                </span>
                 <span className="text-sub/65">{command.slice(typed + 1)}</span>
               </div>
+              <span
+                className={cn(
+                  'tnum shrink-0 text-xs font-semibold',
+                  timeRatio < 0.25 ? 'text-error' : 'text-sub'
+                )}
+              >
+                {timeLeftSec.toFixed(1)}s
+              </span>
             </div>
 
             <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
               <div
                 className={cn(
                   'h-full rounded-full transition-colors',
-                  timeRatio < 0.25 ? 'bg-error' : 'bg-accent'
+                  timeRatio < 0.25
+                    ? 'bg-error'
+                    : activeItem?.incident
+                      ? 'bg-amber-400'
+                      : 'bg-accent'
                 )}
                 style={{ width: `${Math.max(0, Math.min(100, timeRatio * 100))}%` }}
               />

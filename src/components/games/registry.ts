@@ -61,13 +61,13 @@ export const GAMES: GameMeta[] = [
   {
     id: 'raindrops',
     title: 'Raindrop',
-    tagline: 'Burst animated raindrops before they hit the pool',
+    tagline: 'Evaporate monsoon raindrops before the basin floods',
     description:
-      'Glowing raindrops descend through an animated rainstorm toward a shimmering water pool. Type to burst drops into splash ripples.',
+      'Storm clouds sweep overhead while volumetric glass raindrops descend toward a rising flood basin. Type to evaporate drops into mist before water hits the flood line.',
     rules: [
       'Type any raindrop’s starting letter to lock onto the lowest threat.',
-      'Completing a word shatters the drop into animated splash droplets.',
-      'Drops hitting the water send shockwave ripples and cost a life.'
+      'Completing a word vaporizes the drop into mist and earns high-intercept bonuses.',
+      'Missed drops splash into the basin and visibly raise the flood level.'
     ],
     accentBadge: 'Animated'
   },
@@ -100,13 +100,13 @@ export const GAMES: GameMeta[] = [
   {
     id: 'rooftop-runner',
     title: 'Skyline Parkour',
-    tagline: 'Sprint and vault across neon city rooftops',
+    tagline: 'Vault rooftop hazards and building chasms at full sprint',
     description:
-      'Run endlessly across a parallax city skyline. Clear each approaching obstacle word to launch smooth vaults with landing dust.',
+      'Sprint endlessly across a parallax city skyline with rooftop water towers and building gaps. Clear each hazard early to arm a timed athletic vault cleanly over the edge.',
     rules: [
-      'Your runner sprints continuously as city speed escalates.',
-      'Type the next obstacle’s word before impact to leap cleanly over it.',
-      'Colliding with an uncleared obstacle costs a life.'
+      'Type the next obstacle or gap word to arm your parkour vault.',
+      'Clearing a word early primes VAULT READY and launches cleanly at takeoff range.',
+      'Press ↓ mid-air to fast-fall; colliding with an uncleared hazard costs a life.'
     ],
     accentBadge: 'Parkour'
   },
@@ -139,25 +139,25 @@ export const GAMES: GameMeta[] = [
   {
     id: 'falling-words',
     title: 'Wordfall',
-    tagline: 'Intercept descending words before impact',
+    tagline: 'Lock the railgun turret to intercept burning meteors',
     description:
-      'Words drop from above in escalating waves. Type the first letter to lock on, then finish the word before it hits the floor.',
+      'Atmospheric meteors streak toward your planetary energy shield dome. Type to aim the twin-barrel defense turret, fire laser bolts on every keystroke, and detonate meteors mid-air.',
     rules: [
-      'Type any word’s starting letter to lock onto it.',
-      'Higher intercepts earn altitude bonuses multiplied by your combo.',
-      'Any word reaching the floor costs a life — survive endless waves.'
+      'Type any meteor’s starting letter to lock the ground defense railgun.',
+      'Every keystroke fires tracer bolts; high-altitude intercepts earn bonus points.',
+      'Any meteor slamming into the planetary shield dome costs a life.'
     ],
     accentBadge: 'Arcade'
   },
   {
     id: 'speed-blitz',
     title: 'Blitz',
-    tagline: 'Outrun a shrinking per-word fuse',
+    tagline: 'Disarm each word before the sparking fuse hits the core',
     description:
-      'One word at a time against a rapidly draining fuse. Faster clears award speed bonuses and ramp the pace higher.',
+      'A live sparking braided fuse burns toward the detonator. Disarm words rapidly to track split times and burst WPM while reading ahead in the 2-word conveyor queue.',
     rules: [
-      'Type the active word cleanly before the fuse empties.',
-      'Faster clears earn bonus points multiplied by your combo.',
+      'Type the active word cleanly before the sparking ember reaches the detonator.',
+      'Read ahead in the 2-word queue to chain fast splits and speed bonuses.',
       'Letting the fuse burn out costs a life and resets your streak.'
     ],
     accentBadge: 'Tempo'
@@ -165,13 +165,13 @@ export const GAMES: GameMeta[] = [
   {
     id: 'memory-flash',
     title: 'Flashback',
-    tagline: 'Read in a flash, type from memory',
+    tagline: 'Memorize mechanical split-flap flashes and type blind',
     description:
-      'Each word flashes on screen briefly before vanishing into masked tiles. Trust your eyes and touch-type it back.',
+      'Words flash inside a mechanical split-flap shutter board before snapping closed. Recall words blind for a Pure Recall Streak, or tap Space for a tactical flash peek.',
     rules: [
-      'Study the word while it is visible — you can start typing right away.',
-      'Completing masked words from memory awards a +30 recall bonus.',
-      'A wrong key triggers a quick peek and costs a life.'
+      'Study the word during the exposure window before the shutters snap shut.',
+      'Completing masked words without peeking awards +30 and builds a Pure Recall Streak.',
+      'Press Space for a quick 0.45s peek (no life lost); wrong keys cost a life.'
     ],
     accentBadge: 'Recall'
   },
@@ -191,39 +191,39 @@ export const GAMES: GameMeta[] = [
   {
     id: 'anagram-burst',
     title: 'Unscramble',
-    tagline: 'Unscramble jumbled words against the clock',
+    tagline: 'Unscramble physical letter tiles against the clock',
     description:
-      'A scrambled set of letters appears with a live countdown. Deduce and type the real word — hints reveal letters as you progress.',
+      'Bevelled letter tiles sit in a tactile tray with a live countdown. Deduce the word to drop tiles into answer slots, or press Space anytime to reshuffle remaining letters.',
     rules: [
-      'Read the scrambled tiles and type the unscrambled English word.',
-      'Every correct letter locks into place and dims its scrambled tile.',
-      'Solving early earns a deduction bonus; timeout costs a life.'
+      'Type the unscrambled word to pull matching tiles down into solved slots.',
+      'Press Space anytime to reshuffle the remaining letter tiles without penalty.',
+      'Solving before 35% time earns a no-hint streak bonus; timeout costs a life.'
     ],
     accentBadge: 'Puzzle'
   },
   {
     id: 'word-chain',
     title: 'Linkup',
-    tagline: 'Link endless words letter-to-letter',
+    tagline: 'Forge a continuous letter-to-letter word chain',
     description:
-      'Every new word begins with the last letter of the word you just cleared. Maintain flow as the chain timer accelerates.',
+      'Every new word snaps onto the last letter of the word you just cleared. Watch your connected trail grow while each unbroken link scales your bonus.',
     rules: [
-      'Notice the highlighted bridge letter connecting each word to the next.',
-      'Clear words before the chain timer runs out to keep the link alive.',
-      'Longer chains push your multiplier up to 5×.'
+      'Watch the glowing bridge sockets linking each word’s ending to the next start.',
+      'Clear words before the link timer expires to keep your chain unbroken.',
+      'Longer chains scale your per-word link bonus up to +45.'
     ],
     accentBadge: 'Flow'
   },
   {
     id: 'track-runner',
     title: 'Lane Rush',
-    tagline: 'Clear incoming obstacles across 3 speed lanes',
+    tagline: 'Slide a railgun sled across 3 high-speed Maglev lanes',
     description:
-      'Word barriers race across 3 horizontal tracks from right to left. Clear the closest lane threats before they cross your finish line.',
+      'Armored word barriers surge down 3 parallel express tracks. Lock onto any lane to glide your kinetic sled into position, knocking barriers back with every blast.',
     rules: [
-      'Words surge down 3 parallel speed tracks toward the left barrier.',
-      'Type any barrier’s starting letter to lock onto the nearest threat.',
-      'Each barrier that crosses the barrier line costs a life.'
+      'Type any barrier’s starting letter to slide your sled onto that lane.',
+      'Every hit fires a kinetic rail shot that pushes the barrier back slightly.',
+      'Any barrier breaching the left energy gate costs a life.'
     ],
     accentBadge: 'Runner'
   },
@@ -243,26 +243,26 @@ export const GAMES: GameMeta[] = [
   {
     id: 'mirror-mind',
     title: 'Mirror',
-    tagline: 'Decode mirrored reflections at speed',
+    tagline: 'Decode frosted-glass mirror reflections at speed',
     description:
-      'Words appear reversed in a mirror chamber. Read right-to-left and type the true word forward before the reflection fades.',
+      'Words appear reversed inside a frosted optical glass chamber above a reflection axis. Read right-to-left and decode forward into the illuminated output rail.',
     rules: [
-      'Read the mirrored word from right to left and type it normally.',
-      'Matched letters flip upright and illuminate in your accent color.',
-      'Letting the reflection expire costs a life.'
+      'Read the mirrored reflection right-to-left and type the normal word forward.',
+      'Each decoded letter locks into the forward rail below the reflection axis.',
+      'Letting the optical lock expire costs a life.'
     ],
     accentBadge: 'Reflex'
   },
   {
     id: 'pulse-cadence',
     title: 'Beat Pulse',
-    tagline: 'Finish words in sync with the beat ring',
+    tagline: 'Sync final keystrokes to the live BPM equalizer ring',
     description:
-      'A rhythmic pulse ring expands and contracts around the stage. Clear words inside the sweet-spot beat window for Perfect bonuses.',
+      'A 24-bar radial equalizer and expanding pulse wave lock to escalating BPM. Land the final letter on the outer sweet-spot ring for Perfect (+35) and Great (+18) timing streaks.',
     rules: [
-      'Type continuously while tracking the pulsing cadence ring.',
-      'Finish a word while the ring glows in the beat zone for +35 Perfect bonus.',
-      'Letting the word timeout expire breaks your rhythm and costs a life.'
+      'Type smoothly while tracking the expanding pulse wave against the outer ring.',
+      'Complete the final letter in the sweet spot for PERFECT (+35) or GREAT (+18).',
+      'Letting the word window expire breaks your beat streak and costs a life.'
     ],
     accentBadge: 'Rhythm'
   }

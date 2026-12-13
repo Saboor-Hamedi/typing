@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLevelProgress } from '../context/LevelProgressContext'
 import { useSettings } from '../context/SettingsContext'
-import { playArcadeSfx, playClick, warmupAudio } from '../lib/sound'
+import { playArcadeSfx, playClick, warmupAudio, type ArcadeSfx } from '../lib/sound'
 import { evaluateArcadeLevelUnlock, getArcadeLevelRequirement } from './progression'
 import {
   computeAccuracy,
@@ -31,6 +31,7 @@ import {
 } from './scores'
 import type {
   ArcadeLevelRequirement,
+  ArcadePace,
   GameFeedbackEvent,
   GameHighScore,
   GameId,
@@ -47,12 +48,61 @@ import {
 } from './wordPool'
 
 const PRINTABLE_RE = /^[\x20-\x7E]$/
+const PACE_STORAGE_KEY = 'tz.arcadePace'
+
+export const ARCADE_PACE_CONFIG: Record<
+  ArcadePace,
+  { label: string; speedScale: number; scoreScale: number; lifeDelta: number; hint: string }
+> = {
+  chill: {
+    label: 'Chill',
+    speedScale: 0.78,
+    scoreScale: 0.85,
+    lifeDelta: 1,
+    hint: '0.78× pace · +1 extra life'
+  },
+  standard: {
+    label: 'Standard',
+    speedScale: 1,
+    scoreScale: 1,
+    lifeDelta: 0,
+    hint: 'Balanced arcade speed'
+  },
+  pro: {
+    label: 'Pro',
+    speedScale: 1.24,
+    scoreScale: 1.35,
+    lifeDelta: -1,
+    hint: '1.24× pace · +35% score bonus'
+  }
+}
+
+function loadSavedPace(): ArcadePace {
+  try {
+    const raw = localStorage.getItem(PACE_STORAGE_KEY)
+    if (raw === 'chill' || raw === 'standard' || raw === 'pro') return raw
+  } catch {
+    // ignore
+  }
+  return 'standard'
+}
+
+function savePace(pace: ArcadePace): void {
+  try {
+    localStorage.setItem(PACE_STORAGE_KEY, pace)
+  } catch {
+    // ignore
+  }
+}
 
 export interface GameEngineActions {
   registerHit: () => void
   registerMiss: () => void
   completeWord: (word: string, bonusPoints?: number) => number
   loseLife: (amount?: number) => boolean
+  gainLife: (amount?: number, label?: string) => void
+  playSfx: (kind: ArcadeSfx, intensity?: number) => void
+  announce: (label: string, kind?: GameFeedbackEvent['kind']) => void
   endGame: () => void
   nextWord: (options?: WordPickOptions) => string
   getMetrics: () => GameMetrics
@@ -79,6 +129,8 @@ export interface GameEngineController {
   soundEnabled: boolean
   toggleSound: () => void
   toggleFavorite: () => void
+  pace: ArcadePace
+  setPace: (pace: ArcadePace) => void
   trainingPack: TrainingPackId
   setTrainingPack: (pack: TrainingPackId) => void
   activeRequirement: ArcadeLevelRequirement
@@ -88,6 +140,10 @@ export interface GameEngineController {
   resume: () => void
   togglePause: () => void
   restart: () => void
+}
+
+function computeMaxLives(baseLives: number, pace: ArcadePace): number {
+  return Math.max(2, Math.min(6, baseLives + ARCADE_PACE_CONFIG[pace].lifeDelta))
 }
 
 function createInitialMetrics(maxLives: number): GameMetrics {
@@ -113,8 +169,11 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
   const { settings, update } = useSettings()
   const { currentLevel, remainingCount, recordAttempt } = useLevelProgress()
 
+  const [pace, setPaceState] = useState<ArcadePace>(() => loadSavedPace())
+  const resolvedMaxLives = computeMaxLives(initialLives, pace)
+
   const [status, setStatus] = useState<GameStatus>('idle')
-  const [metrics, setMetrics] = useState<GameMetrics>(() => createInitialMetrics(initialLives))
+  const [metrics, setMetrics] = useState<GameMetrics>(() => createInitialMetrics(resolvedMaxLives))
   const [highScore, setHighScore] = useState<GameHighScore>(() => getGameHighScore(gameId))
   const [isNewBest, setIsNewBest] = useState(false)
   const [levelUnlock, setLevelUnlock] = useState<LevelUnlockOutcome | null>(null)
@@ -125,7 +184,9 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
   const eventIdRef = useRef(1)
 
   const statusRef = useRef<GameStatus>('idle')
-  const metricsRef = useRef<GameMetrics>(createInitialMetrics(initialLives))
+  const paceRef = useRef<ArcadePace>(pace)
+  paceRef.current = pace
+  const metricsRef = useRef<GameMetrics>(createInitialMetrics(resolvedMaxLives))
   const optionsRef = useRef(options)
   optionsRef.current = options
 
@@ -162,6 +223,20 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     setTrainingPackState(pack)
   }, [])
 
+  const setPace = useCallback(
+    (nextPace: ArcadePace) => {
+      savePace(nextPace)
+      paceRef.current = nextPace
+      setPaceState(nextPace)
+      if (statusRef.current === 'idle') {
+        const nextLives = computeMaxLives(initialLives, nextPace)
+        metricsRef.current = createInitialMetrics(nextLives)
+        setMetrics({ ...metricsRef.current })
+      }
+    },
+    [initialLives]
+  )
+
   useEffect(() => {
     setHighScore(getGameHighScore(gameId))
     void syncGameScoresFromDb().then((all) => setHighScore(all[gameId]))
@@ -191,7 +266,7 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     playClick(kind, s.volume, s.profile)
   }, [])
 
-  const triggerArcadeSound = useCallback((kind: 'clear' | 'waveup' | 'damage', combo = 1) => {
+  const triggerArcadeSound = useCallback((kind: ArcadeSfx, combo = 1) => {
     const s = soundRef.current
     if (!s.enabled) return
     playArcadeSfx(kind, s.volume, combo)
@@ -201,6 +276,7 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     if (statusRef.current === 'gameover') return
     statusRef.current = 'gameover'
     setStatus('gameover')
+    triggerArcadeSound('gameover')
     syncMetrics()
 
     const snapshot = metricsRef.current
@@ -225,7 +301,7 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     } else {
       setLevelUnlock(null)
     }
-  }, [gameId, syncMetrics])
+  }, [gameId, syncMetrics, triggerArcadeSound])
 
   const actions = useMemo<GameEngineActions>(
     () => ({
@@ -249,7 +325,9 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
         m.wordsCleared += 1
         m.combo += 1
         if (m.combo > m.maxCombo) m.maxCombo = m.combo
-        const gained = computeWordScore(word.length, m.combo, bonusPoints)
+        const rawGained = computeWordScore(word.length, m.combo, bonusPoints)
+        const paceScale = ARCADE_PACE_CONFIG[paceRef.current].scoreScale
+        const gained = Math.max(1, Math.round(rawGained * paceScale))
         m.score += gained
         const nextLevel = computeWaveLevel(m.wordsCleared)
         syncMetrics()
@@ -257,9 +335,15 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
         if (nextLevel > prevLevel) {
           triggerArcadeSound('waveup', m.combo)
           emitEvent('waveup', `Wave ${nextLevel}`)
-        } else if (m.combo > 0 && m.combo % 10 === 0) {
+        } else if (m.combo === 5) {
           triggerArcadeSound('clear', m.combo)
-          emitEvent('milestone', `${m.combo}× Streak · ${m.multiplier}×`)
+          emitEvent('milestone', `5× Streak · ${m.multiplier}×`)
+        } else if (m.combo === 10) {
+          triggerArcadeSound('powerup', m.combo)
+          emitEvent('milestone', `Overdrive · 10× Streak`)
+        } else if (m.combo > 10 && m.combo % 10 === 0) {
+          triggerArcadeSound('powerup', m.combo)
+          emitEvent('milestone', `Unstoppable · ${m.combo}× Streak`)
         } else {
           triggerArcadeSound('clear', m.combo)
           emitEvent('clear', `+${gained}`)
@@ -279,6 +363,26 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
         }
         return false
       },
+      gainLife: (amount = 1, label = '+1 Shield Restored') => {
+        const m = metricsRef.current
+        if (m.lives < m.maxLives) {
+          m.lives = Math.min(m.maxLives, m.lives + amount)
+          triggerArcadeSound('heal')
+          emitEvent('heal', label)
+          syncMetrics()
+        } else {
+          m.score += 50
+          triggerArcadeSound('powerup')
+          emitEvent('powerup', 'Max Shield · +50 Bonus')
+          syncMetrics()
+        }
+      },
+      playSfx: (kind: ArcadeSfx, intensity = 1) => {
+        triggerArcadeSound(kind, intensity)
+      },
+      announce: (label: string, kind: GameFeedbackEvent['kind'] = 'powerup') => {
+        emitEvent(kind, label)
+      },
       endGame: () => {
         finishGame()
       },
@@ -290,7 +394,8 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
 
   const resetState = useCallback(() => {
     dispenserRef.current.reset()
-    metricsRef.current = createInitialMetrics(initialLives)
+    const nextLives = computeMaxLives(initialLives, paceRef.current)
+    metricsRef.current = createInitialMetrics(nextLives)
     setMetrics({ ...metricsRef.current })
     setIsNewBest(false)
     setLevelUnlock(null)
@@ -346,12 +451,13 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
 
     const loop = (now: number) => {
       if (statusRef.current !== 'playing') return
-      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000))
+      const realDt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000))
       lastTime = now
 
-      metricsRef.current.elapsed += dt
-      hudAccumulator += dt
-      optionsRef.current.onTick?.(dt, actions)
+      metricsRef.current.elapsed += realDt
+      hudAccumulator += realDt
+      const simDt = realDt * ARCADE_PACE_CONFIG[paceRef.current].speedScale
+      optionsRef.current.onTick?.(simDt, actions)
 
       if (hudAccumulator >= 0.2 && statusRef.current === 'playing') {
         hudAccumulator = 0
@@ -450,6 +556,8 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     soundEnabled: settings.sound,
     toggleSound,
     toggleFavorite,
+    pace,
+    setPace,
     trainingPack,
     setTrainingPack,
     activeRequirement,

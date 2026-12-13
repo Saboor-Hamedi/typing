@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   Flame,
+  Gauge,
   GraduationCap,
   Heart,
   Pause,
@@ -20,7 +21,13 @@ import {
   Volume2,
   VolumeX
 } from 'lucide-react'
-import { TRAINING_PACKS, type GameEngineController, type GameMeta } from '../../engine'
+import {
+  ARCADE_PACE_CONFIG,
+  TRAINING_PACKS,
+  type ArcadePace,
+  type GameEngineController,
+  type GameMeta
+} from '../../engine'
 import { cn } from '../../lib/utils'
 
 interface GameShellProps {
@@ -42,6 +49,8 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
     soundEnabled,
     toggleSound,
     toggleFavorite,
+    pace,
+    setPace,
     trainingPack,
     setTrainingPack,
     activeRequirement,
@@ -53,13 +62,16 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
 
   const activePackMeta =
     TRAINING_PACKS.find((pack) => pack.id === trainingPack) ?? TRAINING_PACKS[0]
+  const activePaceMeta = ARCADE_PACE_CONFIG[pace]
 
   const [damageFlash, setDamageFlash] = useState(false)
-  const [banner, setBanner] = useState<string | null>(null)
+  const [healFlash, setHealFlash] = useState(false)
+  const [banner, setBanner] = useState<{ text: string; kind: 'accent' | 'heal' } | null>(null)
 
   useEffect(() => {
     if (status === 'gameover') {
       setDamageFlash(false)
+      setHealFlash(false)
       setBanner(null)
     }
   }, [status])
@@ -68,11 +80,20 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
     if (!lastEvent) return
     if (lastEvent.kind === 'damage' && status === 'playing') {
       setDamageFlash(true)
-      const timer = window.setTimeout(() => setDamageFlash(false), 240)
+      const timer = window.setTimeout(() => setDamageFlash(false), 260)
+      return () => window.clearTimeout(timer)
+    }
+    if ((lastEvent.kind === 'heal' || lastEvent.kind === 'powerup') && status === 'playing') {
+      setHealFlash(true)
+      if (lastEvent.label) setBanner({ text: lastEvent.label, kind: 'heal' })
+      const timer = window.setTimeout(() => {
+        setHealFlash(false)
+        setBanner(null)
+      }, 1400)
       return () => window.clearTimeout(timer)
     }
     if ((lastEvent.kind === 'waveup' || lastEvent.kind === 'milestone') && lastEvent.label) {
-      setBanner(lastEvent.label)
+      setBanner({ text: lastEvent.label, kind: 'accent' })
       const timer = window.setTimeout(() => setBanner(null), 1300)
       return () => window.clearTimeout(timer)
     }
@@ -80,6 +101,7 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
 
   const liveNewPb =
     status === 'playing' && highScore.bestScore > 0 && metrics.score > highScore.bestScore
+  const isOverdrive = status === 'playing' && metrics.combo >= 10
   const waveProgress = ((metrics.wordsCleared % 8) / 8) * 100
 
   return (
@@ -241,19 +263,32 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
         </div>
       </header>
 
-      {/* Full-Screen Playfield Stage (single clean border, zero double-border on gameover) */}
+      {/* Full-Screen Playfield Stage (single clean border, impact shake & overdrive aura) */}
       <div
         className={cn(
-          'relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-surface/80 transition-colors duration-150',
-          damageFlash && status === 'playing' ? 'border-error/80' : 'border-line/65'
+          'relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-surface/80 transition-all duration-150',
+          damageFlash && status === 'playing'
+            ? 'translate-x-1 border-error/90 shadow-[inset_0_0_32px_-8px_var(--c-error)]'
+            : healFlash && status === 'playing'
+              ? 'border-accent shadow-[inset_0_0_32px_-10px_var(--c-accent)]'
+              : isOverdrive
+                ? 'border-accent/65 shadow-[0_0_24px_-12px_var(--c-accent)]'
+                : 'border-line/65'
         )}
       >
         {children}
 
-        {/* Subtle Floating Wave-Up / Streak Milestone Toast */}
+        {/* Subtle Floating Wave-Up / Streak Milestone / Shield Toast */}
         {banner && status === 'playing' && (
-          <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full border border-accent/45 bg-surface/95 px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-accent shadow-[0_10px_24px_-10px_var(--c-shadow)] backdrop-blur">
-            {banner}
+          <div
+            className={cn(
+              'pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full border bg-surface/95 px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] shadow-[0_10px_24px_-10px_var(--c-shadow)] backdrop-blur',
+              banner.kind === 'heal'
+                ? 'border-accent bg-accent-soft/90 text-accent'
+                : 'border-accent/45 text-accent'
+            )}
+          >
+            {banner.text}
           </div>
         )}
 
@@ -276,36 +311,67 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
                 ))}
               </ul>
 
-              {/* Educational Vocabulary / Curriculum Pack Selector */}
-              <div className="mt-3 rounded-xl border border-line/55 bg-elevated/25 p-3 text-left">
-                <div className="mb-2 flex items-center justify-between text-[10px]">
-                  <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em] text-sub">
-                    <GraduationCap size={12} className="text-accent" /> Training Pack
-                  </span>
-                  <span className="text-[10px] text-faint">{activePackMeta.label}</span>
+              {/* Educational Vocabulary / Curriculum Pack + Arcade Pace Selector */}
+              <div className="mt-3 space-y-2.5 rounded-xl border border-line/55 bg-elevated/25 p-3 text-left">
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between text-[10px]">
+                    <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em] text-sub">
+                      <GraduationCap size={12} className="text-accent" /> Training Pack
+                    </span>
+                    <span className="text-[10px] text-faint">{activePackMeta.label}</span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1">
+                    {TRAINING_PACKS.map((pack) => {
+                      const active = pack.id === trainingPack
+                      return (
+                        <button
+                          key={pack.id}
+                          type="button"
+                          onClick={() => setTrainingPack(pack.id)}
+                          title={pack.description}
+                          className={cn(
+                            'whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[10px] font-medium transition-colors',
+                            active
+                              ? 'bg-accent font-semibold text-bg'
+                              : 'bg-bg/50 text-sub hover:bg-elevated hover:text-text'
+                          )}
+                        >
+                          {pack.shortLabel}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
-                <div className="grid grid-cols-5 gap-1">
-                  {TRAINING_PACKS.map((pack) => {
-                    const active = pack.id === trainingPack
-                    return (
-                      <button
-                        key={pack.id}
-                        type="button"
-                        onClick={() => setTrainingPack(pack.id)}
-                        title={pack.description}
-                        className={cn(
-                          'whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[10px] font-medium transition-colors',
-                          active
-                            ? 'bg-accent text-bg font-semibold'
-                            : 'bg-bg/50 text-sub hover:bg-elevated hover:text-text'
-                        )}
-                      >
-                        {pack.shortLabel}
-                      </button>
-                    )
-                  })}
+
+                <div className="border-t border-line/40 pt-2">
+                  <div className="mb-1.5 flex items-center justify-between text-[10px]">
+                    <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em] text-sub">
+                      <Gauge size={12} className="text-accent" /> Arcade Pace
+                    </span>
+                    <span className="tnum text-[10px] text-faint">{activePaceMeta.hint}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(['chill', 'standard', 'pro'] as ArcadePace[]).map((mode) => {
+                      const active = mode === pace
+                      const cfg = ARCADE_PACE_CONFIG[mode]
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setPace(mode)}
+                          className={cn(
+                            'whitespace-nowrap rounded-lg px-2 py-1.5 text-[10px] font-medium transition-colors',
+                            active
+                              ? 'bg-accent font-semibold text-bg'
+                              : 'bg-bg/50 text-sub hover:bg-elevated hover:text-text'
+                          )}
+                        >
+                          {cfg.label}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
-                <p className="mt-1.5 text-[10px] text-faint">{activePackMeta.description}</p>
               </div>
 
               {/* Profile avatar level unlock goal */}

@@ -6,8 +6,7 @@ import {
   LayoutDashboard,
   Palette,
   Settings as SettingsIcon,
-  Trophy,
-  User
+  Trophy
 } from 'lucide-react'
 import { useSettings } from '../context/SettingsContext'
 import { THEMES } from '../lib/themes'
@@ -22,12 +21,11 @@ interface SidebarProps {
 
 const NAV: { id: View; label: string; icon: typeof Keyboard }[] = [
   { id: 'type', label: 'Type', icon: Keyboard },
-  { id: 'games', label: 'Games', icon: Gamepad2 },
   { id: 'lessons', label: 'Lessons', icon: GraduationCap },
+  { id: 'games', label: 'Games', icon: Gamepad2 },
   { id: 'levels', label: 'Levels', icon: Trophy },
   { id: 'dashboard', label: 'Stats', icon: LayoutDashboard },
   { id: 'history', label: 'History', icon: History },
-  { id: 'profile', label: 'Profile', icon: User },
   { id: 'settings', label: 'Settings', icon: SettingsIcon }
 ]
 
@@ -58,7 +56,7 @@ export default function Sidebar({ view, onChange }: SidebarProps) {
               type="button"
               onClick={() => onChange(item.id)}
               className={cn(
-                'group relative flex h-12 w-12 flex-col items-center justify-center gap-1 rounded-xl transition-colors duration-150 sm:h-[56px] sm:w-[54px] sm:gap-1.5',
+                'group relative flex h-12 w-12 flex-col items-center justify-center gap-1 rounded-xl transition-colors duration-150 sm:h-[54px] sm:w-[54px] sm:gap-1',
                 active ? 'text-accent' : 'text-sub hover:text-text'
               )}
               aria-current={active ? 'page' : undefined}
@@ -84,17 +82,14 @@ export default function Sidebar({ view, onChange }: SidebarProps) {
         })}
       </nav>
 
-      <div className="relative flex flex-row items-center gap-1.5 pl-1 sm:flex-col sm:gap-2 sm:pl-0">
-        <ProfileMenu
-          onOpenProfile={() => onChange('profile')}
-          onOpenLevels={() => onChange('levels')}
-        />
+      {/* Bottom utility stack: Theme switcher first, circular Profile avatar at the very bottom */}
+      <div className="relative flex flex-row items-center gap-1.5 pl-1.5 sm:flex-col sm:gap-2.5 sm:border-t sm:border-line/45 sm:pl-0 sm:pt-3">
         <button
           type="button"
           onClick={cycleTheme}
           title={`Theme: ${activeTheme.name} (click to cycle)`}
           aria-label={`Cycle theme (current: ${activeTheme.name})`}
-          className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-sub transition-colors hover:text-text sm:h-11 sm:w-11"
+          className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-sub transition-colors hover:text-text sm:h-10 sm:w-10"
         >
           <span className="absolute inset-0 rounded-xl bg-gradient-to-t from-accent/10 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
           <span
@@ -104,9 +99,12 @@ export default function Sidebar({ view, onChange }: SidebarProps) {
             <Palette size={12} className="text-black/75" />
           </span>
         </button>
-        <span className="hidden text-[9px] font-medium tracking-[0.18em] text-faint sm:block">
-          v2
-        </span>
+
+        <ProfileMenu
+          active={view === 'profile'}
+          onOpenProfile={() => onChange('profile')}
+          onOpenLevels={() => onChange('levels')}
+        />
       </div>
     </aside>
   )

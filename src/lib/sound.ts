@@ -107,7 +107,18 @@ export function warmupAudio(): void {
 
 export type ClickKind = 'key' | 'space' | 'error'
 
-export type ArcadeSfx = 'clear' | 'waveup' | 'damage'
+export type ArcadeSfx =
+  | 'clear'
+  | 'waveup'
+  | 'damage'
+  | 'powerup'
+  | 'heal'
+  | 'beat'
+  | 'bossko'
+  | 'gameover'
+
+// Musical pentatonic ratios so climbing combos feel joyful and harmonic
+const COMBO_SCALE = [1, 1.122, 1.26, 1.498, 1.682, 2.0]
 
 /** Synthesized arcade sound effects (100% offline Web Audio, honors user volume). */
 export function playArcadeSfx(kind: ArcadeSfx, volume = 100, combo = 1): void {
@@ -119,38 +130,114 @@ export function playArcadeSfx(kind: ArcadeSfx, volume = 100, combo = 1): void {
   const now = audio.currentTime
 
   if (kind === 'clear') {
-    const pitchBoost = 1 + Math.min(0.45, Math.max(0, combo - 1) * 0.03)
+    const step = COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, Math.floor(Math.max(0, combo - 1) / 2))]
+    const base = 440 * step
     triggerTone(audio, now, {
       type: 'triangle',
-      startFreq: 520 * pitchBoost,
-      endFreq: 780 * pitchBoost,
-      decay: 0.09,
-      gain: 0.14 * level
+      startFreq: base,
+      endFreq: base * 1.25,
+      decay: 0.085,
+      gain: 0.13 * level
     })
+    if (combo >= 5) {
+      triggerTone(audio, now + 0.045, {
+        type: 'sine',
+        startFreq: base * 1.5,
+        endFreq: base * 1.52,
+        decay: 0.1,
+        gain: 0.09 * level
+      })
+    }
     return
   }
 
   if (kind === 'waveup') {
-    const notes = [523.25, 659.25, 783.99]
+    const notes = [523.25, 659.25, 783.99, 1046.5]
     notes.forEach((freq, idx) => {
-      triggerTone(audio, now + idx * 0.065, {
+      triggerTone(audio, now + idx * 0.06, {
         type: 'sine',
         startFreq: freq,
-        endFreq: freq * 1.02,
-        decay: 0.14,
-        gain: 0.15 * level
+        endFreq: freq * 1.015,
+        decay: 0.16,
+        gain: 0.14 * level
       })
     })
     return
   }
 
-  // Deep damage impact thump
+  if (kind === 'powerup' || kind === 'heal') {
+    const notes = kind === 'heal' ? [587.33, 739.99, 880, 1174.66] : [493.88, 659.25, 987.77]
+    notes.forEach((freq, idx) => {
+      triggerTone(audio, now + idx * 0.05, {
+        type: 'triangle',
+        startFreq: freq,
+        endFreq: freq * 1.03,
+        decay: 0.15,
+        gain: 0.13 * level
+      })
+    })
+    return
+  }
+
+  if (kind === 'beat') {
+    // Crisp studio woodblock pulse synced to BPM
+    triggerTone(audio, now, {
+      type: 'sine',
+      startFreq: combo > 1 ? 920 : 680,
+      endFreq: combo > 1 ? 520 : 410,
+      decay: 0.042,
+      gain: 0.09 * level
+    })
+    return
+  }
+
+  if (kind === 'bossko') {
+    triggerTone(audio, now, {
+      type: 'sawtooth',
+      startFreq: 180,
+      endFreq: 42,
+      decay: 0.24,
+      gain: 0.16 * level
+    })
+    ;[523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      triggerTone(audio, now + 0.07 + idx * 0.055, {
+        type: 'triangle',
+        startFreq: freq,
+        endFreq: freq * 1.02,
+        decay: 0.2,
+        gain: 0.13 * level
+      })
+    })
+    return
+  }
+
+  if (kind === 'gameover') {
+    ;[392.0, 349.23, 293.66, 220.0].forEach((freq, idx) => {
+      triggerTone(audio, now + idx * 0.095, {
+        type: 'triangle',
+        startFreq: freq,
+        endFreq: freq * 0.96,
+        decay: 0.18,
+        gain: 0.12 * level
+      })
+    })
+    return
+  }
+
+  // Deep damage impact thump + crisp crackle
   triggerTone(audio, now, {
     type: 'sawtooth',
-    startFreq: 140,
-    endFreq: 48,
-    decay: 0.18,
+    startFreq: 145,
+    endFreq: 46,
+    decay: 0.19,
     gain: 0.18 * level
+  })
+  triggerNoise(audio, now, {
+    filterType: 'lowpass',
+    freq: 520,
+    q: 1.1,
+    decay: 0.08,
+    gain: 0.12 * level
   })
 }
 

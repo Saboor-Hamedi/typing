@@ -6,8 +6,14 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronRight, Lock, Target, Trophy, User } from 'lucide-react'
+import { Check, ChevronRight, Lock, Pencil, Target, Trophy, User, X } from 'lucide-react'
 import { useLevelProgress } from '../../context/LevelProgressContext'
+import {
+  loadUserProfile,
+  saveUserProfile,
+  subscribeDataChange,
+  type UserProfile
+} from '../../lib/dataBus'
 import { LEVELS, LEVEL_COUNT, getLevel, levelTier } from '../../lib/levels'
 import { cn } from '../../lib/utils'
 import LevelArt from '../levels/LevelArt'
@@ -27,25 +33,52 @@ function readSavedAvatar(): number | null {
 }
 
 export default function ProfileMenu({
+  active = false,
   onOpenProfile,
   onOpenLevels
 }: {
+  active?: boolean
   onOpenProfile?: () => void
   onOpenLevels: () => void
 }) {
   const { currentLevel, currentRecord, byLevel, completedCount, remainingCount, progress } =
     useLevelProgress()
   const [open, setOpen] = useState(false)
+  const [profile, setProfile] = useState<UserProfile>(() => loadUserProfile())
+  const [renaming, setRenaming] = useState(false)
+  const [draftName, setDraftName] = useState(profile.displayName)
   const [selectedLevelNum, setSelectedLevelNum] = useState<number | null>(() => readSavedAvatar())
   const rootRef = useRef<HTMLDivElement>(null)
+  const nameInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (!open) return
+    return subscribeDataChange(['profile'], () => {
+      setProfile(loadUserProfile())
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!renaming) return
+    nameInputRef.current?.focus()
+    nameInputRef.current?.select()
+  }, [renaming])
+
+  useEffect(() => {
+    if (!open) {
+      setRenaming(false)
+      return
+    }
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') {
+        if (renaming) {
+          setRenaming(false)
+        } else {
+          setOpen(false)
+        }
+      }
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -53,7 +86,21 @@ export default function ProfileMenu({
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [open])
+  }, [open, renaming])
+
+  const startRename = () => {
+    setDraftName(profile.displayName)
+    setRenaming(true)
+  }
+
+  const commitRename = () => {
+    const trimmed = draftName.trim()
+    if (trimmed) {
+      const saved = saveUserProfile({ displayName: trimmed })
+      setProfile(saved)
+    }
+    setRenaming(false)
+  }
 
   // Level 1 is always available as starter, plus every completed (non-tampered) level
   const unlockedLevels = useMemo(() => {
@@ -90,15 +137,30 @@ export default function ProfileMenu({
 
   return (
     <div ref={rootRef} className="relative flex items-center justify-center">
+      {active && (
+        <>
+          <span className="absolute -top-[9px] inset-x-2 h-[2px] rounded-b bg-accent sm:hidden" />
+          <span className="absolute inset-y-1.5 -left-[13px] hidden w-[2.5px] rounded-r bg-gradient-to-t from-accent/30 via-accent to-accent/30 sm:block" />
+        </>
+      )}
       <button
         type="button"
-        aria-label={`Profile avatar ${equippedLevel.name} (Level ${currentLevel.level})`}
+        title={`${profile.displayName} · Lv.${currentLevel.level} ${currentLevel.name}`}
+        aria-label={`Profile: ${profile.displayName} (Level ${currentLevel.level})`}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-current={active ? 'page' : undefined}
         onClick={() => setOpen((value) => !value)}
         className="group relative flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        <span className="relative block h-9 w-9 overflow-hidden rounded-full ring-1 ring-line/80 transition-colors group-hover:ring-accent/70">
+        <span
+          className={cn(
+            'relative block h-9 w-9 overflow-hidden rounded-full transition-all',
+            active
+              ? 'ring-2 ring-accent shadow-[0_0_16px_-4px_var(--c-accent)]'
+              : 'ring-1 ring-line/80 group-hover:ring-accent/70'
+          )}
+        >
           <LevelArt level={equippedLevel} eager />
           <span className="absolute inset-0 rounded-full ring-1 ring-inset ring-white/10" />
         </span>
@@ -113,23 +175,72 @@ export default function ProfileMenu({
           aria-label="Profile and unlocked avatars"
           className="pop-in absolute bottom-full right-0 z-50 mb-3 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-line/75 bg-surface/95 p-4 text-left shadow-[0_18px_48px_-14px_var(--c-shadow)] backdrop-blur-xl sm:bottom-0 sm:left-full sm:right-auto sm:mb-0 sm:ml-3"
         >
-          {/* Active Equipped Profile Header */}
+          {/* Active Equipped Profile Header with Instant Rename */}
           <div className="flex items-center gap-3">
-            <span className="block h-12 w-12 shrink-0 overflow-hidden rounded-xl ring-1 ring-accent/45">
+            <span className="block h-12 w-12 shrink-0 overflow-hidden rounded-full ring-2 ring-accent/45">
               <LevelArt level={equippedLevel} eager />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-accent">
-                <span>Equipped Avatar</span>
+              {renaming ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    commitRename()
+                  }}
+                  className="flex items-center gap-1"
+                >
+                  <input
+                    ref={nameInputRef}
+                    type="text"
+                    value={draftName}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    maxLength={48}
+                    aria-label="Display name"
+                    className="min-w-0 flex-1 rounded-md border border-accent bg-bg px-2 py-0.5 text-xs font-semibold text-text outline-none"
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Save name"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-bg hover:opacity-90"
+                  >
+                    <Check size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Cancel rename"
+                    onClick={() => setRenaming(false)}
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-line/70 text-sub hover:text-text"
+                  >
+                    <X size={12} />
+                  </button>
+                </form>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={startRename}
+                    title="Click to rename"
+                    className="group/name flex min-w-0 items-center gap-1.5 text-left"
+                  >
+                    <span className="truncate text-[13px] font-semibold text-text group-hover/name:text-accent">
+                      {profile.displayName}
+                    </span>
+                    <Pencil
+                      size={11}
+                      className="shrink-0 text-faint transition-colors group-hover/name:text-accent"
+                    />
+                  </button>
+                </div>
+              )}
+              <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-sub">
+                <span className="font-medium text-accent">
+                  Lv.{currentLevel.level} {currentLevel.name}
+                </span>
                 <span className="text-faint">·</span>
-                <span className="text-sub">{levelTier(equippedLevel.level)}</span>
+                <span>{levelTier(currentLevel.level)}</span>
               </div>
-              <div className="mt-0.5 truncate text-[13px] font-semibold text-text">
-                {equippedLevel.level}. {equippedLevel.name}
-              </div>
-              <div className="mt-0.5 text-[10px] text-sub">
-                {unlockedLevels.size}/{LEVEL_COUNT} avatars owned ·{' '}
-                {allComplete ? 'All levels cleared' : `Next goal: Lvl ${currentLevel.level}`}
+              <div className="mt-0.5 text-[10px] text-faint">
+                @{profile.handle} · {unlockedLevels.size}/{LEVEL_COUNT} avatars
               </div>
             </div>
           </div>
