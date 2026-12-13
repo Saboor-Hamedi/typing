@@ -33,9 +33,7 @@ export function createWordDispenser(difficulty: Difficulty = 'mixed'): WordDispe
     const blockedLetters = new Set(
       Array.from(options.excludeFirstLetters ?? [], (ch) => ch.toLowerCase())
     )
-    const blockedWords = new Set(
-      Array.from(options.excludeWords ?? [], (w) => w.toLowerCase())
-    )
+    const blockedWords = new Set(Array.from(options.excludeWords ?? [], (w) => w.toLowerCase()))
     const recentSet = new Set(recent)
 
     // Filter by requested length and optional starting letter first
@@ -55,9 +53,7 @@ export function createWordDispenser(difficulty: Difficulty = 'mixed'): WordDispe
 
     const strictPool = basePool.filter(
       (word) =>
-        !blockedWords.has(word) &&
-        !recentSet.has(word) &&
-        !blockedLetters.has(word[0] ?? '')
+        !blockedWords.has(word) && !recentSet.has(word) && !blockedLetters.has(word[0] ?? '')
     )
 
     const fallbackPool =

@@ -115,7 +115,8 @@ const pkgPath = path.join(root, 'package.json')
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
 // Use package.json directly as the main version whenever its tag hasn't been
 // released yet and no explicit bump kind (patch/minor/major) was passed.
-const next = !explicitKind && !tagExists(`v${pkg.version}`) ? pkg.version : bumpVersion(pkg.version, kind)
+const next =
+  !explicitKind && !tagExists(`v${pkg.version}`) ? pkg.version : bumpVersion(pkg.version, kind)
 const tag = `v${next}`
 
 if (tagExists(tag)) {

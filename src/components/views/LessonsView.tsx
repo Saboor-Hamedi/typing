@@ -55,15 +55,12 @@ export default function LessonsView({ onStartLesson }: LessonsViewProps) {
             Finger Lessons
           </h1>
           <p className="mt-1.5 max-w-lg text-sm text-sub">
-            Step-by-step drills paired with the live hand guide. Master each row before building speed.
+            Step-by-step drills paired with the live hand guide. Master each row before building
+            speed.
           </p>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-accent"
-          onClick={() => onStartLesson(nextLesson)}
-        >
+        <button type="button" className="btn btn-accent" onClick={() => onStartLesson(nextLesson)}>
           <GraduationCap size={15} />
           {clearedCount === 0
             ? 'Start Lesson 1'
@@ -76,11 +73,10 @@ export default function LessonsView({ onStartLesson }: LessonsViewProps) {
 
       <div className="fade-up mt-6 rounded-2xl border border-line/50 bg-surface/75 px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-text">
-            Curriculum progress
-          </span>
+          <span className="font-medium text-text">Curriculum progress</span>
           <span className="tnum text-sub">
-            <strong className="text-accent">{clearedCount}</strong> / {LESSONS.length} lessons cleared ({pct}%)
+            <strong className="text-accent">{clearedCount}</strong> / {LESSONS.length} lessons
+            cleared ({pct}%)
           </span>
         </div>
         <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-bg/60">

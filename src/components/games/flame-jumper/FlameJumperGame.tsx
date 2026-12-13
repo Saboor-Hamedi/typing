@@ -80,7 +80,12 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
     jumpsLeftRef.current -= 1
     const rect = canvasRef.current?.getBoundingClientRect()
     if (rect) {
-      spawnEmbers(rect.width * 0.2, rect.height * 0.8 - playerYRef.current, readCanvasPalette().accent, 9)
+      spawnEmbers(
+        rect.width * 0.2,
+        rect.height * 0.8 - playerYRef.current,
+        readCanvasPalette().accent,
+        9
+      )
     }
   }, [spawnEmbers])
 
@@ -128,7 +133,7 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
     ctx.beginPath()
     ctx.moveTo(0, groundY)
     for (let x = 0; x <= width + 120; x += 120) {
-      const worldX = x + (scrollRef.current * 0.14) % 240
+      const worldX = x + ((scrollRef.current * 0.14) % 240)
       const peak = 55 + Math.abs(Math.sin(worldX * 0.006)) * 95
       ctx.lineTo(x, groundY - peak)
     }
@@ -171,7 +176,12 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
         ctx.fillStyle = '#ea580c'
         ctx.beginPath()
         ctx.moveTo(h.x - h.width / 2, baseY)
-        ctx.quadraticCurveTo(h.x - h.width * 0.25, baseY - h.height - f1, h.x, baseY - h.height * 0.6)
+        ctx.quadraticCurveTo(
+          h.x - h.width * 0.25,
+          baseY - h.height - f1,
+          h.x,
+          baseY - h.height * 0.6
+        )
         ctx.quadraticCurveTo(h.x + h.width * 0.25, baseY - h.height + f2, h.x + h.width / 2, baseY)
         ctx.closePath()
         ctx.fill()

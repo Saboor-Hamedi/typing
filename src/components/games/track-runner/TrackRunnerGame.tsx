@@ -194,7 +194,9 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
                     style={{ left: `${barrier.x}%` }}
                   >
                     <span className="text-accent">{barrier.text.slice(0, barrier.typed)}</span>
-                    <span className={cn(isLocked ? 'text-text' : isDanger ? 'text-error' : 'text-sub')}>
+                    <span
+                      className={cn(isLocked ? 'text-text' : isDanger ? 'text-error' : 'text-sub')}
+                    >
                       {barrier.text.slice(barrier.typed)}
                     </span>
                   </div>

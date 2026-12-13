@@ -57,10 +57,7 @@ import {
   computeWordScore
 } from '../src/engine/scoring.ts'
 import { createWordDispenser } from '../src/engine/wordPool.ts'
-import {
-  evaluateArcadeLevelUnlock,
-  getArcadeLevelRequirement
-} from '../src/engine/progression.ts'
+import { evaluateArcadeLevelUnlock, getArcadeLevelRequirement } from '../src/engine/progression.ts'
 import {
   ALL_GAME_IDS,
   EMPTY_HIGH_SCORE,
@@ -269,17 +266,7 @@ test('sentence capitalization only capitalizes start and after full stop, never 
 
   // Toggling mid-test preserves already typed words and only updates remaining text
   const mid = applySentenceCaseToRemaining(sample, ['the', 'qu'], 1, true)
-  assert.deepEqual(mid, [
-    'the',
-    'quick',
-    'brown',
-    'fox.',
-    'It',
-    'jumps',
-    'high!',
-    'Ready?',
-    'Yes.'
-  ])
+  assert.deepEqual(mid, ['the', 'quick', 'brown', 'fox.', 'It', 'jumps', 'high!', 'Ready?', 'Yes.'])
 })
 
 test('offline fonts, sound profiles, and weak-key stats & drills work cleanly', async () => {
@@ -551,9 +538,7 @@ test('typescript compiler settings and source layout stay strict and consistent'
   const types = fs.readFileSync(path.resolve('src/types.ts'), 'utf8')
   assert.ok(types.includes("export type Mode = 'time' | 'words' | 'quote'"))
   assert.ok(
-    types.includes(
-      "export type Difficulty = 'beginner' | 'intermediate' | 'advanced' | 'mixed'"
-    )
+    types.includes("export type Difficulty = 'beginner' | 'intermediate' | 'advanced' | 'mixed'")
   )
   assert.ok(types.includes('export const DEFAULT_SETTINGS: Settings'))
 })
@@ -633,9 +618,9 @@ test('rust validation and crypto rules match the TypeScript client contract', ()
   }
 
   assert.ok(validation.includes('MAX_LESSON_ID_LEN'))
-  assert.ok(validation.includes('c.is_ascii_lowercase() || c.is_ascii_digit() || c == \'-\''))
+  assert.ok(validation.includes("c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'"))
   assert.ok(validation.includes('trimmed.len() > 32'))
-  assert.ok(validation.includes('matches!(c, \'\\\'\' | \'-\')'))
+  assert.ok(validation.includes("matches!(c, '\\'' | '-')"))
   assert.ok(validation.includes('key == "settings.profileImage"'))
   assert.ok(validation.includes('return Err("Setting key is deprecated".to_string());'))
 
@@ -698,7 +683,9 @@ test('rust cargo profile, dependencies, and command surface stay production-read
   assert.ok(lib.includes('.invoke_handler(tauri::generate_handler!['))
   assert.ok(lib.includes('#[cfg(test)]'))
   assert.ok(lib.includes('validate_mode("invalid").is_err()'))
-  assert.ok(lib.includes('is_allowed_gutenberg_url("https://www.gutenberg.org/files/1342/1342-0.txt")'))
+  assert.ok(
+    lib.includes('is_allowed_gutenberg_url("https://www.gutenberg.org/files/1342/1342-0.txt")')
+  )
   assert.equal(
     lib.includes('is_allowed_gutenberg_url("http://127.0.0.1:8080/secret")'),
     true,
@@ -897,4 +884,3 @@ test('arcade score storage handles defaults, corruption, favourites, and zero ru
   clearGameScores()
   assert.equal(loadGameScores()['cyber-duel'].plays, 0)
 })
-

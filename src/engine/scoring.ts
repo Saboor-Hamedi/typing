@@ -3,11 +3,7 @@ export function computeMultiplier(combo: number): number {
   return 1 + Math.min(4, Math.floor(combo / 5))
 }
 
-export function computeWordScore(
-  wordLength: number,
-  combo: number,
-  bonusPoints = 0
-): number {
+export function computeWordScore(wordLength: number, combo: number, bonusPoints = 0): number {
   const base = Math.max(1, wordLength) * 10
   const multiplier = computeMultiplier(combo)
   return Math.round((base + Math.max(0, bonusPoints)) * multiplier)

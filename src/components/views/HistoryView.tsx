@@ -184,7 +184,9 @@ export default function HistoryView() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-accent">
             archive
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-text sm:text-3xl">History</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-text sm:text-3xl">
+            History
+          </h1>
           <p className="mt-1.5 text-sm text-sub">Every test, stored locally on your machine.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -210,7 +212,8 @@ export default function HistoryView() {
           {
             label: 'daily streak',
             value: `${stats.current_streak}d`,
-            hint: stats.avg_consistency > 0 ? `${stats.avg_consistency.toFixed(0)}% avg con` : undefined
+            hint:
+              stats.avg_consistency > 0 ? `${stats.avg_consistency.toFixed(0)}% avg con` : undefined
           }
         ].map((item) => (
           <div

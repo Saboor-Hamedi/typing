@@ -17,10 +17,7 @@ export interface HeroRenderOptions {
   alpha?: number
 }
 
-export function drawTypingZoneHero(
-  ctx: CanvasRenderingContext2D,
-  opts: HeroRenderOptions
-): void {
+export function drawTypingZoneHero(ctx: CanvasRenderingContext2D, opts: HeroRenderOptions): void {
   const {
     x,
     groundY,

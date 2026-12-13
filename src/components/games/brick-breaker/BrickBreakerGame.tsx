@@ -6,11 +6,7 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react'
-import {
-  fitCanvasToContainer,
-  readCanvasPalette,
-  useGameEngine
-} from '../../../engine'
+import { fitCanvasToContainer, readCanvasPalette, useGameEngine } from '../../../engine'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
@@ -260,7 +256,11 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
       const keptCaps: Capsule[] = []
       for (const cap of capsulesRef.current) {
         cap.y += 155 * dt
-        if (cap.y + 9 >= paddleY && cap.y - 9 <= paddleY + 14 && Math.abs(cap.x - pCenter) <= paddleW / 2 + 16) {
+        if (
+          cap.y + 9 >= paddleY &&
+          cap.y - 9 <= paddleY + 14 &&
+          Math.abs(cap.x - pCenter) <= paddleW / 2 + 16
+        ) {
           if (cap.kind === 'wide') wideTimerRef.current = 8
           else actions.completeWord('bonus', 50)
           actions.registerHit()
@@ -354,7 +354,10 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
         onMouseMove={(event) => {
           const rect = event.currentTarget.getBoundingClientRect()
           if (rect.width > 0) {
-            paddleXRef.current = Math.max(0.08, Math.min(0.92, (event.clientX - rect.left) / rect.width))
+            paddleXRef.current = Math.max(
+              0.08,
+              Math.min(0.92, (event.clientX - rect.left) / rect.width)
+            )
           }
         }}
       />

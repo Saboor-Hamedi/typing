@@ -78,8 +78,7 @@ export function evaluateArcadeLevelUnlock(
   }
 
   const unlocked = missing.length === 0
-  const nextDef =
-    levelNumber < LEVEL_COUNT ? getLevel(levelNumber + 1) : getLevel(LEVEL_COUNT)
+  const nextDef = levelNumber < LEVEL_COUNT ? getLevel(levelNumber + 1) : getLevel(LEVEL_COUNT)
 
   return {
     evaluatedLevel: requirement.level,

@@ -16,12 +16,14 @@ This folder documents TypingZone's modular offline typing games platform so huma
 ## Games Inventory (20 Endless Offline Games)
 
 ### Pure Action & Arcade Games (Canvas 2D)
+
 1. **Flame Dash** (`src/components/games/flame-jumper/FlameJumperGame.tsx`) — Side-scrolling jumper leaping/double-jumping over fire pits, fireballs, spikes, and ducking under drones.
 2. **Cyber Snake** (`src/components/games/neon-snake/NeonSnakeGame.tsx`) — Classic 60fps arcade snake with glowing orbs, timed bonus cores, and 3 shield lives.
 3. **Neon Breaker** (`src/components/games/brick-breaker/BrickBreakerGame.tsx`) — Arkanoid brick breaker with angled paddle bounces, armored waves, and shatter particles.
 4. **Void Dodger** (`src/components/games/dodge-storm/DodgeStormGame.tsx`) — 360° meteor survival arena collecting golden Star Cores.
 
 ### Animated Canvas 2D & Developer Typing Games
+
 5. **Raindrop Typing** (`src/components/games/raindrops/RaindropsGame.tsx`) — Raindrops fall into an animated water pool with splash particles and expanding ripples.
 6. **Turbo Racer** (`src/components/games/street-racer/StreetRacerGame.tsx`) — 3-lane highway racing with live 1st–4th standings, sculpted sports cars, non-overlapping overtaking, and clean short lines.
 7. **Shadow Duel** (`src/components/games/cyber-duel/CyberDuelGame.tsx`) — 1v1 animated martial-arts arena with punches, kicks, red parry telegraphs, and counter-hits.
@@ -30,6 +32,7 @@ This folder documents TypingZone's modular offline typing games platform so huma
 10. **Terminal Breacher** (`src/components/games/code-terminal/CodeTerminalGame.tsx`) — Developer CLI typing real short Git, SQL, Rust, and Node command lines to power cluster nodes.
 
 ### Arcade, Tempo, Puzzle & Rhythm Typing Games
+
 11. **Falling Words** (`src/components/games/falling-words/FallingWordsGame.tsx`)
 12. **Speed Blitz** (`src/components/games/speed-blitz/SpeedBlitzGame.tsx`)
 13. **Memory Flash** (`src/components/games/memory-flash/MemoryFlashGame.tsx`)

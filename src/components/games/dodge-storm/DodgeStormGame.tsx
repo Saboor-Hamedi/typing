@@ -6,11 +6,7 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react'
-import {
-  fitCanvasToContainer,
-  readCanvasPalette,
-  useGameEngine
-} from '../../../engine'
+import { fitCanvasToContainer, readCanvasPalette, useGameEngine } from '../../../engine'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 

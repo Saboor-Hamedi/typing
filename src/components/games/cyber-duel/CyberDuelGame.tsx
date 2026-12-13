@@ -190,8 +190,26 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     const rightX = width * 0.66
     const bob = Math.sin(t * 5) * 2.5
 
-    drawFighter(ctx, leftX, floorY, 1, palette.accent, playerAnimRef.current, playerHitRef.current, bob)
-    drawFighter(ctx, rightX, floorY, -1, palette.error, enemyAnimRef.current, enemyHitRef.current, -bob)
+    drawFighter(
+      ctx,
+      leftX,
+      floorY,
+      1,
+      palette.accent,
+      playerAnimRef.current,
+      playerHitRef.current,
+      bob
+    )
+    drawFighter(
+      ctx,
+      rightX,
+      floorY,
+      -1,
+      palette.error,
+      enemyAnimRef.current,
+      enemyHitRef.current,
+      -bob
+    )
 
     // Impact sparks
     for (const s of sparksRef.current) {

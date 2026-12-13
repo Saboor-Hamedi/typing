@@ -83,8 +83,7 @@ export default function WpmChart({ samples, height, showRaw = true, xUnit = 's' 
 
   const safeSamples = samples.length ? samples : [{ t: 1, wpm: 0, raw: 0, errors: 0 }]
   const maxT = Math.max(1, safeSamples[safeSamples.length - 1]?.t ?? 1)
-  const maxY =
-    Math.max(20, ...safeSamples.map((s) => Math.max(s.wpm, showRaw ? s.raw : 0))) * 1.15
+  const maxY = Math.max(20, ...safeSamples.map((s) => Math.max(s.wpm, showRaw ? s.raw : 0))) * 1.15
 
   const px = (t: number) => (t / maxT) * W
   const py = (v: number) => baseline - (v / maxY) * plotH

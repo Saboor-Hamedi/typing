@@ -134,7 +134,9 @@ test('unit: clamp grid', async (t) => {
 })
 
 test('unit: time formatters', async (t) => {
-  const times = [-10, -1, 0, 0.4, 1, 9, 10, 59, 59.9, 60, 61, 65, 119, 120, 121, 3599, 3600, 3601, 7325]
+  const times = [
+    -10, -1, 0, 0.4, 1, 9, 10, 59, 59.9, 60, 61, 65, 119, 120, 121, 3599, 3600, 3601, 7325
+  ]
   for (const seconds of times) {
     await t.test(`formatTime(${seconds})`, () => {
       const s = Math.max(0, Math.floor(seconds))
@@ -283,7 +285,10 @@ test('unit: scoring multipliers and word scores', async (t) => {
     for (const combo of [0, 1, 4, 5, 9, 10, 15, 20, 25]) {
       for (const bonus of [-5, 0, 5, 20]) {
         await t.test(`computeWordScore(${wordLength}, ${combo}, ${bonus})`, () => {
-          assert.equal(computeWordScore(wordLength, combo, bonus), expectedWordScore(wordLength, combo, bonus))
+          assert.equal(
+            computeWordScore(wordLength, combo, bonus),
+            expectedWordScore(wordLength, combo, bonus)
+          )
         })
       }
     }
@@ -335,7 +340,10 @@ test('unit: level definitions and tiering', async (t) => {
     })
 
     await t.test(`levelTier(${level})`, () => {
-      assert.equal(levelTier(level), level <= 10 ? 'Foundation' : level <= 20 ? 'Momentum' : 'Mastery')
+      assert.equal(
+        levelTier(level),
+        level <= 10 ? 'Foundation' : level <= 20 ? 'Momentum' : 'Mastery'
+      )
     })
   }
 
@@ -459,17 +467,20 @@ test('unit: modifier decoration', async (t) => {
   for (const words of arrays) {
     for (const punctuation of [true, false]) {
       for (const numbers of [true, false]) {
-        await t.test(`decorateWords(${JSON.stringify(words)}, p=${punctuation}, n=${numbers})`, () => {
-          const result = decorateWords(words, { punctuation, numbers })
-          assert.equal(result.length, words.length)
-          assert.ok(result.every((word) => word === lower(word) && word.length > 0))
-          if (!punctuation && !numbers) {
-            assert.deepEqual(result, words.map(lower))
+        await t.test(
+          `decorateWords(${JSON.stringify(words)}, p=${punctuation}, n=${numbers})`,
+          () => {
+            const result = decorateWords(words, { punctuation, numbers })
+            assert.equal(result.length, words.length)
+            assert.ok(result.every((word) => word === lower(word) && word.length > 0))
+            if (!punctuation && !numbers) {
+              assert.deepEqual(result, words.map(lower))
+            }
+            if (punctuation) {
+              assert.match(result[result.length - 1], /[.,!?;:]$/)
+            }
           }
-          if (punctuation) {
-            assert.match(result[result.length - 1], /[.,!?;:]$/)
-          }
-        })
+        )
       }
     }
   }
@@ -516,7 +527,9 @@ test('unit: lessons and drills', async (t) => {
   for (const [missed, count] of drillCases) {
     await t.test(`buildMissedWordsDrill(${JSON.stringify(missed)}, ${count})`, () => {
       const result = buildMissedWordsDrill(missed, count)
-      const unique = Array.from(new Set(missed.map((w) => w.trim()).filter((w) => w.length > 0 && w.length <= 32)))
+      const unique = Array.from(
+        new Set(missed.map((w) => w.trim()).filter((w) => w.length > 0 && w.length <= 32))
+      )
       if (!unique.length) {
         assert.deepEqual(result, [])
         return
@@ -540,7 +553,10 @@ test('unit: consistency scoring', async (t) => {
 
   for (const fallback of [0, 73.4, 88, 100]) {
     await t.test(`empty samples use fallback ${fallback}`, () => {
-      assert.equal(computeConsistency([], fallback), Math.round(Math.max(0, Math.min(100, fallback)) * 10) / 10)
+      assert.equal(
+        computeConsistency([], fallback),
+        Math.round(Math.max(0, Math.min(100, fallback)) * 10) / 10
+      )
     })
   }
 

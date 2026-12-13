@@ -330,9 +330,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       })
         .then((saved) => {
           if (saved.is_personal_best && runIdRef.current === currentRunId) {
-            setResult((current) =>
-              current ? { ...current, isPersonalBest: true } : current
-            )
+            setResult((current) => (current ? { ...current, isPersonalBest: true } : current))
           }
         })
         .catch(() => undefined)
@@ -416,10 +414,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
         nextWords = decorateWords(pool, { punctuation: false, numbers: false })
       } else if (cfg.mode === 'quote') {
         const quote = await getQuote(cfg.difficulty, cfg.quoteLength)
-        nextWords = quote
-          .toLowerCase()
-          .split(/\s+/)
-          .filter(Boolean)
+        nextWords = quote.toLowerCase().split(/\s+/).filter(Boolean)
       } else if (cfg.mode === 'time') {
         const initialCount = Math.max(140, cfg.timeLimit * 3)
         const pool = await getTimeWords(cfg.difficulty, initialCount)

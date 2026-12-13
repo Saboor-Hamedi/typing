@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, ArrowRight, Clock3, Crosshair, Flame, Gauge, Sparkles, Trash2 } from 'lucide-react'
+import {
+  Activity,
+  ArrowRight,
+  Clock3,
+  Crosshair,
+  Flame,
+  Gauge,
+  Sparkles,
+  Trash2
+} from 'lucide-react'
 import {
   clearKeyStats,
   clearMissedWords,
@@ -135,8 +144,7 @@ export default function DashboardView({
   const recent = useMemo(() => [...results].reverse(), [results])
   const spark = useMemo(() => recent.slice(-18).map((result) => result.wpm), [recent])
   const latest = recent[recent.length - 1]
-  const trend =
-    recent.length > 1 ? Math.round(recent[recent.length - 1].wpm - recent[0].wpm) : null
+  const trend = recent.length > 1 ? Math.round(recent[recent.length - 1].wpm - recent[0].wpm) : null
 
   return (
     <div className="mx-auto w-full max-w-[1160px]">
@@ -215,7 +223,9 @@ export default function DashboardView({
             <Metric
               icon={<Activity size={16} />}
               label="consistency"
-              value={stats && stats.avg_consistency > 0 ? `${stats.avg_consistency.toFixed(0)}%` : '—'}
+              value={
+                stats && stats.avg_consistency > 0 ? `${stats.avg_consistency.toFixed(0)}%` : '—'
+              }
             />
             <Metric
               icon={<Clock3 size={16} />}
@@ -326,9 +336,7 @@ export default function DashboardView({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-line/60 bg-bg/40 px-2.5 py-1 font-mono text-xs text-text"
               >
                 {item.word}
-                <span className="tnum text-[10px] font-semibold text-error/85">
-                  ×{item.misses}
-                </span>
+                <span className="tnum text-[10px] font-semibold text-error/85">×{item.misses}</span>
               </span>
             ))}
           </div>

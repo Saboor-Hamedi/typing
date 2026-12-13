@@ -385,7 +385,10 @@ function keyTargetPoint(
   return { x: key.x, y: key.y }
 }
 
-function resolveExpectedFingerId(expectedFinger?: string, expectedCode?: string): HandFingerId | undefined {
+function resolveExpectedFingerId(
+  expectedFinger?: string,
+  expectedCode?: string
+): HandFingerId | undefined {
   if (expectedFinger === 'thumb') return 'r-thumb'
   if (expectedFinger && expectedFinger in FINGER_BY_ID) {
     return expectedFinger as HandFingerId
@@ -721,11 +724,21 @@ function buildHandRenderData(
     const kL = add(kCenter, scale(fg.outerN, fg.baseHalf * 0.32))
     const kR = add(kCenter, scale(fg.innerN, fg.baseHalf * 0.32))
     const kMid = add(kCenter, scale(fg.u, 0.65))
-    knuckleTicks.push(`M ${fmt(kL.x)} ${fmt(kL.y)} Q ${fmt(kMid.x)} ${fmt(kMid.y)}, ${fmt(kR.x)} ${fmt(kR.y)}`)
+    knuckleTicks.push(
+      `M ${fmt(kL.x)} ${fmt(kL.y)} Q ${fmt(kMid.x)} ${fmt(kMid.y)}, ${fmt(kR.x)} ${fmt(kR.y)}`
+    )
   }
   const purlicueMid: Point = {
-    x: 0.125 * index.innerBase.x + 0.375 * purlicueC1.x + 0.375 * purlicueC2.x + 0.125 * thumb.outerBase.x,
-    y: 0.125 * index.innerBase.y + 0.375 * purlicueC1.y + 0.375 * purlicueC2.y + 0.125 * thumb.outerBase.y
+    x:
+      0.125 * index.innerBase.x +
+      0.375 * purlicueC1.x +
+      0.375 * purlicueC2.x +
+      0.125 * thumb.outerBase.x,
+    y:
+      0.125 * index.innerBase.y +
+      0.375 * purlicueC1.y +
+      0.375 * purlicueC2.y +
+      0.125 * thumb.outerBase.y
   }
   knuckleTicks.push(
     `M ${fmt(purlicueMid.x)} ${fmt(purlicueMid.y)} Q ${fmt(purlicueMid.x - mirror * unit * 0.14)} ${fmt(purlicueMid.y + unit * 0.14)}, ${fmt(purlicueMid.x - mirror * unit * 0.26)} ${fmt(purlicueMid.y + unit * 0.22)}`
@@ -814,12 +827,32 @@ function createInitialState(
     fingers,
     palms: {
       left: {
-        dx: palmPull.left.weight > 0 ? clamp((palmPull.left.dx / palmPull.left.weight) * 0.24, -unit * 0.55, unit * 0.55) : 0,
-        dy: palmPull.left.weight > 0 ? clamp((palmPull.left.dy / palmPull.left.weight) * 0.28, -rowStep * 0.6, rowStep * 0.34) : 0
+        dx:
+          palmPull.left.weight > 0
+            ? clamp((palmPull.left.dx / palmPull.left.weight) * 0.24, -unit * 0.55, unit * 0.55)
+            : 0,
+        dy:
+          palmPull.left.weight > 0
+            ? clamp(
+                (palmPull.left.dy / palmPull.left.weight) * 0.28,
+                -rowStep * 0.6,
+                rowStep * 0.34
+              )
+            : 0
       },
       right: {
-        dx: palmPull.right.weight > 0 ? clamp((palmPull.right.dx / palmPull.right.weight) * 0.24, -unit * 0.55, unit * 0.55) : 0,
-        dy: palmPull.right.weight > 0 ? clamp((palmPull.right.dy / palmPull.right.weight) * 0.28, -rowStep * 0.6, rowStep * 0.34) : 0
+        dx:
+          palmPull.right.weight > 0
+            ? clamp((palmPull.right.dx / palmPull.right.weight) * 0.24, -unit * 0.55, unit * 0.55)
+            : 0,
+        dy:
+          palmPull.right.weight > 0
+            ? clamp(
+                (palmPull.right.dy / palmPull.right.weight) * 0.28,
+                -rowStep * 0.6,
+                rowStep * 0.34
+              )
+            : 0
       }
     }
   }
@@ -996,7 +1029,8 @@ export default function KeyboardHandsOverlay({
         }
 
         const isExpected = expectedId === cfg.id && Boolean(expCode && geo.keys[expCode])
-        const isShifting = shiftFingerId === cfg.id && Boolean(activeShiftCode && geo.keys[activeShiftCode])
+        const isShifting =
+          shiftFingerId === cfg.id && Boolean(activeShiftCode && geo.keys[activeShiftCode])
 
         if (isStruck && strike) {
           anyStrikeActive = true
@@ -1106,7 +1140,17 @@ export default function KeyboardHandsOverlay({
     return () => {
       if (frameId) window.cancelAnimationFrame(frameId)
     }
-  }, [validGeometry, geometry, expectedCode, expectedFinger, shiftCode, heldShift, typingActive, pressId, shouldReduceMotion])
+  }, [
+    validGeometry,
+    geometry,
+    expectedCode,
+    expectedFinger,
+    shiftCode,
+    heldShift,
+    typingActive,
+    pressId,
+    shouldReduceMotion
+  ])
 
   if (!validGeometry || !animRef.current) return null
 
@@ -1114,13 +1158,31 @@ export default function KeyboardHandsOverlay({
   const totalHeight = geometry.height + extension
   const wristBottom = totalHeight + Math.round(unit * 0.06)
 
-  const leftHand = buildHandRenderData('left', geometry, rowStep, unit, wristBottom, animRef.current)
-  const rightHand = buildHandRenderData('right', geometry, rowStep, unit, wristBottom, animRef.current)
+  const leftHand = buildHandRenderData(
+    'left',
+    geometry,
+    rowStep,
+    unit,
+    wristBottom,
+    animRef.current
+  )
+  const rightHand = buildHandRenderData(
+    'right',
+    geometry,
+    rowStep,
+    unit,
+    wristBottom,
+    animRef.current
+  )
   const hands = [leftHand, rightHand].filter((h): h is HandRenderData => h !== null)
   const pressedKey = pressedCode ? geometry.keys[pressedCode] : undefined
 
   const fadeStartRatio = clamp((geometry.height - rowStep * 0.14) / totalHeight, 0.56, 0.84)
-  const fadeEndRatio = clamp((geometry.height + rowStep * 0.64) / totalHeight, fadeStartRatio + 0.08, 0.95)
+  const fadeEndRatio = clamp(
+    (geometry.height + rowStep * 0.64) / totalHeight,
+    fadeStartRatio + 0.08,
+    0.95
+  )
   const strokeScale = clamp(unit / 36, 0.72, 1.25)
 
   return (
@@ -1136,13 +1198,27 @@ export default function KeyboardHandsOverlay({
         {/* Smooth wrist-bottom fade mask ending cleanly above footer controls */}
         <linearGradient id={`${svgUid}-fade-grad`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-          <stop offset={`${(fadeStartRatio * 100).toFixed(1)}%`} stopColor="#ffffff" stopOpacity="1" />
-          <stop offset={`${(fadeEndRatio * 100).toFixed(1)}%`} stopColor="#ffffff" stopOpacity="0.06" />
+          <stop
+            offset={`${(fadeStartRatio * 100).toFixed(1)}%`}
+            stopColor="#ffffff"
+            stopOpacity="1"
+          />
+          <stop
+            offset={`${(fadeEndRatio * 100).toFixed(1)}%`}
+            stopColor="#ffffff"
+            stopOpacity="0.06"
+          />
           <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
         </linearGradient>
 
         <mask id={`${svgUid}-wrist-mask`}>
-          <rect x="0" y="0" width={geometry.width} height={totalHeight} fill={`url(#${svgUid}-fade-grad)`} />
+          <rect
+            x="0"
+            y="0"
+            width={geometry.width}
+            height={totalHeight}
+            fill={`url(#${svgUid}-fade-grad)`}
+          />
         </mask>
       </defs>
 

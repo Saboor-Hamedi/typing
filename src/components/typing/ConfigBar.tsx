@@ -1,13 +1,7 @@
 import { RotateCcw } from 'lucide-react'
 import { useSettings } from '../../context/SettingsContext'
 import { cn } from '../../lib/utils'
-import {
-  TIME_LIMITS,
-  WORD_LIMITS,
-  type Difficulty,
-  type Mode,
-  type QuoteLength
-} from '../../types'
+import { TIME_LIMITS, WORD_LIMITS, type Difficulty, type Mode, type QuoteLength } from '../../types'
 
 interface ConfigBarProps {
   onRestart: () => void

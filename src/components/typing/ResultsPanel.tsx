@@ -25,7 +25,9 @@ function MiniStat({
 }) {
   return (
     <div className="rounded-xl border border-line/50 bg-elevated/30 px-3 py-2.5 sm:px-3.5 sm:py-3">
-      <div className={`tnum text-lg font-semibold sm:text-xl ${accent ? 'text-accent' : 'text-text'}`}>
+      <div
+        className={`tnum text-lg font-semibold sm:text-xl ${accent ? 'text-accent' : 'text-text'}`}
+      >
         {value}
       </div>
       <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-sub sm:mt-1 sm:text-[10px]">

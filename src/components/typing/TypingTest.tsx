@@ -225,7 +225,10 @@ export default function TypingTest({
   )
 
   const missedWordsList = useMemo(
-    () => (missedWordsDrill && missedWordsDrill.length > 0 ? buildMissedWordsDrill(missedWordsDrill, 24) : undefined),
+    () =>
+      missedWordsDrill && missedWordsDrill.length > 0
+        ? buildMissedWordsDrill(missedWordsDrill, 24)
+        : undefined,
     [missedWordsDrill]
   )
 
@@ -412,7 +415,10 @@ export default function TypingTest({
   }, [engine.repeatSame, focusTyping])
 
   const showModeRibbon = Boolean(
-    level || lesson || (missedWordsDrill && missedWordsDrill.length > 0) || (weakKeys && weakKeys.length > 0)
+    level ||
+    lesson ||
+    (missedWordsDrill && missedWordsDrill.length > 0) ||
+    (weakKeys && weakKeys.length > 0)
   )
 
   return (

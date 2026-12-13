@@ -125,9 +125,7 @@ export default function WordChainGame({ onBack }: { onBack: () => void }) {
         <div
           className={cn(
             'mt-5 rounded-2xl border px-8 py-6 font-mono text-4xl font-semibold tracking-[0.06em] transition-all sm:text-5xl',
-            missFlash
-              ? 'border-error/70 bg-error/10'
-              : 'border-line/70 bg-elevated/35'
+            missFlash ? 'border-error/70 bg-error/10' : 'border-line/70 bg-elevated/35'
           )}
         >
           {word.split('').map((ch, idx) => {

@@ -160,9 +160,7 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
         setWords(wordsRef.current)
         if (wordsRef.current.length === 0) spawnWord(actions)
       } else {
-        wordsRef.current = active.map((w) =>
-          w.id === target!.id ? { ...w, typed: nextTyped } : w
-        )
+        wordsRef.current = active.map((w) => (w.id === target!.id ? { ...w, typed: nextTyped } : w))
         setWords(wordsRef.current)
       }
     }

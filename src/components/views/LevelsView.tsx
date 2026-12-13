@@ -201,7 +201,11 @@ export default function LevelsView({ onPlay }: LevelsViewProps) {
           </span>
         </div>
 
-        <div className="seg max-w-full overflow-x-auto" role="tablist" aria-label="Filter levels by tier">
+        <div
+          className="seg max-w-full overflow-x-auto"
+          role="tablist"
+          aria-label="Filter levels by tier"
+        >
           {TIER_FILTERS.map((tier) => (
             <button
               key={tier.id}

@@ -119,9 +119,7 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
         <div
           className={cn(
             'pointer-events-none absolute h-64 w-64 rounded-full border-2 transition-colors duration-75',
-            inBeatZone
-              ? 'border-accent shadow-[0_0_32px_-4px_var(--c-accent)]'
-              : 'border-line/50'
+            inBeatZone ? 'border-accent shadow-[0_0_32px_-4px_var(--c-accent)]' : 'border-line/50'
           )}
           style={{ transform: `scale(${ringScale.toFixed(3)})` }}
         />

@@ -71,7 +71,10 @@ function utcDayKey(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10)
 }
 
-function computeLocalStreaks(days: string[], todayKey: string = utcDayKey()): {
+function computeLocalStreaks(
+  days: string[],
+  todayKey: string = utcDayKey()
+): {
   current_streak: number
   longest_streak: number
 } {
@@ -94,11 +97,7 @@ function computeLocalStreaks(days: string[], todayKey: string = utcDayKey()): {
   }
 
   const todayNum = toDayNum(todayKey)
-  let cursor = numSet.has(todayNum)
-    ? todayNum
-    : numSet.has(todayNum - 1)
-      ? todayNum - 1
-      : null
+  let cursor = numSet.has(todayNum) ? todayNum : numSet.has(todayNum - 1) ? todayNum - 1 : null
   let current = 0
   while (cursor !== null && numSet.has(cursor)) {
     current += 1
@@ -760,4 +759,3 @@ export async function clearMissedWords(): Promise<void> {
   }
   localStorage.removeItem(LS_MISSED_WORDS)
 }
-

@@ -265,7 +265,13 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
 
       // Update particles & ripples
       particlesRef.current = particlesRef.current
-        .map((p) => ({ ...p, x: p.x + p.vx * dt, y: p.y + p.vy * dt, vy: p.vy + 260 * dt, life: p.life - dt }))
+        .map((p) => ({
+          ...p,
+          x: p.x + p.vx * dt,
+          y: p.y + p.vy * dt,
+          vy: p.vy + 260 * dt,
+          life: p.life - dt
+        }))
         .filter((p) => p.life > 0)
 
       ripplesRef.current = ripplesRef.current

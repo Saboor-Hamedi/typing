@@ -200,8 +200,8 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
                   <>
                     <Target size={10} className="text-accent" />
                     <span>
-                      {requirement.tierLabel}: {requirement.minWpm}wpm · {requirement.minAccuracy}% ·{' '}
-                      {requirement.minWords}w
+                      {requirement.tierLabel}: {requirement.minWpm}wpm · {requirement.minAccuracy}%
+                      · {requirement.minWords}w
                       {requirement.minCombo > 0 ? ` · ${requirement.minCombo}×` : ''}
                     </span>
                   </>
@@ -303,7 +303,9 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
                       </div>
                     </div>
                     <div>
-                      <div className="tnum text-[11px] font-semibold text-text">{record.bestWpm}</div>
+                      <div className="tnum text-[11px] font-semibold text-text">
+                        {record.bestWpm}
+                      </div>
                       <div className="mt-0.5 text-[8px] uppercase tracking-[0.12em] text-faint">
                         WPM
                       </div>

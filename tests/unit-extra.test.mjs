@@ -229,10 +229,16 @@ test('extra api: result lifecycle, paging, and stats', async (t) => {
     browserEnv()
     globalThis.localStorage.setItem('tz.results', JSON.stringify(seed))
     const first = await getHistoryPage(null, 2)
-    assert.deepEqual(first.results.map((r) => r.id), [3, 2])
+    assert.deepEqual(
+      first.results.map((r) => r.id),
+      [3, 2]
+    )
     assert.equal(first.has_more, true)
     const second = await getHistoryPage(2, 2)
-    assert.deepEqual(second.results.map((r) => r.id), [1])
+    assert.deepEqual(
+      second.results.map((r) => r.id),
+      [1]
+    )
     assert.equal(second.has_more, false)
     assert.equal((await getHistory(1)).length, 1)
     assert.equal((await getHistory()).length, 3)
@@ -243,7 +249,10 @@ test('extra api: result lifecycle, paging, and stats', async (t) => {
     globalThis.localStorage.setItem('tz.results', JSON.stringify(seed))
     await deleteResult(2)
     const remaining = await getHistory()
-    assert.deepEqual(remaining.map((r) => r.id), [3, 1])
+    assert.deepEqual(
+      remaining.map((r) => r.id),
+      [3, 1]
+    )
   })
 
   await t.test('clearHistory empties results and stats', async () => {
@@ -659,10 +668,7 @@ test('extra virtual keyboard: exhaustive finger map', async (t) => {
 test('extra registry: metadata and game folders', async (t) => {
   await t.test('registry matches score ids', () => {
     assert.equal(GAMES.length, ALL_GAME_IDS.length)
-    assert.deepEqual(
-      [...GAMES.map((game) => game.id)].sort(),
-      [...ALL_GAME_IDS].sort()
-    )
+    assert.deepEqual([...GAMES.map((game) => game.id)].sort(), [...ALL_GAME_IDS].sort())
   })
 
   await t.test('game ids are unique', () => {

@@ -159,7 +159,15 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
 
     ctx.fillStyle = '#22c55e'
     ctx.beginPath()
-    ctx.ellipse(fx + appleR * 0.45, fy - appleR * 0.95, appleR * 0.42, appleR * 0.2, -0.5, 0, Math.PI * 2)
+    ctx.ellipse(
+      fx + appleR * 0.45,
+      fy - appleR * 0.95,
+      appleR * 0.42,
+      appleR * 0.2,
+      -0.5,
+      0,
+      Math.PI * 2
+    )
     ctx.fill()
 
     // Timed golden bonus fruit
@@ -179,7 +187,10 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
     }
 
     // Smooth sub-cell interpolated spine
-    const alpha = Math.max(0, Math.min(1, stepAccRef.current / Math.max(0.02, stepIntervalRef.current)))
+    const alpha = Math.max(
+      0,
+      Math.min(1, stepAccRef.current / Math.max(0.02, stepIntervalRef.current))
+    )
     const snake = snakeRef.current
     const prev = prevSnakeRef.current
 

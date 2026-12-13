@@ -380,7 +380,9 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
         const safeLanes = ([0, 1, 2] as const).filter(isLaneSafe)
         if (safeLanes.length > 0) {
           // Pick closest safe lane
-          safeLanes.sort((a, b) => Math.abs(a - playerLaneRef.current) - Math.abs(b - playerLaneRef.current))
+          safeLanes.sort(
+            (a, b) => Math.abs(a - playerLaneRef.current) - Math.abs(b - playerLaneRef.current)
+          )
           playerLaneRef.current = safeLanes[0]
         } else {
           // Push rival slightly into an open lane so cars NEVER visually overlap

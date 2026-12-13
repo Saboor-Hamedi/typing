@@ -183,7 +183,13 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       clockRef.current += dt
 
       sparksRef.current = sparksRef.current
-        .map((s) => ({ ...s, x: s.x + s.vx * dt, y: s.y + s.vy * dt, vy: s.vy + 260 * dt, life: s.life - dt }))
+        .map((s) => ({
+          ...s,
+          x: s.x + s.vx * dt,
+          y: s.y + s.vy * dt,
+          vy: s.vy + 260 * dt,
+          life: s.life - dt
+        }))
         .filter((s) => s.life > 0)
 
       if (wordRef.current) {

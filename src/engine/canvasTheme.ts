@@ -42,9 +42,11 @@ export function readCanvasPalette(): CanvasPalette {
 }
 
 /** Resizes a canvas cleanly to its container with devicePixelRatio sharpness. */
-export function fitCanvasToContainer(
-  canvas: HTMLCanvasElement
-): { width: number; height: number; ctx: CanvasRenderingContext2D | null } {
+export function fitCanvasToContainer(canvas: HTMLCanvasElement): {
+  width: number
+  height: number
+  ctx: CanvasRenderingContext2D | null
+} {
   const rect = canvas.getBoundingClientRect()
   const width = Math.max(300, Math.floor(rect.width))
   const height = Math.max(240, Math.floor(rect.height))

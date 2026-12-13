@@ -58,7 +58,11 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
             />
             <circle cx="128" cy="36" r="6.5" fill="#059669" stroke="#064e3b" strokeWidth="1.5" />
             <circle cx="130" cy="34" r="1.4" fill="#fbbf24" />
-            <path d="M 134 36 L 142 36 M 142 36 L 145 33 M 142 36 L 145 39" stroke="#ef4444" strokeWidth="1.4" />
+            <path
+              d="M 134 36 L 142 36 M 142 36 L 145 33 M 142 36 L 145 39"
+              stroke="#ef4444"
+              strokeWidth="1.4"
+            />
             <circle cx="156" cy="36" r="5.5" fill="#ef4444" />
             <ellipse cx="158" cy="29" rx="3" ry="1.5" fill="#22c55e" />
           </svg>
@@ -91,7 +95,10 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
           <span className="absolute left-[22%] top-[24%] h-3 w-3 rounded-full bg-error" />
           <span className="absolute right-[24%] top-[28%] h-4 w-4 rounded-full bg-error/85" />
           <span className="absolute bottom-[24%] left-[32%] h-2.5 w-2.5 rounded-full bg-error/80" />
-          <svg viewBox="0 0 24 24" className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 fill-accent">
+          <svg
+            viewBox="0 0 24 24"
+            className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 fill-accent"
+          >
             <polygon points="21,12 5,5 9,12 5,19" />
           </svg>
           <span className="absolute bottom-[24%] right-[20%] flex h-5 w-5 items-center justify-center rounded-full bg-accent/25">

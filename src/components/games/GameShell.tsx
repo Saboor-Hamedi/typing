@@ -30,13 +30,7 @@ interface GameShellProps {
   children: ReactNode
 }
 
-export default function GameShell({
-  meta,
-  engine,
-  onBack,
-  footerHint,
-  children
-}: GameShellProps) {
+export default function GameShell({ meta, engine, onBack, footerHint, children }: GameShellProps) {
   const {
     status,
     metrics,
@@ -78,7 +72,8 @@ export default function GameShell({
     }
   }, [lastEvent, status])
 
-  const liveNewPb = status === 'playing' && highScore.bestScore > 0 && metrics.score > highScore.bestScore
+  const liveNewPb =
+    status === 'playing' && highScore.bestScore > 0 && metrics.score > highScore.bestScore
   const waveProgress = ((metrics.wordsCleared % 8) / 8) * 100
 
   return (
@@ -200,10 +195,7 @@ export default function GameShell({
               <button
                 type="button"
                 onClick={toggleFavorite}
-                className={cn(
-                  'icon-btn !h-8 !w-8',
-                  isFavorite && 'text-accent hover:text-accent'
-                )}
+                className={cn('icon-btn !h-8 !w-8', isFavorite && 'text-accent hover:text-accent')}
                 title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
                 aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
                 aria-pressed={isFavorite}
@@ -378,12 +370,13 @@ export default function GameShell({
                 >
                   {levelUnlock.unlocked ? (
                     <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <Sparkles size={13} /> Profile Level {levelUnlock.evaluatedLevel} cleared!
-                      New avatar unlocked.
+                      <Sparkles size={13} /> Profile Level {levelUnlock.evaluatedLevel} cleared! New
+                      avatar unlocked.
                     </span>
                   ) : (
                     <span className="text-[11px]">
-                      Profile Level {levelUnlock.evaluatedLevel} ({levelUnlock.requirement.tierLabel}
+                      Profile Level {levelUnlock.evaluatedLevel} (
+                      {levelUnlock.requirement.tierLabel}
                       ): {levelUnlock.reason}
                     </span>
                   )}
