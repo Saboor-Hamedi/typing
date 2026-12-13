@@ -1,13 +1,14 @@
 /**
- * Turbo Racer — Smooth-paced animated Canvas 2D highway car racing game.
- * Features live race standings (1st-4th), strict non-overlapping lane
- * overtaking, detailed sculpted sports cars with steering tilt, and clean
- * short phrases typed at one steady, fluid cruising pace.
+ * Turbo Racer — Realistic overhead highway racer powered by fluid typing.
+ * Features FIA-style track curbs, headlight illumination cones, rival drafting
+ * and overtakes, a live 6-gear RPM tachometer, nitro exhaust flames & speed
+ * lines on clean phrase clears, and educational Training Pack integration.
  */
 
 import { useCallback, useRef } from 'react'
 import {
   fitCanvasToContainer,
+  getActiveTrainingPack,
   readCanvasPalette,
   useGameEngine,
   type GameEngineActions
@@ -19,16 +20,25 @@ interface RivalCar {
   id: number
   name: string
   lane: 0 | 1 | 2
-  /** World track distance in meters (higher = further ahead). */
   z: number
   speed: number
+  color: string
+  passed: boolean
+}
+
+interface FloatingBanner {
+  text: string
+  x: number
+  y: number
+  life: number
+  maxLife: number
   color: string
 }
 
 const RIVAL_PRESETS = [
-  { id: 1, name: 'APEX', lane: 0 as const, color: '#dc2626', lead: 90, baseSpeed: 130 },
-  { id: 2, name: 'VOLT', lane: 2 as const, color: '#2563eb', lead: 185, baseSpeed: 136 },
-  { id: 3, name: 'NOVA', lane: 1 as const, color: '#d97706', lead: 290, baseSpeed: 142 }
+  { id: 1, name: 'APEX', lane: 0 as const, color: '#ef4444', lead: 95, baseSpeed: 132 },
+  { id: 2, name: 'VOLT', lane: 2 as const, color: '#3b82f6', lead: 195, baseSpeed: 138 },
+  { id: 3, name: 'NOVA', lane: 1 as const, color: '#f59e0b', lead: 305, baseSpeed: 145 }
 ]
 
 const RACING_LINES = [
@@ -70,7 +80,10 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
   const playerZRef = useRef(0)
   const paceTimerRef = useRef(8)
   const paceMaxRef = useRef(8)
+  const nitroRef = useRef(0)
+  const shakeRef = useRef(0)
   const rivalsRef = useRef<RivalCar[]>([])
+  const bannersRef = useRef<FloatingBanner[]>([])
   const lineCursorRef = useRef(0)
 
   const spawnRivals = useCallback(() => {
@@ -80,21 +93,23 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       lane: r.lane,
       z: r.lead,
       speed: r.baseSpeed,
-      color: r.color
+      color: r.color,
+      passed: false
     }))
   }, [])
 
   const loadLine = useCallback((actions: GameEngineActions) => {
     const level = actions.getMetrics().level
+    const activePack = getActiveTrainingPack()
     let nextLine: string
 
-    if (lineCursorRef.current < RACING_LINES.length) {
+    if (activePack === 'standard' && lineCursorRef.current < RACING_LINES.length) {
       nextLine = RACING_LINES[lineCursorRef.current]
       lineCursorRef.current += 1
     } else {
-      const w1 = actions.nextWord({ minLength: 3, maxLength: 6 })
-      const w2 = actions.nextWord({ minLength: 3, maxLength: 6, excludeWords: [w1] })
-      const w3 = actions.nextWord({ minLength: 3, maxLength: 7, excludeWords: [w1, w2] })
+      const w1 = actions.nextWord({ minLength: 3, maxLength: 7 })
+      const w2 = actions.nextWord({ minLength: 3, maxLength: 7, excludeWords: [w1] })
+      const w3 = actions.nextWord({ minLength: 3, maxLength: 8, excludeWords: [w1, w2] })
       nextLine = `${w1} ${w2} ${w3}`
     }
 
@@ -113,67 +128,120 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     bodyColor: string,
     isPlayer: boolean,
     tilt: number,
+    nitroPower: number,
     tag?: string
   ) => {
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(tilt)
 
-    // Ground shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)'
+    // Forward headlight illumination cones
+    const beamGrad = ctx.createLinearGradient(0, -26, 0, -110)
+    beamGrad.addColorStop(0, isPlayer ? 'rgba(255,250,235,0.22)' : 'rgba(255,255,255,0.12)')
+    beamGrad.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = beamGrad
     ctx.beginPath()
-    ctx.roundRect(-17, -22, 34, 52, 10)
-    ctx.fill()
-
-    // Tires
-    ctx.fillStyle = '#111318'
-    ctx.fillRect(-19, -18, 5, 13)
-    ctx.fillRect(14, -18, 5, 13)
-    ctx.fillRect(-19, 8, 5, 13)
-    ctx.fillRect(14, 8, 5, 13)
-
-    // Sculpted aerodynamic body
-    ctx.fillStyle = bodyColor
-    ctx.beginPath()
-    ctx.moveTo(-12, -26)
-    ctx.quadraticCurveTo(0, -31, 12, -26)
-    ctx.lineTo(15, -10)
-    ctx.lineTo(15, 21)
-    ctx.quadraticCurveTo(15, 26, 10, 26)
-    ctx.lineTo(-10, 26)
-    ctx.quadraticCurveTo(-15, 26, -15, 21)
-    ctx.lineTo(-15, -10)
+    ctx.moveTo(-11, -26)
+    ctx.lineTo(-26, -110)
+    ctx.lineTo(26, -110)
+    ctx.lineTo(11, -26)
     ctx.closePath()
     ctx.fill()
 
-    // Center racing stripe
-    ctx.fillStyle = isPlayer ? 'rgba(255, 255, 255, 0.28)' : 'rgba(0, 0, 0, 0.18)'
-    ctx.fillRect(-2.5, -26, 5, 50)
+    // Twin nitro exhaust flames when surging
+    if (isPlayer && nitroPower > 0.05) {
+      const flicker = 16 + nitroPower * 24 + Math.sin(performance.now() * 0.06) * 5
+      for (const ox of [-6, 6]) {
+        const flameGrad = ctx.createLinearGradient(ox, 25, ox, 25 + flicker)
+        flameGrad.addColorStop(0, '#ffffff')
+        flameGrad.addColorStop(0.35, '#38bdf8')
+        flameGrad.addColorStop(0.75, '#f59e0b')
+        flameGrad.addColorStop(1, 'rgba(245,158,11,0)')
+        ctx.fillStyle = flameGrad
+        ctx.beginPath()
+        ctx.moveTo(ox - 3.2, 25)
+        ctx.lineTo(ox, 25 + flicker)
+        ctx.lineTo(ox + 3.2, 25)
+        ctx.closePath()
+        ctx.fill()
+      }
+    }
 
-    // Windshield & cockpit canopy
-    ctx.fillStyle = 'rgba(12, 18, 30, 0.82)'
+    // Subtle red taillight streak
+    const tailGrad = ctx.createLinearGradient(0, 26, 0, 52)
+    tailGrad.addColorStop(0, 'rgba(239,68,68,0.34)')
+    tailGrad.addColorStop(1, 'rgba(239,68,68,0)')
+    ctx.fillStyle = tailGrad
+    ctx.fillRect(-11, 26, 5, 24)
+    ctx.fillRect(6, 26, 5, 24)
+
+    // Ground ambient shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.34)'
     ctx.beginPath()
-    ctx.roundRect(-10, -11, 20, 20, 5)
+    ctx.roundRect(-18, -23, 36, 55, 11)
     ctx.fill()
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)'
-    ctx.fillRect(-7, -9, 14, 4)
+
+    // Wide performance tires with tread highlight
+    ctx.fillStyle = '#0d0f14'
+    ctx.fillRect(-20, -19, 5.5, 14)
+    ctx.fillRect(14.5, -19, 5.5, 14)
+    ctx.fillRect(-20, 7, 5.5, 14)
+    ctx.fillRect(14.5, 7, 5.5, 14)
+
+    // Sculpted GT chassis with metallic highlight
+    ctx.fillStyle = bodyColor
+    ctx.beginPath()
+    ctx.moveTo(-12, -27)
+    ctx.quadraticCurveTo(0, -33, 12, -27)
+    ctx.lineTo(16, -10)
+    ctx.lineTo(16, 21)
+    ctx.quadraticCurveTo(16, 27, 10, 27)
+    ctx.lineTo(-10, 27)
+    ctx.quadraticCurveTo(-16, 27, -16, 21)
+    ctx.lineTo(-16, -10)
+    ctx.closePath()
+    ctx.fill()
+
+    // Specular hood & fender sheen
+    const sheen = ctx.createLinearGradient(-15, -26, 15, 22)
+    sheen.addColorStop(0, 'rgba(255,255,255,0.28)')
+    sheen.addColorStop(0.45, 'rgba(255,255,255,0.03)')
+    sheen.addColorStop(1, 'rgba(0,0,0,0.24)')
+    ctx.fillStyle = sheen
+    ctx.fill()
+
+    // Center racing stripe
+    ctx.fillStyle = isPlayer ? 'rgba(255, 255, 255, 0.32)' : 'rgba(0, 0, 0, 0.22)'
+    ctx.fillRect(-2.5, -28, 5, 53)
+
+    // Carbon-glass cockpit canopy
+    ctx.fillStyle = '#0c121e'
+    ctx.beginPath()
+    ctx.roundRect(-10.5, -12, 21, 21, 6)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)'
+    ctx.beginPath()
+    ctx.roundRect(-7.5, -10, 15, 4.5, 2)
+    ctx.fill()
 
     // Side mirrors
     ctx.fillStyle = bodyColor
-    ctx.fillRect(-18, -7, 4, 3)
-    ctx.fillRect(14, -7, 4, 3)
+    ctx.fillRect(-19, -8, 4, 3)
+    ctx.fillRect(15, -8, 4, 3)
 
-    // Rear spoiler wing
+    // Rear carbon GT spoiler wing
     ctx.fillStyle = '#18181b'
-    ctx.fillRect(-15, 21, 30, 4)
+    ctx.fillRect(-16, 21, 32, 4.5)
+    ctx.fillStyle = 'rgba(255,255,255,0.16)'
+    ctx.fillRect(-15, 21, 30, 1)
 
-    // Headlights & glowing taillights
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
-    ctx.fillRect(-10, -25, 5, 2.5)
-    ctx.fillRect(5, -25, 5, 2.5)
+    // LED headlights & taillights
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(-10.5, -26, 5.5, 2.5)
+    ctx.fillRect(5, -26, 5.5, 2.5)
     ctx.fillStyle = '#ef4444'
-    ctx.fillRect(-11, 24, 6, 2)
-    ctx.fillRect(5, 24, 6, 2)
+    ctx.fillRect(-11.5, 25, 6, 2.2)
+    ctx.fillRect(5.5, 25, 6, 2.2)
 
     ctx.restore()
 
@@ -181,7 +249,7 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       ctx.font = '700 9px "JetBrains Mono Variable", monospace'
       ctx.textAlign = 'center'
       ctx.fillStyle = bodyColor
-      ctx.fillText(tag, x, y - 34)
+      ctx.fillText(tag, x, y - 37)
     }
   }
 
@@ -194,33 +262,70 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     const palette = readCanvasPalette()
     ctx.clearRect(0, 0, width, height)
 
-    const roadW = Math.min(400, width * 0.5)
+    ctx.save()
+    if (shakeRef.current > 0.02) {
+      const mag = shakeRef.current * 4
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag)
+    }
+
+    const roadW = Math.min(420, width * 0.52)
     const roadLeft = (width - roadW) / 2
     const laneW = roadW / 3
-    const playerY = height * 0.66
+    const playerY = height * 0.65
 
+    // Deep night track shoulder
     ctx.fillStyle = palette.bg
     ctx.fillRect(0, 0, width, height)
 
-    // Roadside markers
-    ctx.fillStyle = palette.line
-    for (let y = (roadOffsetRef.current % 64) - 64; y < height + 64; y += 64) {
-      ctx.fillRect(roadLeft - 24, y, 7, 16)
-      ctx.fillRect(roadLeft + roadW + 17, y, 7, 16)
+    // Peripheral motion speed lines during high speed / nitro
+    const speedRatio = Math.max(0, (speedRef.current - 140) / 140) + nitroRef.current * 0.8
+    if (speedRatio > 0.08) {
+      ctx.strokeStyle = palette.accent
+      ctx.globalAlpha = Math.min(0.28, speedRatio * 0.18)
+      ctx.lineWidth = 1.25
+      for (let i = 0; i < 14; i += 1) {
+        const side = i % 2 === 0 ? 1 : -1
+        const offset = 28 + ((i * 37) % Math.max(40, Math.floor(roadLeft - 36)))
+        const sx = side < 0 ? roadLeft - offset : roadLeft + roadW + offset
+        const sy = ((roadOffsetRef.current * 1.45 + i * 97) % (height + 120)) - 60
+        ctx.beginPath()
+        ctx.moveTo(sx, sy)
+        ctx.lineTo(sx, sy + 26 + speedRatio * 28)
+        ctx.stroke()
+      }
+      ctx.globalAlpha = 1
     }
 
-    // Asphalt highway
-    ctx.fillStyle = palette.surface
+    // Asphalt highway with subtle center depth shading & worn rubber lane tracks
+    const roadGrad = ctx.createLinearGradient(roadLeft, 0, roadLeft + roadW, 0)
+    roadGrad.addColorStop(0, palette.elevated)
+    roadGrad.addColorStop(0.5, palette.surface)
+    roadGrad.addColorStop(1, palette.elevated)
+    ctx.fillStyle = roadGrad
     ctx.fillRect(roadLeft, 0, roadW, height)
-    ctx.fillStyle = palette.accent
-    ctx.globalAlpha = 0.35
-    ctx.fillRect(roadLeft, 0, 2.5, height)
-    ctx.fillRect(roadLeft + roadW - 2.5, 0, 2.5, height)
-    ctx.globalAlpha = 1
+
+    // Subtle worn tire groove tracks per lane
+    ctx.fillStyle = 'rgba(0,0,0,0.08)'
+    for (let lane = 0; lane < 3; lane += 1) {
+      const cx = roadLeft + laneW * (lane + 0.5)
+      ctx.fillRect(cx - 17, 0, 7, height)
+      ctx.fillRect(cx + 10, 0, 7, height)
+    }
+
+    // FIA-style alternating red/white shoulder rumble curbs
+    const curbSeg = 32
+    const curbShift = roadOffsetRef.current % (curbSeg * 2)
+    for (let y = -curbSeg * 2 + curbShift; y < height + curbSeg; y += curbSeg) {
+      const idx = Math.floor((y - curbShift) / curbSeg)
+      const isAccent = Math.abs(idx) % 2 === 0
+      ctx.fillStyle = isAccent ? '#dc2626' : 'rgba(255,255,255,0.78)'
+      ctx.fillRect(roadLeft - 8, y, 8, curbSeg)
+      ctx.fillRect(roadLeft + roadW, y, 8, curbSeg)
+    }
 
     // Smooth dashed lane dividers
     ctx.strokeStyle = palette.line
-    ctx.lineWidth = 2
+    ctx.lineWidth = 2.2
     ctx.setLineDash([24, 28])
     ctx.lineDashOffset = -roadOffsetRef.current
     for (let i = 1; i < 3; i += 1) {
@@ -232,19 +337,42 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     }
     ctx.setLineDash([])
 
-    // Draw rivals using real world-distance offset (never overlaps player)
-    const pxPerMeter = 2.4
+    // Draw rivals
+    const pxPerMeter = 2.45
     for (const rival of rivalsRef.current) {
       const rx = roadLeft + laneW * (rival.lane + 0.5)
       const ry = playerY - (rival.z - playerZRef.current) * pxPerMeter
-      if (ry > -60 && ry < height + 60) {
-        drawSportsCar(ctx, rx, ry, rival.color, false, 0, rival.name)
+      if (ry > -75 && ry < height + 75) {
+        drawSportsCar(ctx, rx, ry, rival.color, false, 0, 0, rival.name)
       }
     }
 
-    // Draw player sports car
+    // Draw player GT sports car
     const px = roadLeft + playerXRef.current * roadW
-    drawSportsCar(ctx, px, playerY, palette.accent, true, steerTiltRef.current, 'YOU')
+    drawSportsCar(
+      ctx,
+      px,
+      playerY,
+      palette.accent,
+      true,
+      steerTiltRef.current,
+      nitroRef.current,
+      'YOU'
+    )
+
+    // Floating overtake / nitro banners
+    for (const banner of bannersRef.current) {
+      const alpha = Math.max(0, banner.life / banner.maxLife)
+      ctx.save()
+      ctx.globalAlpha = alpha
+      ctx.font = '700 11px "JetBrains Mono Variable", monospace'
+      ctx.textAlign = 'center'
+      ctx.fillStyle = banner.color
+      ctx.fillText(banner.text, banner.x, banner.y)
+      ctx.restore()
+    }
+
+    ctx.restore()
 
     // Compute live race standings (1st - 4th)
     const standings = [
@@ -252,8 +380,9 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       ...rivalsRef.current.map((r) => ({ name: r.name, z: r.z, isPlayer: false, color: r.color }))
     ].sort((a, b) => b.z - a.z)
     const rank = standings.findIndex((s) => s.isPlayer) + 1
+    const gear = Math.min(6, Math.max(1, Math.floor((speedRef.current - 95) / 28) + 1))
 
-    // Left HUD: Big Position Badge + Smooth Speed
+    // Left HUD: Position + Speed + Analog RPM Tachometer Arc
     ctx.textAlign = 'left'
     ctx.font = '700 28px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = rank === 1 ? palette.accent : palette.text
@@ -262,18 +391,41 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     ctx.fillStyle = palette.sub
     ctx.fillText(`POSITION (${rank} OF 4)`, 24, 58)
 
-    ctx.font = '600 16px "JetBrains Mono Variable", monospace'
-    ctx.fillStyle = palette.accent
-    ctx.fillText(`${Math.round(speedRef.current)} km/h`, 24, 86)
-    ctx.font = '600 10px "Inter Variable", sans-serif'
+    // Compact RPM Tachometer
+    const tachX = 56
+    const tachY = 112
+    const tachR = 30
+    const rpmNorm = Math.min(1, ((speedRef.current - 100) % 45) / 45 * 0.65 + (nitroRef.current > 0 ? 0.32 : 0.18))
+    ctx.beginPath()
+    ctx.arc(tachX, tachY, tachR, Math.PI * 0.75, Math.PI * 2.25)
+    ctx.strokeStyle = palette.line
+    ctx.lineWidth = 5
+    ctx.lineCap = 'round'
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.arc(tachX, tachY, tachR, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * rpmNorm))
+    ctx.strokeStyle = nitroRef.current > 0.1 ? '#38bdf8' : rpmNorm > 0.82 ? '#ef4444' : palette.accent
+    ctx.lineWidth = 5
+    ctx.lineCap = 'round'
+    ctx.stroke()
+
+    ctx.textAlign = 'center'
+    ctx.font = '700 14px "JetBrains Mono Variable", monospace'
+    ctx.fillStyle = palette.text
+    ctx.fillText(`G${gear}`, tachX, tachY + 4)
+    ctx.font = '600 9px "JetBrains Mono Variable", monospace'
+    ctx.fillStyle = nitroRef.current > 0.1 ? '#38bdf8' : palette.accent
+    ctx.fillText(`${Math.round(speedRef.current)}`, tachX, tachY + 20)
+    ctx.font = '500 8px "Inter Variable", sans-serif'
     ctx.fillStyle = palette.sub
-    ctx.fillText(`${(playerZRef.current / 1000).toFixed(2)} km`, 24, 102)
+    ctx.fillText('KM/H', tachX, tachY + 30)
 
     // Right HUD: Live Standings Board
     ctx.textAlign = 'right'
     ctx.font = '700 10px "Inter Variable", sans-serif'
     ctx.fillStyle = palette.sub
-    ctx.fillText('STANDINGS', width - 24, 30)
+    ctx.fillText('LIVE TELEMETRY', width - 24, 30)
     standings.forEach((entry, idx) => {
       const sy = 50 + idx * 20
       const gap = Math.round(entry.z - playerZRef.current)
@@ -285,19 +437,29 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       ctx.fillText(`${idx + 1}. ${entry.name}  ${gapText}`, width - 24, sy)
     })
 
+    ctx.font = '600 10px "JetBrains Mono Variable", monospace'
+    ctx.fillStyle = nitroRef.current > 0.1 ? '#38bdf8' : palette.sub
+    ctx.fillText(
+      nitroRef.current > 0.1
+        ? 'NITRO ACTIVE'
+        : `${(playerZRef.current / 1000).toFixed(2)} KM`,
+      width - 24,
+      142
+    )
+
     // Bottom short-line typing prompt
     const line = lineRef.current
     if (line) {
       ctx.textAlign = 'left'
       ctx.font = '500 20px "JetBrains Mono Variable", monospace'
       const tw = ctx.measureText(line).width
-      const boxW = Math.min(width - 40, Math.max(320, tw + 56))
+      const boxW = Math.min(width - 40, Math.max(330, tw + 56))
       const bx = width / 2 - boxW / 2
       const by = height - 80
 
       ctx.fillStyle = palette.surface
-      ctx.strokeStyle = palette.line
-      ctx.lineWidth = 1.25
+      ctx.strokeStyle = nitroRef.current > 0.1 ? '#38bdf8' : palette.line
+      ctx.lineWidth = 1.4
       ctx.beginPath()
       ctx.roundRect(bx, by, boxW, 58, 14)
       ctx.fill()
@@ -326,7 +488,7 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       const ratio = Math.max(0, paceTimerRef.current / Math.max(0.1, paceMaxRef.current))
       ctx.fillStyle = palette.elevated
       ctx.fillRect(bx + 18, by + 46, boxW - 36, 3.5)
-      ctx.fillStyle = ratio < 0.25 ? palette.error : palette.accent
+      ctx.fillStyle = ratio < 0.25 ? palette.error : nitroRef.current > 0.1 ? '#38bdf8' : palette.accent
       ctx.fillRect(bx + 18, by + 46, (boxW - 36) * ratio, 3.5)
     }
   }, [])
@@ -343,6 +505,9 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       playerLaneRef.current = 1
       playerXRef.current = 0.5
       steerTiltRef.current = 0
+      nitroRef.current = 0
+      shakeRef.current = 0
+      bannersRef.current = []
       lineCursorRef.current = 0
       spawnRivals()
       drawFrame()
@@ -354,40 +519,63 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     onTick: (dt, actions) => {
       const level = actions.getMetrics().level
       const liveWpm = actions.getMetrics().wpm
-      // Smooth steady speed with gentle WPM interpolation
-      const desired = Math.min(230, 128 + (level - 1) * 7 + Math.min(72, liveWpm * 0.65))
-      speedRef.current += (desired - speedRef.current) * Math.min(1, dt * 1.8)
+      nitroRef.current = Math.max(0, nitroRef.current - dt * 0.72)
+      shakeRef.current = Math.max(0, shakeRef.current - dt * 4.5)
 
-      const metersPerSec = speedRef.current * 0.28
+      const nitroBoost = nitroRef.current > 0 ? 52 * nitroRef.current : 0
+      const desired = Math.min(285, 130 + (level - 1) * 7 + Math.min(76, liveWpm * 0.68) + nitroBoost)
+      speedRef.current += (desired - speedRef.current) * Math.min(1, dt * 2.4)
+
+      const metersPerSec = speedRef.current * 0.29
       playerZRef.current += metersPerSec * dt
-      roadOffsetRef.current += speedRef.current * dt * 1.9
+      roadOffsetRef.current += speedRef.current * dt * 2.1
 
-      // Move rivals and keep them in competitive range without overlapping each other
+      const rect = canvasRef.current?.getBoundingClientRect()
+      const cx = (rect?.width ?? 800) / 2
+      const py = (rect?.height ?? 500) * 0.65
+
+      // Update rivals and trigger overtake banners cleanly
       for (const rival of rivalsRef.current) {
-        const rivalBase = 122 + (level - 1) * 6 + rival.id * 5
-        // Rubber-band gently so races stay exciting
+        const rivalBase = 124 + (level - 1) * 6 + rival.id * 5
         const gap = rival.z - playerZRef.current
-        const adjust = gap < -90 ? 18 : gap > 220 ? -10 : 0
+        const adjust = gap < -95 ? 20 : gap > 225 ? -10 : 0
         rival.speed = rivalBase + adjust
-        rival.z += rival.speed * 0.28 * dt
+        rival.z += rival.speed * 0.29 * dt
+
+        if (!rival.passed && playerZRef.current > rival.z + 8) {
+          rival.passed = true
+          bannersRef.current.push({
+            text: `OVERTAKE ${rival.name}!`,
+            x: cx,
+            y: py - 56,
+            life: 1.1,
+            maxLife: 1.1,
+            color: '#38bdf8'
+          })
+        } else if (rival.passed && playerZRef.current < rival.z - 22) {
+          rival.passed = false
+        }
       }
 
-      // Strict non-overlapping lane selection: switch away BEFORE approaching any rival in our lane
+      // Advance floating banners
+      bannersRef.current = bannersRef.current
+        .map((b) => ({ ...b, y: b.y - dt * 28, life: b.life - dt }))
+        .filter((b) => b.life > 0)
+
+      // Strict non-overlapping lane selection
       const isLaneSafe = (lane: 0 | 1 | 2) =>
-        rivalsRef.current.every((r) => r.lane !== lane || Math.abs(r.z - playerZRef.current) > 46)
+        rivalsRef.current.every((r) => r.lane !== lane || Math.abs(r.z - playerZRef.current) > 48)
 
       if (!isLaneSafe(playerLaneRef.current)) {
         const safeLanes = ([0, 1, 2] as const).filter(isLaneSafe)
         if (safeLanes.length > 0) {
-          // Pick closest safe lane
           safeLanes.sort(
             (a, b) => Math.abs(a - playerLaneRef.current) - Math.abs(b - playerLaneRef.current)
           )
           playerLaneRef.current = safeLanes[0]
         } else {
-          // Push rival slightly into an open lane so cars NEVER visually overlap
           const blocker = rivalsRef.current.find(
-            (r) => r.lane === playerLaneRef.current && Math.abs(r.z - playerZRef.current) <= 46
+            (r) => r.lane === playerLaneRef.current && Math.abs(r.z - playerZRef.current) <= 48
           )
           if (blocker) {
             const alt = ([0, 1, 2] as const).find((l) => l !== playerLaneRef.current)
@@ -398,12 +586,13 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
 
       const targetX = (playerLaneRef.current + 0.5) / 3
       const dx = targetX - playerXRef.current
-      playerXRef.current += dx * Math.min(1, dt * 7)
-      steerTiltRef.current = Math.max(-0.22, Math.min(0.22, dx * 1.6))
+      playerXRef.current += dx * Math.min(1, dt * 7.5)
+      steerTiltRef.current = Math.max(-0.24, Math.min(0.24, dx * 1.7))
 
       if (lineRef.current) {
         paceTimerRef.current = Math.max(0, paceTimerRef.current - dt)
         if (paceTimerRef.current <= 0) {
+          shakeRef.current = 0.8
           const ended = actions.loseLife(1)
           if (!ended) loadLine(actions)
         }
@@ -416,6 +605,7 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
 
       if (char !== current[typedRef.current]) {
         actions.registerMiss()
+        shakeRef.current = 0.25
         drawFrame()
         return
       }
@@ -424,8 +614,19 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       typedRef.current += 1
 
       if (typedRef.current >= current.length) {
-        const bonus = Math.round((paceTimerRef.current / Math.max(0.1, paceMaxRef.current)) * 30)
+        const ratio = paceTimerRef.current / Math.max(0.1, paceMaxRef.current)
+        const bonus = Math.round(ratio * 32)
         actions.completeWord(current, bonus)
+        nitroRef.current = Math.min(1.25, nitroRef.current + 0.85)
+        const rect = canvasRef.current?.getBoundingClientRect()
+        bannersRef.current.push({
+          text: `NITRO BOOST +${bonus}`,
+          x: (rect?.width ?? 800) / 2,
+          y: (rect?.height ?? 500) * 0.56,
+          life: 0.95,
+          maxLife: 0.95,
+          color: '#f2c14e'
+        })
         loadLine(actions)
       }
       drawFrame()
@@ -437,7 +638,7 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Type clean short lines at a smooth pace to climb from 4th to 1st place"
+      footerHint="Complete lines cleanly to trigger Nitro Boost, climb gears, and overtake rivals"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

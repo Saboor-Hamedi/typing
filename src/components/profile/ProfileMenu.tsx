@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronRight, Lock, Target, Trophy } from 'lucide-react'
+import { Check, ChevronRight, Lock, Target, Trophy, User } from 'lucide-react'
 import { useLevelProgress } from '../../context/LevelProgressContext'
 import { LEVELS, LEVEL_COUNT, getLevel, levelTier } from '../../lib/levels'
 import { cn } from '../../lib/utils'
@@ -26,7 +26,13 @@ function readSavedAvatar(): number | null {
   }
 }
 
-export default function ProfileMenu({ onOpenLevels }: { onOpenLevels: () => void }) {
+export default function ProfileMenu({
+  onOpenProfile,
+  onOpenLevels
+}: {
+  onOpenProfile?: () => void
+  onOpenLevels: () => void
+}) {
   const { currentLevel, currentRecord, byLevel, completedCount, remainingCount, progress } =
     useLevelProgress()
   const [open, setOpen] = useState(false)
@@ -202,16 +208,30 @@ export default function ProfileMenu({ onOpenLevels }: { onOpenLevels: () => void
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              onOpenLevels()
-            }}
-            className="btn btn-accent mt-3.5 w-full justify-center !py-2 !text-[11px]"
-          >
-            <Trophy size={13} /> View all levels <ChevronRight size={13} />
-          </button>
+          <div className="mt-3.5 flex gap-2">
+            {onOpenProfile && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  onOpenProfile()
+                }}
+                className="btn btn-accent flex-1 justify-center !py-2 !text-[11px]"
+              >
+                <User size={13} /> Profile
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                onOpenLevels()
+              }}
+              className="btn flex-1 justify-center !py-2 !text-[11px]"
+            >
+              <Trophy size={13} /> Levels <ChevronRight size={13} />
+            </button>
+          </div>
         </div>
       )}
     </div>

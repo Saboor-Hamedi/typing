@@ -17,6 +17,7 @@ import {
   Footprints,
   Gamepad2,
   Gauge,
+  GraduationCap,
   Grid2x2,
   Keyboard,
   Link2,
@@ -35,12 +36,17 @@ import {
 } from 'lucide-react'
 import { useLevelProgress } from '../../context/LevelProgressContext'
 import {
+  TRAINING_PACKS,
+  getActiveTrainingPack,
   getArcadeLevelRequirement,
   loadGameScores,
+  setActiveTrainingPack,
   syncGameScoresFromDb,
   toggleFavoriteGameInDb,
-  type GameId
+  type GameId,
+  type TrainingPackId
 } from '../../engine'
+import { subscribeDataChange } from '../../lib/dataBus'
 import { LEVEL_COUNT } from '../../lib/levels'
 import { cn } from '../../lib/utils'
 import LevelArt from '../levels/LevelArt'
@@ -113,20 +119,54 @@ const GAME_ICONS: Record<GameId, typeof Zap> = {
   'pulse-cadence': Radio
 }
 
+type ArcadeFilter = 'all' | 'action' | 'education' | 'favorites'
+
+const ACTION_BADGES = new Set([
+  'Action',
+  'Arcade',
+  'Survival',
+  'Animated',
+  'Racing',
+  'Fighting',
+  'Parkour',
+  'Builder',
+  'Defense',
+  'Runner',
+  'Combat'
+])
+const EDUCATION_BADGES = new Set([
+  'Dev CLI',
+  'Tempo',
+  'Recall',
+  'Puzzle',
+  'Flow',
+  'Reflex',
+  'Rhythm'
+])
+
 export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void }) {
   const { currentLevel, completedCount, remainingCount } = useLevelProgress()
   const [activeGame, setActiveGame] = useState<GameId | null>(null)
-  const [filter, setFilter] = useState<'all' | 'favorites'>('all')
+  const [filter, setFilter] = useState<ArcadeFilter>('all')
+  const [trainingPack, setTrainingPack] = useState<TrainingPackId>(() => getActiveTrainingPack())
   const [scores, setScores] = useState(() => loadGameScores())
 
   useEffect(() => {
     void syncGameScoresFromDb().then(setScores)
+    return subscribeDataChange(['games'], () => {
+      setScores(loadGameScores())
+    })
   }, [])
 
   const closeGame = () => {
     setActiveGame(null)
     setScores(loadGameScores())
     void syncGameScoresFromDb().then(setScores)
+  }
+
+  const handleSelectPack = (pack: TrainingPackId) => {
+    setActiveTrainingPack(pack)
+    setTrainingPack(pack)
   }
 
   const handleToggleFavorite = (gameId: GameId) => {
@@ -140,7 +180,13 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
 
   // Keep card order stable when toggling favorites (never jump cards upward)
   const visibleGames =
-    filter === 'favorites' ? GAMES.filter((g) => Boolean(scores[g.id]?.isFavorite)) : GAMES
+    filter === 'favorites'
+      ? GAMES.filter((g) => Boolean(scores[g.id]?.isFavorite))
+      : filter === 'action'
+        ? GAMES.filter((g) => ACTION_BADGES.has(g.accentBadge))
+        : filter === 'education'
+          ? GAMES.filter((g) => EDUCATION_BADGES.has(g.accentBadge))
+          : GAMES
 
   if (activeGame) {
     const ActiveComponent = GAME_COMPONENTS[activeGame]
@@ -161,7 +207,7 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* All / Favorites Filter */}
+          {/* Category Filter */}
           <div className="seg" role="tablist" aria-label="Filter games">
             <button
               type="button"
@@ -169,9 +215,29 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
               aria-selected={filter === 'all'}
               data-active={filter === 'all'}
               onClick={() => setFilter('all')}
-              className="pill !px-3 !py-1 !text-[11px]"
+              className="pill !px-3 !py-1 !text-[11px] whitespace-nowrap"
             >
               All ({GAMES.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === 'action'}
+              data-active={filter === 'action'}
+              onClick={() => setFilter('action')}
+              className="pill !px-3 !py-1 !text-[11px] whitespace-nowrap"
+            >
+              Action & Arcade
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === 'education'}
+              data-active={filter === 'education'}
+              onClick={() => setFilter('education')}
+              className="pill !px-3 !py-1 !text-[11px] whitespace-nowrap"
+            >
+              Brain & Code
             </button>
             <button
               type="button"
@@ -179,7 +245,7 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
               aria-selected={filter === 'favorites'}
               data-active={filter === 'favorites'}
               onClick={() => setFilter('favorites')}
-              className="pill !px-3 !py-1 !text-[11px]"
+              className="pill !px-3 !py-1 !text-[11px] whitespace-nowrap"
             >
               <Star size={11} className={cn(filter === 'favorites' && 'fill-current')} />
               Favorites ({favoriteCount})
@@ -220,6 +286,38 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
           >
             <Keyboard size={14} /> Classic Typing
           </button>
+        </div>
+      </div>
+
+      {/* Educational Training Pack Bar */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/55 bg-surface/65 px-3.5 py-2.5">
+        <div className="flex items-center gap-2 text-xs">
+          <GraduationCap size={15} className="shrink-0 text-accent" />
+          <span className="font-semibold text-text">Curriculum Pack:</span>
+          <span className="hidden text-sub md:inline">
+            {TRAINING_PACKS.find((p) => p.id === trainingPack)?.description}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          {TRAINING_PACKS.map((pack) => {
+            const active = pack.id === trainingPack
+            return (
+              <button
+                key={pack.id}
+                type="button"
+                onClick={() => handleSelectPack(pack.id)}
+                title={pack.description}
+                className={cn(
+                  'whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors',
+                  active
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-sub hover:bg-elevated/60 hover:text-text'
+                )}
+              >
+                {pack.label}
+              </button>
+            )
+          })}
         </div>
       </div>
 

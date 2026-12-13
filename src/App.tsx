@@ -9,6 +9,7 @@ import GamesView from './components/views/GamesView'
 import HistoryView from './components/views/HistoryView'
 import LessonsView from './components/views/LessonsView'
 import LevelsView from './components/views/LevelsView'
+import ProfileView from './components/views/ProfileView'
 import SettingsView from './components/views/SettingsView'
 import { useSettings } from './context/SettingsContext'
 import { useGlobalErrors } from './context/ErrorContext'
@@ -232,6 +233,14 @@ export default function App() {
                 />
               )}
               {view === 'history' && <HistoryView />}
+              {view === 'profile' && (
+                <ProfileView
+                  onOpenLevels={() => navigate('levels')}
+                  onOpenGames={() => navigate('games')}
+                  onPracticeWeakKeys={startWeakDrill}
+                  onPracticeMissedWords={startMissedWordsDrill}
+                />
+              )}
               {view === 'settings' && <SettingsView />}
             </div>
           </ErrorBoundary>

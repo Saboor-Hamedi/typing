@@ -74,13 +74,13 @@ export const GAMES: GameMeta[] = [
   {
     id: 'street-racer',
     title: 'Apex Racer',
-    tagline: 'Type clean short lines at a smooth, steady pace',
+    tagline: 'Trigger nitro boosts, shift 6 gears & overtake rivals',
     description:
-      'Glide down a 3-lane highway typing clean short phrases. Maintain a smooth, consistent rhythm to overtake rival sports cars.',
+      'Realistic overhead GT highway racer with FIA curbs, live RPM tachometer, headlight beams, and nitro surges on every clean phrase.',
     rules: [
-      'Type clean short phrases to keep your car gliding at a steady pace.',
-      'Smooth, consistent typing overtakes rival cars without sudden jumps.',
-      'Letting the line timer run out costs a life.'
+      'Type clean phrases or active Training Pack words to fire Nitro Boost.',
+      'Climb through 6 gears and overtake APEX, VOLT, and NOVA for 1st place.',
+      'Letting the pace gauge expire costs a life.'
     ],
     accentBadge: 'Racing'
   },
@@ -126,13 +126,13 @@ export const GAMES: GameMeta[] = [
   {
     id: 'code-terminal',
     title: 'Dev Terminal',
-    tagline: 'Execute real developer CLI commands at speed',
+    tagline: 'Learn real Git, Docker, SQL & Linux production commands',
     description:
-      'Type clean Git, SQL, Rust, and Node command lines inside a live terminal to bring cluster nodes online across endless waves.',
+      'Interactive DevOps simulator teaching real engineering commands with plain-English explanations, realistic stdout logs, and live cluster recovery.',
     rules: [
-      'Type real short developer commands including spaces and flags.',
-      'Completed commands log to the console and power up cluster nodes.',
-      'Letting a command time out costs a life.'
+      'Filter by All DevOps, Git, Docker & K8s, SQL, or Node & Shell tracks.',
+      'Read the live explanation banner to build real CLI muscle memory.',
+      'Execute commands before timeout to bring cluster nodes online.'
     ],
     accentBadge: 'Dev CLI'
   },

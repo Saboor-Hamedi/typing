@@ -6,7 +6,8 @@ import {
   LayoutDashboard,
   Palette,
   Settings as SettingsIcon,
-  Trophy
+  Trophy,
+  User
 } from 'lucide-react'
 import { useSettings } from '../context/SettingsContext'
 import { THEMES } from '../lib/themes'
@@ -26,6 +27,7 @@ const NAV: { id: View; label: string; icon: typeof Keyboard }[] = [
   { id: 'levels', label: 'Levels', icon: Trophy },
   { id: 'dashboard', label: 'Stats', icon: LayoutDashboard },
   { id: 'history', label: 'History', icon: History },
+  { id: 'profile', label: 'Profile', icon: User },
   { id: 'settings', label: 'Settings', icon: SettingsIcon }
 ]
 
@@ -83,7 +85,10 @@ export default function Sidebar({ view, onChange }: SidebarProps) {
       </nav>
 
       <div className="relative flex flex-row items-center gap-1.5 pl-1 sm:flex-col sm:gap-2 sm:pl-0">
-        <ProfileMenu onOpenLevels={() => onChange('levels')} />
+        <ProfileMenu
+          onOpenProfile={() => onChange('profile')}
+          onOpenLevels={() => onChange('levels')}
+        />
         <button
           type="button"
           onClick={cycleTheme}

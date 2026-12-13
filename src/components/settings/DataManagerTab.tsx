@@ -16,7 +16,9 @@ import {
   KeyRound,
   Layers,
   Loader2,
+  Lock,
   Pencil,
+  Plus,
   RotateCcw,
   RotateCw,
   Search,
@@ -31,7 +33,7 @@ import {
   clearGameScoresInDb,
   loadGameScores,
   resetGameScore,
-  updateGameScore,
+  toggleFavoriteGameInDb,
   type GameHighScore,
   type GameId
 } from '../../engine'
@@ -55,13 +57,12 @@ import {
   getMissedWords,
   getStats,
   importAllLocalData,
+  recordMissedWords,
   resetAllLevels,
   resetLevelRecord,
-  updateKeyStat,
-  updateLevelRecord,
-  updateMissedWord,
-  updateResult
+  updateMissedWord
 } from '../../lib/api'
+import { subscribeDataChange } from '../../lib/dataBus'
 import { getLevel } from '../../lib/levels'
 import { cn, formatDuration, timeAgo } from '../../lib/utils'
 import type { KeyStatRecord, LevelRecord, MissedWordRecord, TestResult } from '../../types'
@@ -92,12 +93,12 @@ interface SummaryCounts {
   keys: number
 }
 
-const DATASETS: { id: DatasetId; label: string; icon: typeof History }[] = [
-  { id: 'history', label: 'Test History', icon: History },
-  { id: 'games', label: 'Arcade Scores', icon: Gamepad2 },
-  { id: 'levels', label: 'Levels', icon: Layers },
-  { id: 'words', label: 'Missed Words', icon: WholeWord },
-  { id: 'keys', label: 'Key Stats', icon: KeyRound }
+const DATASETS: { id: DatasetId; label: string; icon: typeof History; locked: boolean }[] = [
+  { id: 'history', label: 'Test History', icon: History, locked: true },
+  { id: 'games', label: 'Arcade Scores', icon: Gamepad2, locked: true },
+  { id: 'levels', label: 'Levels', icon: Layers, locked: true },
+  { id: 'words', label: 'Practice Words', icon: WholeWord, locked: false },
+  { id: 'keys', label: 'Key Stats', icon: KeyRound, locked: true }
 ]
 
 const PAGE_SIZE = 20
@@ -109,6 +110,7 @@ export default function DataManagerTab() {
   const { refresh: refreshLevelContext } = useLevelProgress()
   const [dataset, setDataset] = useState<DatasetId>('history')
   const [query, setQuery] = useState('')
+  const [newWordInput, setNewWordInput] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
   const [summary, setSummary] = useState<SummaryCounts>({
@@ -119,9 +121,11 @@ export default function DataManagerTab() {
     keys: 0
   })
 
-  // Inline editing state (one active row at a time across all datasets).
+  // Inline editing is strictly scoped to custom Practice/Missed Words data only.
+  // Verified scores, test history, key telemetry, and rank levels cannot be forged.
   const [editingKey, setEditingKey] = useState<string | null>(null)
-  const [draft, setDraft] = useState<Record<string, string | boolean>>({})
+  const [draftWord, setDraftWord] = useState('')
+  const [draftMisses, setDraftMisses] = useState('1')
   const [saving, setSaving] = useState(false)
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
@@ -149,7 +153,9 @@ export default function DataManagerTab() {
         getKeyStats()
       ])
       const gameScores = loadGameScores()
-      const gamesPlayed = Object.values(gameScores).filter((s) => s.plays > 0 || s.bestScore > 0).length
+      const gamesPlayed = Object.values(gameScores).filter(
+        (s) => s.plays > 0 || s.bestScore > 0
+      ).length
       setSummary({
         history: stats.total_tests,
         gamesPlayed,
@@ -187,7 +193,8 @@ export default function DataManagerTab() {
         }
         const all = await getHistory(500)
         const filtered = all.filter((item) => {
-          const haystack = `${item.mode} ${item.mode_limit} ${item.wpm} wpm ${item.accuracy}% ${item.created_at}`.toLowerCase()
+          const haystack =
+            `${item.mode} ${item.mode_limit} ${item.wpm} wpm ${item.accuracy}% ${item.created_at}`.toLowerCase()
           return haystack.includes(normalizedQuery)
         })
         const page = paginateArray(filtered, cursor, limit)
@@ -227,7 +234,7 @@ export default function DataManagerTab() {
         const filtered = normalizedQuery
           ? all.filter((record) => {
               const def = getLevel(record.level)
-              const status = record.completed_at ? 'completed passed' : 'pending incomplete'
+              const status = record.completed_at ? 'completed cleared passed' : 'pending locked'
               return `level ${record.level} ${def.name} ${def.difficulty} ${status}`
                 .toLowerCase()
                 .includes(normalizedQuery)
@@ -290,146 +297,72 @@ export default function DataManagerTab() {
     resetKey
   })
 
+  // Keep counts live whenever tests, games, levels, or words update elsewhere.
+  useEffect(() => {
+    return subscribeDataChange(['results', 'games', 'levels', 'words', 'keys'], () => {
+      void loadSummary()
+    })
+  }, [loadSummary])
+
   const switchDataset = (next: DatasetId) => {
     setDataset(next)
     setEditingKey(null)
-    setDraft({})
     setConfirmClear(false)
     if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0
   }
 
-  const startEdit = (row: DataRow) => {
-    const key = getRowKey(row)
-    setEditingKey(key)
-    if (row.kind === 'history') {
-      setDraft({
-        mode: row.data.mode,
-        mode_limit: String(row.data.mode_limit),
-        wpm: String(row.data.wpm),
-        raw_wpm: String(row.data.raw_wpm),
-        accuracy: String(row.data.accuracy),
-        errors: String(row.data.errors),
-        duration: String(Math.round(row.data.duration))
-      })
-    } else if (row.kind === 'games') {
-      setDraft({
-        bestScore: String(row.data.score.bestScore),
-        bestWpm: String(row.data.score.bestWpm),
-        bestCombo: String(row.data.score.bestCombo),
-        plays: String(row.data.score.plays),
-        isFavorite: row.data.score.isFavorite
-      })
-    } else if (row.kind === 'levels') {
-      setDraft({
-        best_wpm: String(Math.round(row.data.best_wpm)),
-        best_accuracy: String(row.data.best_accuracy),
-        attempts: String(row.data.attempts),
-        completed: Boolean(row.data.completed_at)
-      })
-    } else if (row.kind === 'words') {
-      setDraft({
-        word: row.data.word,
-        misses: String(row.data.misses)
-      })
-    } else {
-      setDraft({
-        hits: String(row.data.hits),
-        misses: String(row.data.misses)
-      })
-    }
+  const startEditWord = (row: Extract<DataRow, { kind: 'words' }>) => {
+    setEditingKey(getRowKey(row))
+    setDraftWord(row.data.word)
+    setDraftMisses(String(row.data.misses))
   }
 
   const cancelEdit = () => {
     setEditingKey(null)
-    setDraft({})
+    setDraftWord('')
+    setDraftMisses('1')
   }
 
-  const saveEdit = async (row: DataRow) => {
+  const saveEditWord = async (row: Extract<DataRow, { kind: 'words' }>) => {
     if (saving) return
     setSaving(true)
     const key = getRowKey(row)
     try {
-      if (row.kind === 'history') {
-        const updated = await updateResult(row.id, {
-          mode: String(draft.mode ?? row.data.mode),
-          mode_limit: Number(draft.mode_limit),
-          wpm: Number(draft.wpm),
-          raw_wpm: Number(draft.raw_wpm),
-          accuracy: Number(draft.accuracy),
-          errors: Number(draft.errors),
-          duration: Number(draft.duration)
-        })
-        if (updated) {
-          updateItem(key, () => ({ kind: 'history', id: updated.id, data: updated }))
-          showNotice('Test result updated.')
-        }
-      } else if (row.kind === 'games') {
-        const updated = updateGameScore(row.id, {
-          bestScore: Number(draft.bestScore),
-          bestWpm: Number(draft.bestWpm),
-          bestCombo: Number(draft.bestCombo),
-          plays: Number(draft.plays),
-          isFavorite: Boolean(draft.isFavorite)
-        })
-        updateItem(key, () => ({
-          kind: 'games',
-          id: row.id,
-          data: { ...row.data, score: updated }
-        }))
-        showNotice(`${row.data.title} score updated.`)
-      } else if (row.kind === 'levels') {
-        const completed = Boolean(draft.completed)
-        const updated = await updateLevelRecord(row.id, {
-          best_wpm: Number(draft.best_wpm),
-          best_accuracy: Number(draft.best_accuracy),
-          attempts: Number(draft.attempts),
-          completed_at: completed ? row.data.completed_at ?? new Date().toISOString() : null
-        })
-        updateItem(key, () => ({ kind: 'levels', id: updated.level, data: updated }))
-        await refreshLevelContext()
-        showNotice(`Level ${row.id} updated.`)
-      } else if (row.kind === 'words') {
-        const nextWord = String(draft.word ?? row.data.word)
-        const updated = await updateMissedWord(row.id, {
-          word: nextWord,
-          misses: Number(draft.misses)
-        })
-        if (!updated) {
-          showNotice('Enter a valid word (letters, apostrophe, or hyphen).', 'err')
-          return
-        }
-        if (updated.word !== row.id) {
-          await refresh()
-        } else {
-          updateItem(key, () => ({ kind: 'words', id: updated.word, data: updated }))
-        }
-        showNotice(`Saved "${updated.word}".`)
+      const updated = await updateMissedWord(row.id, {
+        word: draftWord,
+        misses: Number(draftMisses)
+      })
+      if (!updated) {
+        showNotice('Enter a valid word using letters, apostrophes, or hyphens.', 'err')
+        return
+      }
+      if (updated.word !== row.id) {
+        await refresh()
       } else {
-        const updated = await updateKeyStat(row.id, {
-          hits: Number(draft.hits),
-          misses: Number(draft.misses)
-        })
-        if (updated) {
-          updateItem(key, () => ({ kind: 'keys', id: updated.key, data: updated }))
-          showNotice(`Key "${row.id.toUpperCase()}" stats updated.`)
-        } else {
-          removeItem(key)
-          showNotice(`Key "${row.id.toUpperCase()}" cleared.`)
-        }
+        updateItem(key, () => ({ kind: 'words', id: updated.word, data: updated }))
       }
       cancelEdit()
-      void loadSummary()
+      showNotice(`Updated practice word "${updated.word}".`)
     } catch (cause) {
-      showNotice(cause instanceof Error ? cause.message : 'Could not save changes.', 'err')
+      showNotice(cause instanceof Error ? cause.message : 'Could not update word.', 'err')
     } finally {
       setSaving(false)
     }
   }
 
-  const handleEditKeyDown = (event: KeyboardEvent, row: DataRow) => {
+  const handleAddPracticeWord = async () => {
+    const clean = newWordInput.trim()
+    if (!clean) return
+    await recordMissedWords([clean])
+    setNewWordInput('')
+    await refresh()
+    showNotice(`Added "${clean.toLowerCase()}" to practice words.`)
+  }
+
+  const handleWordKeyDown = (event: KeyboardEvent, row: Extract<DataRow, { kind: 'words' }>) => {
     if (event.key === 'Enter') {
       event.preventDefault()
-      void saveEdit(row)
+      void saveEditWord(row)
     } else if (event.key === 'Escape') {
       event.preventDefault()
       cancelEdit()
@@ -464,16 +397,15 @@ export default function DataManagerTab() {
       } else {
         await deleteKeyStat(row.id)
         removeItem(key)
-        showNotice(`Removed key "${row.id.toUpperCase()}".`)
+        showNotice(`Cleared telemetry for key "${row.id.toUpperCase()}".`)
       }
-      void loadSummary()
     } catch (cause) {
       showNotice(cause instanceof Error ? cause.message : 'Action failed.', 'err')
     }
   }
 
-  const handleToggleFavorite = (row: Extract<DataRow, { kind: 'games' }>) => {
-    const updated = updateGameScore(row.id, { isFavorite: !row.data.score.isFavorite })
+  const handleToggleFavorite = async (row: Extract<DataRow, { kind: 'games' }>) => {
+    const updated = await toggleFavoriteGameInDb(row.id)
     updateItem(getRowKey(row), () => ({
       kind: 'games',
       id: row.id,
@@ -499,7 +431,7 @@ export default function DataManagerTab() {
       } else if (dataset === 'words') {
         await clearMissedWords()
         clearItems()
-        showNotice('All missed words cleared.')
+        showNotice('All practice words cleared.')
       } else {
         await clearKeyStats()
         clearItems()
@@ -507,7 +439,6 @@ export default function DataManagerTab() {
       }
       setConfirmClear(false)
       cancelEdit()
-      void loadSummary()
     } catch (cause) {
       showNotice(cause instanceof Error ? cause.message : 'Could not clear dataset.', 'err')
     }
@@ -628,32 +559,65 @@ export default function DataManagerTab() {
           </div>
         </div>
 
-        {/* Search + Refresh + Clear bar */}
+        {/* Integrity / Add-word bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/40 bg-elevated/15 px-4 py-2.5">
-          <div className="relative min-w-[210px] flex-1 max-w-sm">
-            <Search
-              size={13}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
-            />
-            <input
-              type="text"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setEditingKey(null)
-              }}
-              placeholder={`Filter ${activeMeta.label.toLowerCase()}…`}
-              className="w-full rounded-lg border border-line/60 bg-bg/60 py-1.5 pl-8 pr-8 text-xs text-text placeholder:text-faint outline-none transition-colors focus:border-accent"
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-faint hover:text-text"
-              >
-                <X size={12} />
-              </button>
+          <div className="flex flex-wrap items-center gap-2.5 flex-1">
+            <div className="relative min-w-[200px] flex-1 max-w-xs">
+              <Search
+                size={13}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
+              />
+              <input
+                type="text"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setEditingKey(null)
+                }}
+                placeholder={`Filter ${activeMeta.label.toLowerCase()}…`}
+                className="w-full rounded-lg border border-line/60 bg-bg/60 py-1.5 pl-8 pr-8 text-xs text-text placeholder:text-faint outline-none transition-colors focus:border-accent"
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-faint hover:text-text"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            {dataset === 'words' ? (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={newWordInput}
+                  onChange={(e) => setNewWordInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      void handleAddPracticeWord()
+                    }
+                  }}
+                  placeholder="Add word to drill…"
+                  className="w-40 rounded-lg border border-line/60 bg-bg/60 px-2.5 py-1.5 text-xs text-text placeholder:text-faint outline-none focus:border-accent"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleAddPracticeWord()}
+                  disabled={!newWordInput.trim()}
+                  className="btn btn-accent !py-1.5 whitespace-nowrap text-xs"
+                >
+                  <Plus size={13} /> Add
+                </button>
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-sub">
+                <Lock size={12} className="text-faint" />
+                Verified performance records are read-only — delete or reset only.
+              </span>
             )}
           </div>
 
@@ -721,10 +685,7 @@ export default function DataManagerTab() {
         )}
 
         {/* Lightweight bounded infinite-scroll table */}
-        <div
-          ref={scrollContainerRef}
-          className="max-h-[520px] overflow-y-auto overflow-x-auto"
-        >
+        <div ref={scrollContainerRef} className="max-h-[520px] overflow-y-auto overflow-x-auto">
           {rows.length > 0 ? (
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm">
@@ -738,7 +699,7 @@ export default function DataManagerTab() {
                       <th className="px-4 py-2.5 text-right font-medium">Accuracy</th>
                       <th className="px-4 py-2.5 text-right font-medium">Errors</th>
                       <th className="px-4 py-2.5 text-right font-medium">Time</th>
-                      <th className="px-4 py-2.5 text-right font-medium">Actions</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Action</th>
                     </>
                   )}
                   {dataset === 'games' && (
@@ -747,25 +708,25 @@ export default function DataManagerTab() {
                       <th className="px-4 py-2.5 text-right font-medium">Best Score</th>
                       <th className="px-4 py-2.5 text-right font-medium">Best WPM</th>
                       <th className="px-4 py-2.5 text-right font-medium">Max Combo</th>
-                      <th className="px-4 py-2.5 text-right font-medium">Plays</th>
-                      <th className="px-4 py-2.5 text-right font-medium">Actions</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Runs</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Action</th>
                     </>
                   )}
                   {dataset === 'levels' && (
                     <>
-                      <th className="px-4 py-2.5 font-medium">Level</th>
+                      <th className="px-4 py-2.5 font-medium">Rank Level</th>
                       <th className="px-4 py-2.5 font-medium">Status</th>
                       <th className="px-4 py-2.5 text-right font-medium">Best WPM</th>
                       <th className="px-4 py-2.5 text-right font-medium">Best Acc</th>
                       <th className="px-4 py-2.5 text-right font-medium">Attempts</th>
-                      <th className="px-4 py-2.5 text-right font-medium">Actions</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Action</th>
                     </>
                   )}
                   {dataset === 'words' && (
                     <>
                       <th className="px-4 py-2.5 font-medium">Word</th>
-                      <th className="px-4 py-2.5 text-right font-medium">Misses</th>
-                      <th className="px-4 py-2.5 font-medium">Last Missed</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Weight / Misses</th>
+                      <th className="px-4 py-2.5 font-medium">Last Updated</th>
                       <th className="px-4 py-2.5 text-right font-medium">Actions</th>
                     </>
                   )}
@@ -775,7 +736,7 @@ export default function DataManagerTab() {
                       <th className="px-4 py-2.5 text-right font-medium">Hits</th>
                       <th className="px-4 py-2.5 text-right font-medium">Misses</th>
                       <th className="px-4 py-2.5 text-right font-medium">Accuracy</th>
-                      <th className="px-4 py-2.5 text-right font-medium">Actions</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Action</th>
                     </>
                   )}
                 </tr>
@@ -784,7 +745,6 @@ export default function DataManagerTab() {
               <tbody>
                 {rows.map((row) => {
                   const rowKey = getRowKey(row)
-                  const isEditing = editingKey === rowKey
 
                   if (row.kind === 'history') {
                     const r = row.data
@@ -797,122 +757,30 @@ export default function DataManagerTab() {
                           {timeAgo(r.created_at)}
                         </td>
                         <td className="px-4 py-2.5 text-sub">
-                          {isEditing ? (
-                            <div className="flex items-center gap-1.5">
-                              <input
-                                type="text"
-                                value={String(draft.mode ?? '')}
-                                onChange={(e) => setDraft({ ...draft, mode: e.target.value })}
-                                onKeyDown={(e) => handleEditKeyDown(e, row)}
-                                className={cn(inputCls, 'w-20')}
-                                aria-label="Mode"
-                              />
-                              <input
-                                type="number"
-                                min={0}
-                                value={String(draft.mode_limit ?? '')}
-                                onChange={(e) => setDraft({ ...draft, mode_limit: e.target.value })}
-                                onKeyDown={(e) => handleEditKeyDown(e, row)}
-                                className={cn(inputCls, 'w-14 text-right')}
-                                aria-label="Mode limit"
-                              />
-                            </div>
-                          ) : (
-                            <span>
-                              {r.mode}
-                              {r.mode_limit ? ` ${r.mode_limit}` : ''}
-                            </span>
-                          )}
+                          {r.mode}
+                          {r.mode_limit ? ` ${r.mode_limit}` : ''}
                         </td>
                         <td className="tnum px-4 py-2.5 text-right font-semibold text-accent">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              max={500}
-                              value={String(draft.wpm ?? '')}
-                              onChange={(e) => setDraft({ ...draft, wpm: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-16 text-right')}
-                              aria-label="WPM"
-                            />
-                          ) : (
-                            r.wpm
-                          )}
+                          {r.wpm}
                         </td>
+                        <td className="tnum px-4 py-2.5 text-right text-sub">{r.raw_wpm}</td>
                         <td className="tnum px-4 py-2.5 text-right text-sub">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              max={600}
-                              value={String(draft.raw_wpm ?? '')}
-                              onChange={(e) => setDraft({ ...draft, raw_wpm: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-16 text-right')}
-                              aria-label="Raw WPM"
-                            />
-                          ) : (
-                            r.raw_wpm
-                          )}
+                          {r.accuracy.toFixed(1)}%
                         </td>
+                        <td className="tnum px-4 py-2.5 text-right text-sub">{r.errors}</td>
                         <td className="tnum px-4 py-2.5 text-right text-sub">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              max={100}
-                              step="0.1"
-                              value={String(draft.accuracy ?? '')}
-                              onChange={(e) => setDraft({ ...draft, accuracy: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-16 text-right')}
-                              aria-label="Accuracy"
-                            />
-                          ) : (
-                            `${r.accuracy.toFixed(1)}%`
-                          )}
-                        </td>
-                        <td className="tnum px-4 py-2.5 text-right text-sub">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              value={String(draft.errors ?? '')}
-                              onChange={(e) => setDraft({ ...draft, errors: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-14 text-right')}
-                              aria-label="Errors"
-                            />
-                          ) : (
-                            r.errors
-                          )}
-                        </td>
-                        <td className="tnum px-4 py-2.5 text-right text-sub">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={1}
-                              value={String(draft.duration ?? '')}
-                              onChange={(e) => setDraft({ ...draft, duration: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-16 text-right')}
-                              aria-label="Duration seconds"
-                            />
-                          ) : (
-                            formatDuration(r.duration)
-                          )}
+                          {formatDuration(r.duration)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                          <RowActions
-                            isEditing={isEditing}
-                            saving={saving}
-                            onEdit={() => startEdit(row)}
-                            onSave={() => void saveEdit(row)}
-                            onCancel={cancelEdit}
-                            onDelete={() => void handleDeleteOrReset(row)}
-                            deleteLabel="Delete result"
-                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteOrReset(row)}
+                            className="rounded-md p-1.5 text-sub transition-colors hover:bg-error/15 hover:text-error"
+                            aria-label="Delete test result"
+                            title="Delete record"
+                          >
+                            <Trash2 size={13} />
+                          </button>
                         </td>
                       </tr>
                     )
@@ -929,96 +797,38 @@ export default function DataManagerTab() {
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => handleToggleFavorite(row)}
+                              onClick={() => void handleToggleFavorite(row)}
                               className={cn(
                                 'rounded p-0.5 transition-colors',
-                                g.score.isFavorite
-                                  ? 'text-accent'
-                                  : 'text-faint hover:text-sub'
+                                g.score.isFavorite ? 'text-accent' : 'text-faint hover:text-sub'
                               )}
                               aria-label={`Toggle favorite for ${g.title}`}
                             >
-                              <Star
-                                size={13}
-                                fill={g.score.isFavorite ? 'currentColor' : 'none'}
-                              />
+                              <Star size={13} fill={g.score.isFavorite ? 'currentColor' : 'none'} />
                             </button>
                             <span className="font-medium text-text">{g.title}</span>
-                            <span className="text-[10px] text-faint">{g.category}</span>
+                            <span className="text-[10px] text-faint">· {g.category}</span>
                           </div>
                         </td>
                         <td className="tnum px-4 py-2.5 text-right font-semibold text-accent">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              value={String(draft.bestScore ?? '')}
-                              onChange={(e) => setDraft({ ...draft, bestScore: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-20 text-right')}
-                              aria-label="Best score"
-                            />
-                          ) : (
-                            g.score.bestScore.toLocaleString()
-                          )}
+                          {g.score.bestScore.toLocaleString()}
                         </td>
+                        <td className="tnum px-4 py-2.5 text-right text-sub">{g.score.bestWpm}</td>
                         <td className="tnum px-4 py-2.5 text-right text-sub">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              max={500}
-                              value={String(draft.bestWpm ?? '')}
-                              onChange={(e) => setDraft({ ...draft, bestWpm: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-16 text-right')}
-                              aria-label="Best WPM"
-                            />
-                          ) : (
-                            g.score.bestWpm
-                          )}
+                          {g.score.bestCombo}×
                         </td>
-                        <td className="tnum px-4 py-2.5 text-right text-sub">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              value={String(draft.bestCombo ?? '')}
-                              onChange={(e) => setDraft({ ...draft, bestCombo: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-16 text-right')}
-                              aria-label="Best combo"
-                            />
-                          ) : (
-                            `${g.score.bestCombo}×`
-                          )}
-                        </td>
-                        <td className="tnum px-4 py-2.5 text-right text-sub">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              value={String(draft.plays ?? '')}
-                              onChange={(e) => setDraft({ ...draft, plays: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-14 text-right')}
-                              aria-label="Plays"
-                            />
-                          ) : (
-                            g.score.plays
-                          )}
-                        </td>
+                        <td className="tnum px-4 py-2.5 text-right text-sub">{g.score.plays}</td>
                         <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                          <RowActions
-                            isEditing={isEditing}
-                            saving={saving}
-                            onEdit={() => startEdit(row)}
-                            onSave={() => void saveEdit(row)}
-                            onCancel={cancelEdit}
-                            onDelete={() => void handleDeleteOrReset(row)}
-                            deleteLabel={`Reset ${g.title} score`}
-                            isReset
-                          />
+                          <button
+                            type="button"
+                            disabled={g.score.plays === 0 && g.score.bestScore === 0}
+                            onClick={() => void handleDeleteOrReset(row)}
+                            className="rounded-md p-1.5 text-sub transition-colors hover:bg-error/15 hover:text-error disabled:opacity-30"
+                            aria-label={`Reset ${g.title} score`}
+                            title="Reset game score"
+                          >
+                            <RotateCcw size={13} />
+                          </button>
                         </td>
                       </tr>
                     )
@@ -1036,92 +846,37 @@ export default function DataManagerTab() {
                           <span className="tnum font-semibold text-text">Lv.{lv.level}</span>{' '}
                           <span className="text-sub">{def.name}</span>
                           <span className="ml-2 text-[10px] text-faint">
-                            target {def.targetWpm} wpm
+                            · target {def.targetWpm} wpm
                           </span>
                         </td>
                         <td className="px-4 py-2.5">
-                          {isEditing ? (
-                            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-text">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(draft.completed)}
-                                onChange={(e) => setDraft({ ...draft, completed: e.target.checked })}
-                                className="accent-[var(--c-accent)]"
-                              />
-                              Completed
-                            </label>
-                          ) : (
-                            <span
-                              className={cn(
-                                'text-[11px] font-medium',
-                                lv.completed_at ? 'text-accent' : 'text-faint'
-                              )}
-                            >
-                              {lv.completed_at ? 'Cleared' : 'Pending'}
-                            </span>
-                          )}
+                          <span
+                            className={cn(
+                              'text-[11px] font-medium',
+                              lv.completed_at ? 'text-accent' : 'text-faint'
+                            )}
+                          >
+                            {lv.completed_at ? 'Cleared' : 'Pending'}
+                          </span>
                         </td>
                         <td className="tnum px-4 py-2.5 text-right font-semibold text-text">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              max={500}
-                              value={String(draft.best_wpm ?? '')}
-                              onChange={(e) => setDraft({ ...draft, best_wpm: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-16 text-right')}
-                              aria-label="Best WPM"
-                            />
-                          ) : (
-                            Math.round(lv.best_wpm)
-                          )}
+                          {Math.round(lv.best_wpm)}
                         </td>
                         <td className="tnum px-4 py-2.5 text-right text-sub">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              max={100}
-                              step="0.1"
-                              value={String(draft.best_accuracy ?? '')}
-                              onChange={(e) =>
-                                setDraft({ ...draft, best_accuracy: e.target.value })
-                              }
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-16 text-right')}
-                              aria-label="Best accuracy"
-                            />
-                          ) : (
-                            `${lv.best_accuracy.toFixed(1)}%`
-                          )}
+                          {lv.best_accuracy.toFixed(1)}%
                         </td>
-                        <td className="tnum px-4 py-2.5 text-right text-sub">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              value={String(draft.attempts ?? '')}
-                              onChange={(e) => setDraft({ ...draft, attempts: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'ml-auto w-14 text-right')}
-                              aria-label="Attempts"
-                            />
-                          ) : (
-                            lv.attempts
-                          )}
-                        </td>
+                        <td className="tnum px-4 py-2.5 text-right text-sub">{lv.attempts}</td>
                         <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                          <RowActions
-                            isEditing={isEditing}
-                            saving={saving}
-                            onEdit={() => startEdit(row)}
-                            onSave={() => void saveEdit(row)}
-                            onCancel={cancelEdit}
-                            onDelete={() => void handleDeleteOrReset(row)}
-                            deleteLabel={`Reset level ${lv.level}`}
-                            isReset
-                          />
+                          <button
+                            type="button"
+                            disabled={lv.attempts === 0 && !lv.completed_at}
+                            onClick={() => void handleDeleteOrReset(row)}
+                            className="rounded-md p-1.5 text-sub transition-colors hover:bg-error/15 hover:text-error disabled:opacity-30"
+                            aria-label={`Reset level ${lv.level}`}
+                            title="Reset level progress"
+                          >
+                            <RotateCcw size={13} />
+                          </button>
                         </td>
                       </tr>
                     )
@@ -1129,6 +884,7 @@ export default function DataManagerTab() {
 
                   if (row.kind === 'words') {
                     const w = row.data
+                    const isEditing = editingKey === rowKey
                     return (
                       <tr
                         key={rowKey}
@@ -1138,11 +894,11 @@ export default function DataManagerTab() {
                           {isEditing ? (
                             <input
                               type="text"
-                              value={String(draft.word ?? '')}
-                              onChange={(e) => setDraft({ ...draft, word: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
-                              className={cn(inputCls, 'w-40 font-mono')}
-                              aria-label="Word"
+                              value={draftWord}
+                              onChange={(e) => setDraftWord(e.target.value)}
+                              onKeyDown={(e) => handleWordKeyDown(e, row)}
+                              className={cn(inputCls, 'w-44 font-mono')}
+                              aria-label="Practice word"
                             />
                           ) : (
                             w.word
@@ -1153,11 +909,11 @@ export default function DataManagerTab() {
                             <input
                               type="number"
                               min={1}
-                              value={String(draft.misses ?? '')}
-                              onChange={(e) => setDraft({ ...draft, misses: e.target.value })}
-                              onKeyDown={(e) => handleEditKeyDown(e, row)}
+                              value={draftMisses}
+                              onChange={(e) => setDraftMisses(e.target.value)}
+                              onKeyDown={(e) => handleWordKeyDown(e, row)}
                               className={cn(inputCls, 'ml-auto w-16 text-right')}
-                              aria-label="Misses"
+                              aria-label="Miss count"
                             />
                           ) : (
                             w.misses
@@ -1167,15 +923,51 @@ export default function DataManagerTab() {
                           {timeAgo(w.last_missed_at)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                          <RowActions
-                            isEditing={isEditing}
-                            saving={saving}
-                            onEdit={() => startEdit(row)}
-                            onSave={() => void saveEdit(row)}
-                            onCancel={cancelEdit}
-                            onDelete={() => void handleDeleteOrReset(row)}
-                            deleteLabel={`Delete word ${w.word}`}
-                          />
+                          {isEditing ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => void saveEditWord(row)}
+                                className="rounded-md bg-accent-soft p-1.5 text-accent transition-colors hover:bg-accent hover:text-bg"
+                                aria-label="Save word"
+                                title="Save (Enter)"
+                              >
+                                <Check size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={cancelEdit}
+                                className="rounded-md p-1.5 text-sub transition-colors hover:bg-elevated hover:text-text"
+                                aria-label="Cancel edit"
+                                title="Cancel (Esc)"
+                              >
+                                <X size={13} />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => startEditWord(row)}
+                                className="rounded-md p-1.5 text-sub transition-colors hover:bg-elevated hover:text-accent"
+                                aria-label={`Edit ${w.word}`}
+                                title="Edit word"
+                              >
+                                <Pencil size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteOrReset(row)}
+                                className="rounded-md p-1.5 text-sub transition-colors hover:bg-error/15 hover:text-error"
+                                aria-label={`Delete ${w.word}`}
+                                title="Delete word"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     )
@@ -1193,48 +985,24 @@ export default function DataManagerTab() {
                         </span>
                       </td>
                       <td className="tnum px-4 py-2.5 text-right text-text">
-                        {isEditing ? (
-                          <input
-                            type="number"
-                            min={0}
-                            value={String(draft.hits ?? '')}
-                            onChange={(e) => setDraft({ ...draft, hits: e.target.value })}
-                            onKeyDown={(e) => handleEditKeyDown(e, row)}
-                            className={cn(inputCls, 'ml-auto w-16 text-right')}
-                            aria-label="Hits"
-                          />
-                        ) : (
-                          k.hits.toLocaleString()
-                        )}
+                        {k.hits.toLocaleString()}
                       </td>
                       <td className="tnum px-4 py-2.5 text-right text-error">
-                        {isEditing ? (
-                          <input
-                            type="number"
-                            min={0}
-                            value={String(draft.misses ?? '')}
-                            onChange={(e) => setDraft({ ...draft, misses: e.target.value })}
-                            onKeyDown={(e) => handleEditKeyDown(e, row)}
-                            className={cn(inputCls, 'ml-auto w-16 text-right')}
-                            aria-label="Misses"
-                          />
-                        ) : (
-                          k.misses.toLocaleString()
-                        )}
+                        {k.misses.toLocaleString()}
                       </td>
                       <td className="tnum px-4 py-2.5 text-right font-semibold text-accent">
                         {k.accuracy.toFixed(1)}%
                       </td>
                       <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                        <RowActions
-                          isEditing={isEditing}
-                          saving={saving}
-                          onEdit={() => startEdit(row)}
-                          onSave={() => void saveEdit(row)}
-                          onCancel={cancelEdit}
-                          onDelete={() => void handleDeleteOrReset(row)}
-                          deleteLabel={`Delete key ${k.key}`}
-                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteOrReset(row)}
+                          className="rounded-md p-1.5 text-sub transition-colors hover:bg-error/15 hover:text-error"
+                          aria-label={`Clear key ${k.key} stats`}
+                          title="Reset key telemetry"
+                        >
+                          <Trash2 size={13} />
+                        </button>
                       </td>
                     </tr>
                   )
@@ -1256,7 +1024,7 @@ export default function DataManagerTab() {
               <p className="text-xs text-sub">
                 {normalizedQuery
                   ? 'Try clearing your search filter.'
-                  : 'Play a game or complete a typing session to populate local records.'}
+                  : 'Complete a typing session or game run to record verified stats.'}
               </p>
             </div>
           )}
@@ -1273,76 +1041,6 @@ export default function DataManagerTab() {
           />
         </div>
       </div>
-    </div>
-  )
-}
-
-function RowActions({
-  isEditing,
-  saving,
-  onEdit,
-  onSave,
-  onCancel,
-  onDelete,
-  deleteLabel,
-  isReset = false
-}: {
-  isEditing: boolean
-  saving: boolean
-  onEdit: () => void
-  onSave: () => void
-  onCancel: () => void
-  onDelete: () => void
-  deleteLabel: string
-  isReset?: boolean
-}) {
-  if (isEditing) {
-    return (
-      <div className="inline-flex items-center gap-1">
-        <button
-          type="button"
-          disabled={saving}
-          onClick={onSave}
-          className="rounded-md bg-accent-soft p-1.5 text-accent transition-colors hover:bg-accent hover:text-bg"
-          aria-label="Save changes"
-          title="Save (Enter)"
-        >
-          <Check size={13} />
-        </button>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={onCancel}
-          className="rounded-md p-1.5 text-sub transition-colors hover:bg-elevated hover:text-text"
-          aria-label="Cancel editing"
-          title="Cancel (Esc)"
-        >
-          <X size={13} />
-        </button>
-      </div>
-    )
-  }
-
-  return (
-    <div className="inline-flex items-center gap-1">
-      <button
-        type="button"
-        onClick={onEdit}
-        className="rounded-md p-1.5 text-sub transition-colors hover:bg-elevated hover:text-accent"
-        aria-label="Edit record"
-        title="Edit"
-      >
-        <Pencil size={13} />
-      </button>
-      <button
-        type="button"
-        onClick={onDelete}
-        className="rounded-md p-1.5 text-sub transition-colors hover:bg-error/15 hover:text-error"
-        aria-label={deleteLabel}
-        title={isReset ? 'Reset' : 'Delete'}
-      >
-        {isReset ? <RotateCcw size={13} /> : <Trash2 size={13} />}
-      </button>
     </div>
   )
 }

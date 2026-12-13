@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   Flame,
+  GraduationCap,
   Heart,
   Pause,
   Play,
@@ -19,7 +20,7 @@ import {
   Volume2,
   VolumeX
 } from 'lucide-react'
-import type { GameEngineController, GameMeta } from '../../engine'
+import { TRAINING_PACKS, type GameEngineController, type GameMeta } from '../../engine'
 import { cn } from '../../lib/utils'
 
 interface GameShellProps {
@@ -41,12 +42,17 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
     soundEnabled,
     toggleSound,
     toggleFavorite,
+    trainingPack,
+    setTrainingPack,
     activeRequirement,
     levelUnlock,
     start,
     togglePause,
     restart
   } = engine
+
+  const activePackMeta =
+    TRAINING_PACKS.find((pack) => pack.id === trainingPack) ?? TRAINING_PACKS[0]
 
   const [damageFlash, setDamageFlash] = useState(false)
   const [banner, setBanner] = useState<string | null>(null)
@@ -270,6 +276,38 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
                 ))}
               </ul>
 
+              {/* Educational Vocabulary / Curriculum Pack Selector */}
+              <div className="mt-3 rounded-xl border border-line/55 bg-elevated/25 p-3 text-left">
+                <div className="mb-2 flex items-center justify-between text-[10px]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em] text-sub">
+                    <GraduationCap size={12} className="text-accent" /> Training Pack
+                  </span>
+                  <span className="text-[10px] text-faint">{activePackMeta.label}</span>
+                </div>
+                <div className="grid grid-cols-5 gap-1">
+                  {TRAINING_PACKS.map((pack) => {
+                    const active = pack.id === trainingPack
+                    return (
+                      <button
+                        key={pack.id}
+                        type="button"
+                        onClick={() => setTrainingPack(pack.id)}
+                        title={pack.description}
+                        className={cn(
+                          'whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[10px] font-medium transition-colors',
+                          active
+                            ? 'bg-accent text-bg font-semibold'
+                            : 'bg-bg/50 text-sub hover:bg-elevated hover:text-text'
+                        )}
+                      >
+                        {pack.shortLabel}
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="mt-1.5 text-[10px] text-faint">{activePackMeta.description}</p>
+              </div>
+
               {/* Profile avatar level unlock goal */}
               <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-accent/25 bg-accent-soft/60 px-3 py-2 text-left text-[10px]">
                 <span className="inline-flex items-center gap-1.5 font-medium text-accent">
@@ -400,6 +438,21 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
                     </div>
                   </div>
                 ))}
+              </div>
+
+              {/* Educational coaching takeaway */}
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line/45 bg-elevated/25 px-3 py-2 text-[11px] text-sub">
+                <span className="inline-flex items-center gap-1.5">
+                  <GraduationCap size={13} className="text-accent" />
+                  <span>{activePackMeta.label} pack</span>
+                </span>
+                <span className="tnum text-[10px] text-faint">
+                  {metrics.accuracy >= 96
+                    ? 'Precision mastery — push speed next run'
+                    : metrics.accuracy >= 90
+                      ? 'Steady pace — focus on clean first keystrokes'
+                      : 'Slow down 10% to lock in muscle memory'}
+                </span>
               </div>
 
               <div className="mt-5 flex gap-2">

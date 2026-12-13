@@ -1,70 +1,204 @@
 /**
- * Terminal Breacher — Developer CLI & short command-line typing game.
- * Type real, clean developer commands (Git, SQL, Cargo, Node, Shell) to bring
- * cluster nodes online while a live log stream scrolls in a subtle terminal.
+ * Terminal Breacher — Educational DevOps & CLI Command Simulator.
+ * Teaches real Git, Docker, SQL, and Linux/Node production commands with
+ * clear plain-English explanations, realistic stdout output, and live cluster
+ * node recovery as you type under pressure.
  */
 
 import { useCallback, useRef, useState } from 'react'
-import { CheckCircle2, Terminal } from 'lucide-react'
+import { BookOpen, CheckCircle2, Server, Terminal } from 'lucide-react'
 import { useGameEngine, type GameEngineActions } from '../../../engine'
 import { cn } from '../../../lib/utils'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
+type CommandTrack = 'all' | 'git' | 'docker' | 'sql' | 'shell'
+
+interface DevCommand {
+  track: Exclude<CommandTrack, 'all'>
+  cmd: string
+  lesson: string
+  stdout: string
+}
+
 interface LogEntry {
   id: number
   command: string
-  status: string
+  stdout: string
+  track: string
 }
 
-const DEV_COMMANDS = [
-  'git status --short',
-  'npm run typecheck',
-  'cargo test --release',
-  'select id from users',
-  'git commit -m fix',
-  'docker compose up',
-  'git pull --rebase',
-  'sqlite3 app.db vacuum',
-  'vite build --minify',
-  'git log --oneline',
-  'pnpm install --frozen',
-  'cargo clippy --all',
-  'git diff --staged',
-  'node scripts/test.mjs',
-  'update scores set ok',
-  'git push origin main',
-  'rm -rf dist cache',
-  'tsc --noemit --watch'
+const DEV_COMMANDS: DevCommand[] = [
+  {
+    track: 'git',
+    cmd: 'git status --short',
+    lesson: 'Inspect modified and staged files in a compact one-line format',
+    stdout: 'M src/server.ts  ?? migrations/004.sql'
+  },
+  {
+    track: 'git',
+    cmd: 'git pull --rebase',
+    lesson: 'Replays your local commits cleanly on top of upstream changes',
+    stdout: 'Successfully rebased and updated refs/heads/main.'
+  },
+  {
+    track: 'git',
+    cmd: 'git diff --staged',
+    lesson: 'Reviews exact line changes queued for your next commit',
+    stdout: '2 files changed, 18 insertions(+), 4 deletions(-)'
+  },
+  {
+    track: 'git',
+    cmd: 'git log --oneline -n 5',
+    lesson: 'Lists the 5 most recent commits with short hashes',
+    stdout: '01da274 release v2.0.6 · 8b3a11c harden parser'
+  },
+  {
+    track: 'git',
+    cmd: 'git switch -c feat/auth',
+    lesson: 'Creates and switches to a new feature branch immediately',
+    stdout: "Switched to a new branch 'feat/auth'"
+  },
+  {
+    track: 'git',
+    cmd: 'git stash push -m wip',
+    lesson: 'Saves uncommitted work into a labeled temporary stash',
+    stdout: 'Saved working directory and index state On main: wip'
+  },
+  {
+    track: 'docker',
+    cmd: 'docker compose up -d',
+    lesson: 'Starts all services defined in compose.yml in background mode',
+    stdout: 'Container api-1 Started · Container db-1 Healthy'
+  },
+  {
+    track: 'docker',
+    cmd: 'docker ps --format table',
+    lesson: 'Displays running containers in a clean formatted table',
+    stdout: 'api-gateway  Up 4h  0.0.0.0:3000->3000/tcp'
+  },
+  {
+    track: 'docker',
+    cmd: 'docker logs --tail 50 api',
+    lesson: 'Streams the last 50 lines of logs from the api container',
+    stdout: '[info] worker pool healthy · p99 latency 14ms'
+  },
+  {
+    track: 'docker',
+    cmd: 'docker system prune -f',
+    lesson: 'Reclaims disk space from stopped containers and unused layers',
+    stdout: 'Total reclaimed space: 1.42GB'
+  },
+  {
+    track: 'docker',
+    cmd: 'kubectl get pods -A',
+    lesson: 'Lists Kubernetes pods across every namespace in the cluster',
+    stdout: 'prod  web-7f8d9  1/1 Running  0 restarts'
+  },
+  {
+    track: 'sql',
+    cmd: 'select id, email from users',
+    lesson: 'Queries specific columns rather than scanning every field with *',
+    stdout: '124 rows returned in 3.2ms'
+  },
+  {
+    track: 'sql',
+    cmd: 'create index idx_user_id',
+    lesson: 'Adds a B-tree index to accelerate frequent lookup queries',
+    stdout: 'INDEX CREATED · query cost reduced 84%'
+  },
+  {
+    track: 'sql',
+    cmd: 'explain analyze select *',
+    lesson: 'Profiles the real database execution plan and row timing',
+    stdout: 'Index Scan using users_pkey (actual time=0.04..0.11ms)'
+  },
+  {
+    track: 'sql',
+    cmd: 'sqlite3 app.db vacuum',
+    lesson: 'Rebuilds and compacts the SQLite file to reclaim unused pages',
+    stdout: 'Database compacted · 4.1MB -> 2.8MB'
+  },
+  {
+    track: 'sql',
+    cmd: 'begin transaction isolation',
+    lesson: 'Starts an atomic database transaction with explicit isolation',
+    stdout: 'TX #4821 opened · repeatable read active'
+  },
+  {
+    track: 'shell',
+    cmd: 'npm run typecheck',
+    lesson: 'Runs TypeScript static type validation across the workspace',
+    stdout: 'tsc --noEmit exited with 0 errors'
+  },
+  {
+    track: 'shell',
+    cmd: 'cargo test --release',
+    lesson: 'Executes Rust unit and integration tests with optimizations on',
+    stdout: 'test result: ok. 42 passed; 0 failed'
+  },
+  {
+    track: 'shell',
+    cmd: 'curl -I https://api.local',
+    lesson: 'Fetches only HTTP response headers to inspect status & caching',
+    stdout: 'HTTP/2 200 OK · cache-control: max-age=3600'
+  },
+  {
+    track: 'shell',
+    cmd: 'lsof -i :3000',
+    lesson: 'Identifies which local process is listening on TCP port 3000',
+    stdout: 'node  4192  TCP *:3000 (LISTEN)'
+  },
+  {
+    track: 'shell',
+    cmd: 'vite build --minify',
+    lesson: 'Bundles and minifies production assets for fast browser loads',
+    stdout: 'dist/index.html built in 1.18s'
+  }
+]
+
+const TRACKS: { id: CommandTrack; label: string }[] = [
+  { id: 'all', label: 'All DevOps' },
+  { id: 'git', label: 'Git' },
+  { id: 'docker', label: 'Docker & K8s' },
+  { id: 'sql', label: 'SQL' },
+  { id: 'shell', label: 'Node & Shell' }
 ]
 
 export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('code-terminal')
-  const [command, setCommand] = useState('')
+  const [track, setTrack] = useState<CommandTrack>('all')
+  const [activeItem, setActiveItem] = useState<DevCommand | null>(null)
   const [typed, setTyped] = useState(0)
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [timeRatio, setTimeRatio] = useState(1)
   const [missFlash, setMissFlash] = useState(false)
 
-  const cmdRef = useRef('')
+  const trackRef = useRef<CommandTrack>('all')
+  const itemRef = useRef<DevCommand | null>(null)
   const typedRef = useRef(0)
   const cursorRef = useRef(0)
-  const timeLeftRef = useRef(9)
-  const timeTotalRef = useRef(9)
+  const timeLeftRef = useRef(10)
+  const timeTotalRef = useRef(10)
   const logIdRef = useRef(1)
 
   const loadCommand = useCallback((actions: GameEngineActions) => {
     const level = actions.getMetrics().level
-    const next = DEV_COMMANDS[cursorRef.current % DEV_COMMANDS.length]
+    const pool =
+      trackRef.current === 'all'
+        ? DEV_COMMANDS
+        : DEV_COMMANDS.filter((item) => item.track === trackRef.current)
+    const next = pool[cursorRef.current % pool.length] ?? DEV_COMMANDS[0]
     cursorRef.current += 1
-    const duration = Math.max(4.5, 9.5 - (level - 1) * 0.35) + Math.max(0, next.length - 16) * 0.16
+    const duration =
+      Math.max(4.8, 10.2 - (level - 1) * 0.32) + Math.max(0, next.cmd.length - 16) * 0.17
 
-    cmdRef.current = next
+    itemRef.current = next
     typedRef.current = 0
     timeLeftRef.current = duration
     timeTotalRef.current = duration
 
-    setCommand(next)
+    setActiveItem(next)
     setTyped(0)
     setTimeRatio(1)
   }, [])
@@ -73,10 +207,10 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
     gameId: 'code-terminal',
     initialLives: 3,
     onReset: () => {
-      cmdRef.current = ''
+      itemRef.current = null
       typedRef.current = 0
       cursorRef.current = Math.floor(Math.random() * DEV_COMMANDS.length)
-      setCommand('')
+      setActiveItem(null)
       setTyped(0)
       setLogs([])
       setTimeRatio(1)
@@ -84,7 +218,7 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
     },
     onStart: (actions) => loadCommand(actions),
     onTick: (dt, actions) => {
-      if (!cmdRef.current) return
+      if (!itemRef.current) return
       timeLeftRef.current = Math.max(0, timeLeftRef.current - dt)
       setTimeRatio(timeLeftRef.current / Math.max(0.1, timeTotalRef.current))
       if (timeLeftRef.current <= 0) {
@@ -93,10 +227,10 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
       }
     },
     onKey: (char, actions) => {
-      const current = cmdRef.current
+      const current = itemRef.current
       if (!current) return
 
-      if (char !== current[typedRef.current]) {
+      if (char !== current.cmd[typedRef.current]) {
         actions.registerMiss()
         setMissFlash(true)
         window.setTimeout(() => setMissFlash(false), 180)
@@ -108,12 +242,17 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
       typedRef.current = nextTyped
       setTyped(nextTyped)
 
-      if (nextTyped >= current.length) {
+      if (nextTyped >= current.cmd.length) {
         const ratio = timeLeftRef.current / Math.max(0.1, timeTotalRef.current)
-        actions.completeWord(current, Math.round(18 + ratio * 25))
+        actions.completeWord(current.cmd, Math.round(20 + ratio * 28))
         setLogs((prev) => [
-          ...prev.slice(-5),
-          { id: logIdRef.current++, command: current, status: `ok (${Math.round(ratio * 100)}%)` }
+          ...prev.slice(-4),
+          {
+            id: logIdRef.current++,
+            command: current.cmd,
+            stdout: current.stdout,
+            track: current.track.toUpperCase()
+          }
         ])
         loadCommand(actions)
       }
@@ -121,78 +260,130 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
   })
 
   const nodesOnline = engine.metrics.wordsCleared % 8
+  const command = activeItem?.cmd ?? ''
+  const clusterHealth = Math.min(100, Math.round(((nodesOnline + 1) / 8) * 100))
+
+  const handleTrackSwitch = (nextTrack: CommandTrack) => {
+    trackRef.current = nextTrack
+    setTrack(nextTrack)
+    if (engine.status === 'playing') {
+      engine.restart()
+    }
+  }
 
   return (
     <GameShell
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Execute clean developer CLI commands before the timeout expires"
+      footerHint="Learn real Git, Docker, SQL, and Linux production commands as you recover cluster nodes"
     >
-      <div className="flex min-h-0 flex-1 flex-col justify-between p-5 sm:p-8">
-        {/* Top Cluster Node Strip */}
+      <div className="flex min-h-0 flex-1 flex-col justify-between p-4 sm:p-7">
+        {/* Top Cluster Telemetry + Track Selector */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/65 bg-elevated/35 px-4 py-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-sub">
-            <Terminal size={14} className="text-accent" />
-            <span>Cluster pipeline · Wave {engine.metrics.level}</span>
+          <div className="flex items-center gap-2.5 text-xs">
+            <Server size={14} className="text-accent" />
+            <span className="font-semibold text-text">Production Cluster</span>
+            <span className="text-faint">·</span>
+            <span className="tnum text-sub">
+              Wave {engine.metrics.level} · {clusterHealth}% online
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
-            {Array.from({ length: 8 }).map((_, idx) => (
-              <span
-                key={idx}
-                className={cn(
-                  'h-2.5 w-6 rounded-full transition-colors duration-200',
-                  idx < nodesOnline ? 'bg-accent' : 'bg-line/70'
-                )}
-              />
-            ))}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1">
+              {TRACKS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleTrackSwitch(item.id)}
+                  className={cn(
+                    'whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-medium transition-colors',
+                    track === item.id
+                      ? 'bg-accent-soft text-accent'
+                      : 'text-sub hover:bg-bg/50 hover:text-text'
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="hidden items-center gap-1 sm:flex" aria-label={`${nodesOnline} of 8 nodes online`}>
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className={cn(
+                    'h-2.5 w-4 rounded-sm transition-colors duration-200',
+                    idx < nodesOnline ? 'bg-accent' : 'bg-line/70'
+                  )}
+                />
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Recent Executed Command Log */}
-        <div className="my-4 flex flex-1 flex-col justify-end space-y-1.5 overflow-hidden font-mono text-xs">
+        {/* Executed Command + Realistic Stdout Log */}
+        <div className="my-4 flex flex-1 flex-col justify-end space-y-2 overflow-hidden font-mono text-xs">
           {logs.map((entry) => (
             <div
               key={entry.id}
-              className="flex items-center justify-between gap-4 rounded-lg border border-line/40 bg-bg/50 px-3.5 py-2 text-sub"
+              className="rounded-lg border border-line/45 bg-bg/55 px-3.5 py-2"
             >
-              <span className="truncate">
-                <span className="mr-2 text-accent">$</span>
-                {entry.command}
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-accent">
-                <CheckCircle2 size={11} /> {entry.status}
-              </span>
+              <div className="flex items-center justify-between gap-4 text-text">
+                <span className="truncate">
+                  <span className="mr-2 text-accent">$</span>
+                  {entry.command}
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-accent">
+                  <CheckCircle2 size={11} /> {entry.track}
+                </span>
+              </div>
+              <div className="mt-0.5 truncate pl-4 text-[11px] text-faint">{entry.stdout}</div>
             </div>
           ))}
         </div>
 
-        {/* Active Command Prompt */}
-        <div
-          className={cn(
-            'rounded-2xl border p-5 font-mono transition-colors',
-            missFlash
-              ? 'border-error/70 bg-error/10'
-              : 'border-line/75 bg-bg/75 shadow-[0_10px_28px_-14px_var(--c-shadow)]'
-          )}
-        >
-          <div className="flex items-center gap-3 text-xl font-medium tracking-wide sm:text-2xl">
-            <span className="select-none text-accent">$</span>
-            <div className="min-w-0 flex-1 break-all">
-              <span className="text-accent">{command.slice(0, typed)}</span>
-              <span className="border-b-2 border-accent text-text">{command[typed] ?? ''}</span>
-              <span className="text-sub/65">{command.slice(typed + 1)}</span>
+        {/* Educational Lesson Strip + Active CLI Prompt */}
+        <div className="flex flex-col gap-2.5">
+          {activeItem && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-accent/25 bg-accent-soft/45 px-4 py-2 text-xs">
+              <span className="flex items-center gap-2 text-text">
+                <BookOpen size={13} className="shrink-0 text-accent" />
+                <span>{activeItem.lesson}</span>
+              </span>
+              <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
+                {activeItem.track}
+              </span>
             </div>
-          </div>
+          )}
 
-          <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
-            <div
-              className={cn(
-                'h-full rounded-full transition-colors',
-                timeRatio < 0.25 ? 'bg-error' : 'bg-accent'
-              )}
-              style={{ width: `${Math.max(0, Math.min(100, timeRatio * 100))}%` }}
-            />
+          <div
+            className={cn(
+              'rounded-2xl border p-5 font-mono transition-colors',
+              missFlash
+                ? 'border-error/70 bg-error/10'
+                : 'border-line/75 bg-bg/80 shadow-[0_10px_28px_-14px_var(--c-shadow)]'
+            )}
+          >
+            <div className="flex items-center gap-3 text-lg font-medium tracking-wide sm:text-2xl">
+              <Terminal size={18} className="shrink-0 text-accent" />
+              <div className="min-w-0 flex-1 break-all">
+                <span className="text-accent">{command.slice(0, typed)}</span>
+                <span className="border-b-2 border-accent text-text">{command[typed] ?? ''}</span>
+                <span className="text-sub/65">{command.slice(typed + 1)}</span>
+              </div>
+            </div>
+
+            <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
+              <div
+                className={cn(
+                  'h-full rounded-full transition-colors',
+                  timeRatio < 0.25 ? 'bg-error' : 'bg-accent'
+                )}
+                style={{ width: `${Math.max(0, Math.min(100, timeRatio * 100))}%` }}
+              />
+            </div>
           </div>
         </div>
       </div>

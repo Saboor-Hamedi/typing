@@ -3,6 +3,7 @@ import { AlertCircle, Inbox, Loader2, RotateCw, Trash2 } from 'lucide-react'
 import { useGlobalErrors } from '../../context/ErrorContext'
 import { useInfiniteScroll } from '../../hooks/useInfiniteScroll'
 import { clearHistory, deleteResult, getHistoryPage, getStats } from '../../lib/api'
+import { subscribeDataChange } from '../../lib/dataBus'
 import type { HistoryStats, TestResult } from '../../types'
 import { formatDuration, timeAgo } from '../../lib/utils'
 import InfiniteScrollFooter from '../ui/InfiniteScrollFooter'
@@ -91,6 +92,12 @@ export default function HistoryView() {
     setConfirmClear(false)
     await Promise.all([refreshList(), loadStats()])
   }, [refreshList, loadStats])
+
+  useEffect(() => {
+    return subscribeDataChange(['results'], () => {
+      void loadStats()
+    })
+  }, [loadStats])
 
   const trend = useMemo(
     () =>

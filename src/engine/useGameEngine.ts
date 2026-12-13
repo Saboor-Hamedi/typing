@@ -38,7 +38,13 @@ import type {
   GameStatus,
   LevelUnlockOutcome
 } from './types'
-import { createWordDispenser, type WordPickOptions } from './wordPool'
+import {
+  createWordDispenser,
+  getActiveTrainingPack,
+  setActiveTrainingPack,
+  type TrainingPackId,
+  type WordPickOptions
+} from './wordPool'
 
 const PRINTABLE_RE = /^[\x20-\x7E]$/
 
@@ -73,6 +79,8 @@ export interface GameEngineController {
   soundEnabled: boolean
   toggleSound: () => void
   toggleFavorite: () => void
+  trainingPack: TrainingPackId
+  setTrainingPack: (pack: TrainingPackId) => void
   activeRequirement: ArcadeLevelRequirement
   levelUnlock: LevelUnlockOutcome | null
   start: () => void
@@ -111,6 +119,9 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
   const [isNewBest, setIsNewBest] = useState(false)
   const [levelUnlock, setLevelUnlock] = useState<LevelUnlockOutcome | null>(null)
   const [lastEvent, setLastEvent] = useState<GameFeedbackEvent | null>(null)
+  const [trainingPack, setTrainingPackState] = useState<TrainingPackId>(() =>
+    getActiveTrainingPack()
+  )
   const eventIdRef = useRef(1)
 
   const statusRef = useRef<GameStatus>('idle')
@@ -140,11 +151,16 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     profile: settings.soundProfile
   }
 
-  const dispenserRef = useRef(createWordDispenser(settings.difficulty))
+  const dispenserRef = useRef(createWordDispenser(settings.difficulty, trainingPack))
 
   useEffect(() => {
-    dispenserRef.current = createWordDispenser(settings.difficulty)
-  }, [settings.difficulty])
+    dispenserRef.current = createWordDispenser(settings.difficulty, trainingPack)
+  }, [settings.difficulty, trainingPack])
+
+  const setTrainingPack = useCallback((pack: TrainingPackId) => {
+    setActiveTrainingPack(pack)
+    setTrainingPackState(pack)
+  }, [])
 
   useEffect(() => {
     setHighScore(getGameHighScore(gameId))
@@ -434,6 +450,8 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     soundEnabled: settings.sound,
     toggleSound,
     toggleFavorite,
+    trainingPack,
+    setTrainingPack,
     activeRequirement,
     levelUnlock,
     start,

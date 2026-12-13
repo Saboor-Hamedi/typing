@@ -4,6 +4,7 @@
  */
 
 import { isTauri } from '../lib/api'
+import { emitDataChange } from '../lib/dataBus'
 import type { GameHighScore, GameId, GameMetrics } from './types'
 
 const STORAGE_KEY = 'tz.gameScores.v1'
@@ -63,6 +64,7 @@ function defaultStore(): Record<GameId, GameHighScore> {
 function writeCache(store: Record<GameId, GameHighScore>): void {
   try {
     globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(store))
+    emitDataChange('games')
   } catch {
     // ignore storage failures
   }
@@ -181,6 +183,7 @@ export function resetGameScore(gameId: GameId): GameHighScore {
 export function clearGameScores(): void {
   try {
     globalThis.localStorage?.removeItem(STORAGE_KEY)
+    emitDataChange('games')
   } catch {
     // ignore storage failures
   }

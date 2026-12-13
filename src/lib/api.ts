@@ -12,6 +12,7 @@ import type {
   MissedWordRecord
 } from '../types'
 import { emitIssue } from './issueBus.ts'
+import { emitDataChange } from './dataBus.ts'
 import { LEVELS, LEVEL_COUNT, getLevel } from './levels.ts'
 
 /**
@@ -248,6 +249,7 @@ export async function saveResult(payload: SaveResultPayload): Promise<TestResult
     is_personal_best: isPersonalBest
   }
   writeLocalResults([record, ...results].slice(0, 500))
+  emitDataChange('results')
   return record
 }
 
@@ -366,12 +368,14 @@ export async function deleteResult(id: number): Promise<void> {
     }
   }
   writeLocalResults(readLocalResults().filter((r) => r.id !== id))
+  emitDataChange('results')
 }
 
 export async function clearHistory(): Promise<void> {
   if (isTauri()) {
     try {
       await invokeCommand<void>('clear_history')
+      emitDataChange('results')
       return
     } catch (error) {
       reportInvokeFailure('Failed to clear history', error)
@@ -379,6 +383,7 @@ export async function clearHistory(): Promise<void> {
     }
   }
   writeLocalResults([])
+  emitDataChange('results')
 }
 
 export async function getStats(): Promise<HistoryStats> {
@@ -506,6 +511,7 @@ export async function saveLevelAttempt(attempt: LevelAttempt): Promise<LevelReco
   }
   saved[String(level)] = next
   localStorage.setItem(LS_LEVELS, JSON.stringify(saved))
+  emitDataChange('levels')
   return next
 }
 
@@ -559,11 +565,13 @@ export async function resetLevelRecord(level: number): Promise<LevelRecord> {
   const saved = readLocalLevels()
   delete saved[String(num)]
   localStorage.setItem(LS_LEVELS, JSON.stringify(saved))
+  emitDataChange('levels')
   return emptyLevel(num)
 }
 
 export async function resetAllLevels(): Promise<void> {
   localStorage.removeItem(LS_LEVELS)
+  emitDataChange('levels')
 }
 
 export async function getSetting(key: string): Promise<string | null> {
@@ -676,6 +684,7 @@ export async function recordKeyStats(entries: KeyStatDelta[]): Promise<void> {
     }
   }
   localStorage.setItem(LS_KEY_STATS, JSON.stringify(map))
+  emitDataChange('keys')
 }
 
 export async function getKeyStats(): Promise<KeyStatRecord[]> {
@@ -731,6 +740,7 @@ export async function clearKeyStats(): Promise<void> {
     }
   }
   localStorage.removeItem(LS_KEY_STATS)
+  emitDataChange('keys')
 }
 
 export async function updateKeyStat(
@@ -745,10 +755,12 @@ export async function updateKeyStat(
   if (hits + misses === 0) {
     delete map[cleanKey]
     localStorage.setItem(LS_KEY_STATS, JSON.stringify(map))
+    emitDataChange('keys')
     return null
   }
   map[cleanKey] = { hits, misses }
   localStorage.setItem(LS_KEY_STATS, JSON.stringify(map))
+  emitDataChange('keys')
   const total = hits + misses
   return {
     key: cleanKey,
@@ -764,6 +776,7 @@ export async function deleteKeyStat(key: string): Promise<void> {
   const map = readLocalKeyStats()
   delete map[cleanKey]
   localStorage.setItem(LS_KEY_STATS, JSON.stringify(map))
+  emitDataChange('keys')
 }
 
 /* ── Guided Lesson Progress ─────────────────────────────────────────────────── */
@@ -883,6 +896,7 @@ export async function recordMissedWords(words: string[]): Promise<void> {
     }
   }
   localStorage.setItem(LS_MISSED_WORDS, JSON.stringify(map))
+  emitDataChange('words')
 }
 
 export async function getMissedWords(limit = 30): Promise<MissedWordRecord[]> {
@@ -904,6 +918,7 @@ export async function clearMissedWords(): Promise<void> {
   if (isTauri()) {
     try {
       await invokeCommand<void>('clear_missed_words')
+      emitDataChange('words')
       return
     } catch (error) {
       reportInvokeFailure('Failed to clear missed words', error)
@@ -911,6 +926,7 @@ export async function clearMissedWords(): Promise<void> {
     }
   }
   localStorage.removeItem(LS_MISSED_WORDS)
+  emitDataChange('words')
 }
 
 export async function updateMissedWord(
@@ -934,6 +950,7 @@ export async function updateMissedWord(
   }
   map[nextWord] = updated
   localStorage.setItem(LS_MISSED_WORDS, JSON.stringify(map))
+  emitDataChange('words')
   return updated
 }
 
@@ -943,6 +960,7 @@ export async function deleteMissedWord(word: string): Promise<void> {
   const map = readLocalMissedWords()
   delete map[key]
   localStorage.setItem(LS_MISSED_WORDS, JSON.stringify(map))
+  emitDataChange('words')
 }
 
 /* ── Local Data Backup & Restore ────────────────────────────────────────────── */
@@ -954,7 +972,8 @@ const BACKUP_KEYS = [
   LS_KEY_STATS,
   LS_LESSONS,
   LS_MISSED_WORDS,
-  'tz.gameScores.v1'
+  'tz.gameScores.v1',
+  'tz.profile.v1'
 ] as const
 
 export function exportAllLocalData(): string {
@@ -1001,6 +1020,7 @@ export function importAllLocalData(jsonText: string): { importedKeys: number } {
   if (importedKeys === 0) {
     throw new Error('No recognized TypingZone data found in this backup.')
   }
+  emitDataChange('all')
   return { importedKeys }
 }
 
