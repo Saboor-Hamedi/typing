@@ -7,8 +7,60 @@ import type { GameId, GameMeta } from '../../engine'
 
 export const GAMES: GameMeta[] = [
   {
+    id: 'flame-jumper',
+    title: 'Fire Leap',
+    tagline: 'Jump and double-jump over fire, spikes & drones',
+    description:
+      'High-speed side-scrolling hazard jumper. Leap over roaring fire pits, rolling fireballs, and spikes, or duck beneath flying drones.',
+    rules: [
+      'Press Space, ↑, or W to jump (tap twice mid-air for a double-jump).',
+      'Press ↓ or S to duck under aerial drones or fast-fall.',
+      'Every hazard cleared builds your combo multiplier.'
+    ],
+    accentBadge: 'Action'
+  },
+  {
+    id: 'neon-snake',
+    title: 'Viper',
+    tagline: 'Slither, grow, and hunt glowing fruit',
+    description:
+      'Guide a smooth, slithering viper across the arena with Arrow Keys or WASD. Eat glowing fruit and bonus orbs to grow longer.',
+    rules: [
+      'Use Arrow Keys or WASD to steer across the arena.',
+      'Eat glowing orbs to grow and catch timed crimson bonus cores for +45.',
+      'You have 3 shield lives before game over.'
+    ],
+    accentBadge: 'Arcade'
+  },
+  {
+    id: 'brick-breaker',
+    title: 'Brickstorm',
+    tagline: 'Bounce a plasma ball to shatter endless brick walls',
+    description:
+      'Classic Arkanoid brick breaker controlled with ← / →, A / D, or your mouse. Angle shots off your paddle to smash armored brick waves.',
+    rules: [
+      'Move your paddle with ← / →, A / D, or mouse cursor.',
+      'Hit bricks off the paddle edges to curve sharp angles.',
+      'Clear every brick to trigger the next armored wave.'
+    ],
+    accentBadge: 'Arcade'
+  },
+  {
+    id: 'dodge-storm',
+    title: 'Nova Dodge',
+    tagline: '360° meteor survival & star core hunter',
+    description:
+      'Weave through incoming meteor storms in 360° using Arrow Keys or WASD while hunting golden Star Cores for escalating multipliers.',
+    rules: [
+      'Steer freely in 8 directions with Arrow Keys or WASD.',
+      'Collect golden Star Cores to score and push waves higher.',
+      'Avoid crimson meteors — 3 hull hits end the run.'
+    ],
+    accentBadge: 'Survival'
+  },
+  {
     id: 'raindrops',
-    title: 'Raindrop Typing',
+    title: 'Raindrop',
     tagline: 'Burst animated raindrops before they hit the pool',
     description:
       'Glowing raindrops descend through an animated rainstorm toward a shimmering water pool. Type to burst drops into splash ripples.',
@@ -21,7 +73,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'street-racer',
-    title: 'Turbo Racer',
+    title: 'Apex Racer',
     tagline: 'Type clean short lines at a smooth, steady pace',
     description:
       'Glide down a 3-lane highway typing clean short phrases. Maintain a smooth, consistent rhythm to overtake rival sports cars.',
@@ -34,7 +86,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'cyber-duel',
-    title: 'Shadow Duel',
+    title: 'Shadow Strike',
     tagline: '1v1 animated martial-arts typing arena',
     description:
       'Clash against escalating dojo rivals with animated punches, flying kicks, and split-second parry counters.',
@@ -47,7 +99,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'rooftop-runner',
-    title: 'Rooftop Parkour',
+    title: 'Skyline Parkour',
     tagline: 'Sprint and vault across neon city rooftops',
     description:
       'Run endlessly across a parallax city skyline. Clear each approaching obstacle word to launch smooth vaults with landing dust.',
@@ -60,7 +112,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'sky-tower',
-    title: 'Sky Tower',
+    title: 'Skyscraper',
     tagline: 'Stack an endless skyscraper with a swaying crane',
     description:
       'A swaying crane lowers glowing steel floors above your tower. Type each blueprint word to weld the floor and climb into the clouds.',
@@ -73,7 +125,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'code-terminal',
-    title: 'Terminal Breacher',
+    title: 'Dev Terminal',
     tagline: 'Execute real developer CLI commands at speed',
     description:
       'Type clean Git, SQL, Rust, and Node command lines inside a live terminal to bring cluster nodes online across endless waves.',
@@ -86,7 +138,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'falling-words',
-    title: 'Falling Words',
+    title: 'Wordfall',
     tagline: 'Intercept descending words before impact',
     description:
       'Words drop from above in escalating waves. Type the first letter to lock on, then finish the word before it hits the floor.',
@@ -99,7 +151,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'speed-blitz',
-    title: 'Speed Blitz',
+    title: 'Blitz',
     tagline: 'Outrun a shrinking per-word fuse',
     description:
       'One word at a time against a rapidly draining fuse. Faster clears award speed bonuses and ramp the pace higher.',
@@ -112,7 +164,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'memory-flash',
-    title: 'Memory Flash',
+    title: 'Flashback',
     tagline: 'Read in a flash, type from memory',
     description:
       'Each word flashes on screen briefly before vanishing into masked tiles. Trust your eyes and touch-type it back.',
@@ -125,7 +177,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'core-defense',
-    title: 'Core Defense',
+    title: 'Core Guard',
     tagline: 'Defend the central core from 4 directions',
     description:
       'Words converge inward from North, South, East, and West toward your reactor core. Lock onto the closest threat first.',
@@ -138,7 +190,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'anagram-burst',
-    title: 'Anagram Burst',
+    title: 'Unscramble',
     tagline: 'Unscramble jumbled words against the clock',
     description:
       'A scrambled set of letters appears with a live countdown. Deduce and type the real word — hints reveal letters as you progress.',
@@ -151,7 +203,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'word-chain',
-    title: 'Word Chain',
+    title: 'Linkup',
     tagline: 'Link endless words letter-to-letter',
     description:
       'Every new word begins with the last letter of the word you just cleared. Maintain flow as the chain timer accelerates.',
@@ -164,7 +216,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'track-runner',
-    title: 'Track Runner',
+    title: 'Lane Rush',
     tagline: 'Clear incoming obstacles across 3 speed lanes',
     description:
       'Word barriers race across 3 horizontal tracks from right to left. Clear the closest lane threats before they cross your finish line.',
@@ -177,7 +229,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'boss-raid',
-    title: 'Boss Raid',
+    title: 'Boss Fight',
     tagline: 'Shatter endless bosses with typing combos',
     description:
       'Face escalating typing bosses with heavy HP pools. Every cleared word strikes the boss, while combos trigger critical damage.',
@@ -190,7 +242,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'mirror-mind',
-    title: 'Mirror Mind',
+    title: 'Mirror',
     tagline: 'Decode mirrored reflections at speed',
     description:
       'Words appear reversed in a mirror chamber. Read right-to-left and type the true word forward before the reflection fades.',
@@ -203,7 +255,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'pulse-cadence',
-    title: 'Pulse Cadence',
+    title: 'Beat Pulse',
     tagline: 'Finish words in sync with the beat ring',
     description:
       'A rhythmic pulse ring expands and contracts around the stage. Clear words inside the sweet-spot beat window for Perfect bonuses.',

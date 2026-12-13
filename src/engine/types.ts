@@ -3,6 +3,10 @@
  */
 
 export type GameId =
+  | 'flame-jumper'
+  | 'neon-snake'
+  | 'brick-breaker'
+  | 'dodge-storm'
   | 'raindrops'
   | 'street-racer'
   | 'cyber-duel'
@@ -74,4 +78,11 @@ export interface LevelUnlockOutcome {
   nextLevelName: string | null
   requirement: ArcadeLevelRequirement
   reason?: string
+}
+
+/** Transient HUD feedback event emitted by the shared engine for all 20 games. */
+export interface GameFeedbackEvent {
+  id: number
+  kind: 'clear' | 'waveup' | 'damage' | 'milestone'
+  label?: string
 }

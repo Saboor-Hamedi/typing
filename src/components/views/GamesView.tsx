@@ -12,11 +12,15 @@ import {
   Car,
   Droplets,
   Eye,
+  Flame,
   FlipHorizontal2,
   Footprints,
+  Gamepad2,
   Gauge,
+  Grid2x2,
   Keyboard,
   Link2,
+  Orbit,
   Play,
   Radio,
   Shield,
@@ -43,12 +47,16 @@ import LevelArt from '../levels/LevelArt'
 import GameThumbnail from '../games/GameThumbnail'
 import AnagramBurstGame from '../games/anagram-burst/AnagramBurstGame'
 import BossRaidGame from '../games/boss-raid/BossRaidGame'
+import BrickBreakerGame from '../games/brick-breaker/BrickBreakerGame'
 import CodeTerminalGame from '../games/code-terminal/CodeTerminalGame'
 import CoreDefenseGame from '../games/core-defense/CoreDefenseGame'
 import CyberDuelGame from '../games/cyber-duel/CyberDuelGame'
+import DodgeStormGame from '../games/dodge-storm/DodgeStormGame'
 import FallingWordsGame from '../games/falling-words/FallingWordsGame'
+import FlameJumperGame from '../games/flame-jumper/FlameJumperGame'
 import MemoryFlashGame from '../games/memory-flash/MemoryFlashGame'
 import MirrorMindGame from '../games/mirror-mind/MirrorMindGame'
+import NeonSnakeGame from '../games/neon-snake/NeonSnakeGame'
 import PulseCadenceGame from '../games/pulse-cadence/PulseCadenceGame'
 import RaindropsGame from '../games/raindrops/RaindropsGame'
 import RooftopRunnerGame from '../games/rooftop-runner/RooftopRunnerGame'
@@ -60,6 +68,10 @@ import WordChainGame from '../games/word-chain/WordChainGame'
 import { GAMES } from '../games/registry'
 
 const GAME_COMPONENTS: Record<GameId, ComponentType<{ onBack: () => void }>> = {
+  'flame-jumper': FlameJumperGame,
+  'neon-snake': NeonSnakeGame,
+  'brick-breaker': BrickBreakerGame,
+  'dodge-storm': DodgeStormGame,
   raindrops: RaindropsGame,
   'street-racer': StreetRacerGame,
   'cyber-duel': CyberDuelGame,
@@ -79,6 +91,10 @@ const GAME_COMPONENTS: Record<GameId, ComponentType<{ onBack: () => void }>> = {
 }
 
 const GAME_ICONS: Record<GameId, typeof Zap> = {
+  'flame-jumper': Flame,
+  'neon-snake': Gamepad2,
+  'brick-breaker': Grid2x2,
+  'dodge-storm': Orbit,
   raindrops: Droplets,
   'street-racer': Car,
   'cyber-duel': Swords,

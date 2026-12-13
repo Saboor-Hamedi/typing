@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLevelProgress } from '../context/LevelProgressContext'
 import { useSettings } from '../context/SettingsContext'
-import { playClick } from '../lib/sound'
+import { playArcadeSfx, playClick, warmupAudio } from '../lib/sound'
 import { evaluateArcadeLevelUnlock, getArcadeLevelRequirement } from './progression'
 import {
   computeAccuracy,
@@ -31,6 +31,7 @@ import {
 } from './scores'
 import type {
   ArcadeLevelRequirement,
+  GameFeedbackEvent,
   GameHighScore,
   GameId,
   GameMetrics,
@@ -58,6 +59,7 @@ export interface UseGameEngineOptions {
   onReset?: (actions: GameEngineActions) => void
   onTick?: (dt: number, actions: GameEngineActions) => void
   onKey: (char: string, actions: GameEngineActions) => void
+  onSpecialKey?: (key: string, actions: GameEngineActions) => void
   onBackspace?: (actions: GameEngineActions) => void
 }
 
@@ -67,6 +69,9 @@ export interface GameEngineController {
   highScore: GameHighScore
   isNewBest: boolean
   isFavorite: boolean
+  lastEvent: GameFeedbackEvent | null
+  soundEnabled: boolean
+  toggleSound: () => void
   toggleFavorite: () => void
   activeRequirement: ArcadeLevelRequirement
   levelUnlock: LevelUnlockOutcome | null
@@ -97,7 +102,7 @@ function createInitialMetrics(maxLives: number): GameMetrics {
 
 export function useGameEngine(options: UseGameEngineOptions): GameEngineController {
   const { gameId, initialLives = 3 } = options
-  const { settings } = useSettings()
+  const { settings, update } = useSettings()
   const { currentLevel, remainingCount, recordAttempt } = useLevelProgress()
 
   const [status, setStatus] = useState<GameStatus>('idle')
@@ -105,6 +110,8 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
   const [highScore, setHighScore] = useState<GameHighScore>(() => getGameHighScore(gameId))
   const [isNewBest, setIsNewBest] = useState(false)
   const [levelUnlock, setLevelUnlock] = useState<LevelUnlockOutcome | null>(null)
+  const [lastEvent, setLastEvent] = useState<GameFeedbackEvent | null>(null)
+  const eventIdRef = useRef(1)
 
   const statusRef = useRef<GameStatus>('idle')
   const metricsRef = useRef<GameMetrics>(createInitialMetrics(initialLives))
@@ -158,10 +165,20 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     setMetrics({ ...current })
   }, [])
 
+  const emitEvent = useCallback((kind: GameFeedbackEvent['kind'], label?: string) => {
+    setLastEvent({ id: eventIdRef.current++, kind, label })
+  }, [])
+
   const triggerSound = useCallback((kind: 'key' | 'space' | 'error') => {
     const s = soundRef.current
     if (!s.enabled) return
     playClick(kind, s.volume, s.profile)
+  }, [])
+
+  const triggerArcadeSound = useCallback((kind: 'clear' | 'waveup' | 'damage', combo = 1) => {
+    const s = soundRef.current
+    if (!s.enabled) return
+    playArcadeSfx(kind, s.volume, combo)
   }, [])
 
   const finishGame = useCallback(() => {
@@ -212,20 +229,33 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
       },
       completeWord: (word: string, bonusPoints = 0) => {
         const m = metricsRef.current
+        const prevLevel = m.level
         m.wordsCleared += 1
         m.combo += 1
         if (m.combo > m.maxCombo) m.maxCombo = m.combo
         const gained = computeWordScore(word.length, m.combo, bonusPoints)
         m.score += gained
-        triggerSound('space')
+        const nextLevel = computeWaveLevel(m.wordsCleared)
         syncMetrics()
+
+        if (nextLevel > prevLevel) {
+          triggerArcadeSound('waveup', m.combo)
+          emitEvent('waveup', `Wave ${nextLevel}`)
+        } else if (m.combo > 0 && m.combo % 10 === 0) {
+          triggerArcadeSound('clear', m.combo)
+          emitEvent('milestone', `${m.combo}× Streak · ${m.multiplier}×`)
+        } else {
+          triggerArcadeSound('clear', m.combo)
+          emitEvent('clear', `+${gained}`)
+        }
         return gained
       },
       loseLife: (amount = 1) => {
         const m = metricsRef.current
         m.lives = Math.max(0, m.lives - amount)
         m.combo = 0
-        triggerSound('error')
+        triggerArcadeSound('damage')
+        emitEvent('damage')
         syncMetrics()
         if (m.lives <= 0) {
           finishGame()
@@ -239,7 +269,7 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
       nextWord: (pickOptions?: WordPickOptions) => dispenserRef.current.next(pickOptions),
       getMetrics: () => metricsRef.current
     }),
-    [finishGame, syncMetrics, triggerSound]
+    [emitEvent, finishGame, syncMetrics, triggerArcadeSound, triggerSound]
   )
 
   const resetState = useCallback(() => {
@@ -248,10 +278,12 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     setMetrics({ ...metricsRef.current })
     setIsNewBest(false)
     setLevelUnlock(null)
+    setLastEvent(null)
     optionsRef.current.onReset?.(actions)
   }, [actions, initialLives])
 
   const start = useCallback(() => {
+    warmupAudio()
     resetState()
     statusRef.current = 'playing'
     setStatus('playing')
@@ -284,6 +316,10 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
       setHighScore(updated)
     })
   }, [gameId])
+
+  const toggleSound = useCallback(() => {
+    update({ sound: !soundRef.current.enabled })
+  }, [update])
 
   // High-performance clamped RAF loop while playing
   useEffect(() => {
@@ -363,15 +399,30 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
         return
       }
 
+      if (
+        event.key === 'ArrowUp' ||
+        event.key === 'ArrowDown' ||
+        event.key === 'ArrowLeft' ||
+        event.key === 'ArrowRight'
+      ) {
+        if (optionsRef.current.onSpecialKey) {
+          event.preventDefault()
+          triggerSound('key')
+          optionsRef.current.onSpecialKey(event.key, actions)
+        }
+        return
+      }
+
       if (event.key.length === 1 && PRINTABLE_RE.test(event.key)) {
         event.preventDefault()
+        if (event.key === ' ') triggerSound('space')
         optionsRef.current.onKey(event.key.toLowerCase(), actions)
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [actions, restart, start, togglePause])
+  }, [actions, restart, start, togglePause, triggerSound])
 
   return {
     status,
@@ -379,6 +430,9 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     highScore,
     isNewBest,
     isFavorite: highScore.isFavorite,
+    lastEvent,
+    soundEnabled: settings.sound,
+    toggleSound,
     toggleFavorite,
     activeRequirement,
     levelUnlock,

@@ -33,7 +33,7 @@
     "build": "tsc --noEmit && vite build",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/system.test.mjs",
+    "test": "node --import tsx --test tests/system.test.mjs tests/unit.test.mjs tests/unit-extra.test.mjs",
     "test:rust": "node scripts/cargo.mjs test",
     "publish": "node scripts/publish.mjs",
     "tauri": "node scripts/tauri.mjs",

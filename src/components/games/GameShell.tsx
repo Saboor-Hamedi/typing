@@ -4,7 +4,7 @@
  * surfaces profile-avatar level unlock targets and celebrations.
  */
 
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   Flame,
@@ -15,7 +15,9 @@ import {
   Sparkles,
   Star,
   Target,
-  Trophy
+  Trophy,
+  Volume2,
+  VolumeX
 } from 'lucide-react'
 import type { GameEngineController, GameMeta } from '../../engine'
 import { cn } from '../../lib/utils'
@@ -41,6 +43,9 @@ export default function GameShell({
     highScore,
     isNewBest,
     isFavorite,
+    lastEvent,
+    soundEnabled,
+    toggleSound,
     toggleFavorite,
     activeRequirement,
     levelUnlock,
@@ -49,10 +54,35 @@ export default function GameShell({
     restart
   } = engine
 
+  const [damageFlash, setDamageFlash] = useState(false)
+  const [banner, setBanner] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (status === 'gameover') {
+      setDamageFlash(false)
+      setBanner(null)
+    }
+  }, [status])
+
+  useEffect(() => {
+    if (!lastEvent) return
+    if (lastEvent.kind === 'damage' && status === 'playing') {
+      setDamageFlash(true)
+      const timer = window.setTimeout(() => setDamageFlash(false), 240)
+      return () => window.clearTimeout(timer)
+    }
+    if ((lastEvent.kind === 'waveup' || lastEvent.kind === 'milestone') && lastEvent.label) {
+      setBanner(lastEvent.label)
+      const timer = window.setTimeout(() => setBanner(null), 1300)
+      return () => window.clearTimeout(timer)
+    }
+  }, [lastEvent, status])
+
+  const liveNewPb = status === 'playing' && highScore.bestScore > 0 && metrics.score > highScore.bestScore
   const waveProgress = ((metrics.wordsCleared % 8) / 8) * 100
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col gap-2.5">
+    <div className="flex h-full min-h-0 w-full flex-col gap-2">
       {/* Subtle Full-Width Top HUD */}
       <header className="relative overflow-hidden rounded-xl border border-line/70 bg-surface/90 px-4 py-2 shadow-[0_6px_20px_-12px_var(--c-shadow-soft)] backdrop-blur">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -83,13 +113,27 @@ export default function GameShell({
           {/* Live Telemetry */}
           <div className="flex flex-wrap items-center gap-4 sm:gap-5">
             <div className="text-right">
-              <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
-                Score
+              <div className="flex items-center justify-end gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
+                <span>Score</span>
+                {liveNewPb && (
+                  <span className="rounded bg-accent-soft px-1 text-[8px] text-accent">PB</span>
+                )}
               </div>
               <div className="tnum text-sm font-semibold text-accent">
                 {metrics.score.toLocaleString()}
               </div>
             </div>
+
+            {highScore.bestScore > 0 && (
+              <div className="hidden text-right md:block">
+                <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
+                  Best
+                </div>
+                <div className="tnum text-sm font-semibold text-sub">
+                  {Math.max(highScore.bestScore, metrics.score).toLocaleString()}
+                </div>
+              </div>
+            )}
 
             <div className="text-right">
               <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
@@ -146,6 +190,15 @@ export default function GameShell({
             <div className="flex items-center gap-1 border-l border-line/50 pl-2">
               <button
                 type="button"
+                onClick={toggleSound}
+                className="icon-btn !h-8 !w-8"
+                title={soundEnabled ? 'Mute arcade sounds' : 'Enable arcade sounds'}
+                aria-label={soundEnabled ? 'Mute sounds' : 'Enable sounds'}
+              >
+                {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+              </button>
+              <button
+                type="button"
                 onClick={toggleFavorite}
                 className={cn(
                   'icon-btn !h-8 !w-8',
@@ -190,9 +243,21 @@ export default function GameShell({
         </div>
       </header>
 
-      {/* Full-Screen Playfield Stage */}
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/70 bg-surface/80 shadow-[0_12px_32px_-16px_var(--c-shadow)]">
+      {/* Full-Screen Playfield Stage (single clean border, zero double-border on gameover) */}
+      <div
+        className={cn(
+          'relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-surface/80 transition-colors duration-150',
+          damageFlash && status === 'playing' ? 'border-error/80' : 'border-line/65'
+        )}
+      >
         {children}
+
+        {/* Subtle Floating Wave-Up / Streak Milestone Toast */}
+        {banner && status === 'playing' && (
+          <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full border border-accent/45 bg-surface/95 px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-accent shadow-[0_10px_24px_-10px_var(--c-shadow)] backdrop-blur">
+            {banner}
+          </div>
+        )}
 
         {/* Idle / Start Overlay */}
         {status === 'idle' && (
@@ -357,18 +422,11 @@ export default function GameShell({
                 </button>
               </div>
               <p className="mt-2.5 text-[10px] text-faint">
-                Press <kbd className="rounded bg-elevated px-1.5 py-0.5 text-sub">Enter</kbd> or{' '}
-                <kbd className="rounded bg-elevated px-1.5 py-0.5 text-sub">Tab</kbd> to play again
+                {footerHint ? `${footerHint} · ` : ''}Esc pause · Tab restart
               </p>
             </div>
           </div>
         )}
-      </div>
-
-      {/* Subtle Footer Controls Hint */}
-      <div className="flex items-center justify-between px-1 text-[10px] text-faint">
-        <span>{footerHint ?? 'Type directly — no input box needed.'}</span>
-        <span>Esc pause · Tab restart</span>
       </div>
     </div>
   )

@@ -4,7 +4,7 @@
  * every thumbnail loads instantly offline and adapts to all 8 app themes.
  */
 
-import { Building2, Car, Droplets, Shield, Skull, Swords, Terminal } from 'lucide-react'
+import { Building2, Car, Droplets, Flame, Shield, Skull, Swords, Terminal } from 'lucide-react'
 import type { GameId } from '../../engine'
 
 export default function GameThumbnail({ gameId }: { gameId: GameId }) {
@@ -19,6 +19,86 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
           backgroundSize: '20px 20px'
         }}
       />
+
+      {gameId === 'flame-jumper' && (
+        <div className="relative h-full w-full overflow-hidden font-mono text-[9px]">
+          <div className="absolute inset-x-0 bottom-[20%] h-0.5 bg-accent/60" />
+          {/* Layered hero miniature with red scarf */}
+          <div className="absolute bottom-[44%] left-[22%] flex items-center">
+            <span className="h-1.5 w-4 -rotate-12 rounded-full bg-red-500" />
+            <div className="-ml-1 flex flex-col items-center">
+              <span className="h-2.5 w-2.5 rounded-full bg-text ring-1 ring-accent" />
+              <span className="mt-0.5 h-3.5 w-2.5 rounded bg-text" />
+            </div>
+          </div>
+          <div className="absolute bottom-[20%] left-[52%] text-orange-500">
+            <Flame size={22} className="fill-orange-500/80" />
+          </div>
+          <span className="absolute bottom-[48%] right-[16%] h-4 w-8 rounded border border-error bg-elevated" />
+          <span className="absolute left-2.5 top-2 text-[8px] text-sub">↑ JUMP · ↓ SLAM</span>
+        </div>
+      )}
+
+      {gameId === 'neon-snake' && (
+        <div className="relative flex h-full w-full items-center justify-center">
+          <svg viewBox="0 0 180 80" className="h-20 w-44">
+            <path
+              d="M 22 52 Q 48 22, 76 46 T 124 38"
+              fill="none"
+              stroke="#064e3b"
+              strokeWidth="13"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 22 52 Q 48 22, 76 46 T 124 38"
+              fill="none"
+              stroke="#10b981"
+              strokeWidth="9.5"
+              strokeLinecap="round"
+            />
+            <circle cx="128" cy="36" r="6.5" fill="#059669" stroke="#064e3b" strokeWidth="1.5" />
+            <circle cx="130" cy="34" r="1.4" fill="#fbbf24" />
+            <path d="M 134 36 L 142 36 M 142 36 L 145 33 M 142 36 L 145 39" stroke="#ef4444" strokeWidth="1.4" />
+            <circle cx="156" cy="36" r="5.5" fill="#ef4444" />
+            <ellipse cx="158" cy="29" rx="3" ry="1.5" fill="#22c55e" />
+          </svg>
+        </div>
+      )}
+
+      {gameId === 'brick-breaker' && (
+        <div className="relative flex h-full w-full flex-col justify-between p-3">
+          <div className="grid grid-cols-5 gap-1">
+            {Array.from({ length: 10 }).map((_, i) => (
+              <span
+                key={i}
+                className={i < 5 ? 'h-2.5 rounded bg-error/85' : 'h-2.5 rounded bg-accent/80'}
+              />
+            ))}
+          </div>
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent/30" />
+              <span className="h-2 w-2 rounded-full bg-accent/60" />
+              <span className="h-2.5 w-2.5 rounded-full bg-text" />
+            </div>
+            <span className="h-2 w-16 rounded-full bg-accent" />
+          </div>
+        </div>
+      )}
+
+      {gameId === 'dodge-storm' && (
+        <div className="relative h-full w-full">
+          <span className="absolute left-[22%] top-[24%] h-3 w-3 rounded-full bg-error" />
+          <span className="absolute right-[24%] top-[28%] h-4 w-4 rounded-full bg-error/85" />
+          <span className="absolute bottom-[24%] left-[32%] h-2.5 w-2.5 rounded-full bg-error/80" />
+          <svg viewBox="0 0 24 24" className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 fill-accent">
+            <polygon points="21,12 5,5 9,12 5,19" />
+          </svg>
+          <span className="absolute bottom-[24%] right-[20%] flex h-5 w-5 items-center justify-center rounded-full bg-accent/25">
+            <span className="h-2.5 w-2.5 rotate-45 bg-accent" />
+          </span>
+        </div>
+      )}
 
       {gameId === 'raindrops' && (
         <div className="relative h-full w-full font-mono text-[10px]">

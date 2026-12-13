@@ -9,6 +9,10 @@ import type { GameHighScore, GameId, GameMetrics } from './types'
 const STORAGE_KEY = 'tz.gameScores.v1'
 
 export const ALL_GAME_IDS: GameId[] = [
+  'flame-jumper',
+  'neon-snake',
+  'brick-breaker',
+  'dodge-storm',
   'raindrops',
   'street-racer',
   'cyber-duel',

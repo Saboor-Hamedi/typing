@@ -7,6 +7,7 @@
 
 import { useCallback, useRef } from 'react'
 import {
+  drawTypingZoneHero,
   fitCanvasToContainer,
   readCanvasPalette,
   useGameEngine,
@@ -108,70 +109,6 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
       })
     }
   }, [])
-
-  const drawRunner = (
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    color: string,
-    alpha: number,
-    inAir: boolean,
-    flipAngle: number,
-    stride: number
-  ) => {
-    ctx.save()
-    ctx.globalAlpha = alpha
-    ctx.translate(x, y - 24)
-    if (inAir) ctx.rotate(flipAngle)
-    ctx.strokeStyle = color
-    ctx.fillStyle = color
-    ctx.lineWidth = 4
-    ctx.lineCap = 'round'
-
-    // Head + flowing scarf
-    ctx.beginPath()
-    ctx.arc(4, -22, 7, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.lineWidth = 2.2
-    ctx.beginPath()
-    ctx.moveTo(-2, -16)
-    ctx.quadraticCurveTo(-14, -18 + Math.sin(clockRef.current * 14) * 3, -24, -12)
-    ctx.stroke()
-
-    // Athletic forward-leaning torso
-    ctx.lineWidth = 4.2
-    ctx.beginPath()
-    ctx.moveTo(3, -14)
-    ctx.lineTo(-3, 6)
-    ctx.stroke()
-
-    // Legs (tucked mid-flip or rhythmic sprint)
-    ctx.beginPath()
-    if (inAir) {
-      ctx.moveTo(-3, 6)
-      ctx.lineTo(10, 10)
-      ctx.lineTo(4, 20)
-      ctx.moveTo(-3, 6)
-      ctx.lineTo(-12, 14)
-    } else {
-      ctx.moveTo(-3, 6)
-      ctx.lineTo(stride * 0.6, 15)
-      ctx.lineTo(stride, 24)
-      ctx.moveTo(-3, 6)
-      ctx.lineTo(-stride * 0.5, 15)
-      ctx.lineTo(-stride, 24)
-    }
-    ctx.stroke()
-
-    // Pumping arms
-    ctx.beginPath()
-    ctx.moveTo(1, -8)
-    ctx.lineTo(inAir ? 15 : -stride * 0.75, inAir ? -16 : 2)
-    ctx.moveTo(1, -8)
-    ctx.lineTo(inAir ? -12 : stride * 0.75, inAir ? -2 : 2)
-    ctx.stroke()
-    ctx.restore()
-  }
 
   const drawFrame = useCallback(() => {
     const canvas = canvasRef.current
@@ -321,16 +258,31 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
       }
     }
 
-    // Motion afterimage + articulated runner
-    const ry = groundY - runnerYRef.current
+    // Shared TypingZone hero with mid-air flip & motion afterimage
     const inAir = runnerYRef.current > 4
-    const stride = Math.sin(t * 15) * 14
-    const runnerColor = stumbleRef.current > 0 ? palette.error : palette.accent
+    const heroBody = stumbleRef.current > 0 ? palette.error : palette.text
 
     if (inAir) {
-      drawRunner(ctx, runnerX - 14, ry + 6, runnerColor, 0.22, true, flipAngleRef.current - 0.35, stride)
+      drawTypingZoneHero(ctx, {
+        x: runnerX - 14,
+        groundY,
+        altitude: Math.max(0, runnerYRef.current - 6),
+        accent: palette.accent,
+        bodyColor: heroBody,
+        clock: t,
+        flipAngle: flipAngleRef.current - 0.35,
+        alpha: 0.24
+      })
     }
-    drawRunner(ctx, runnerX, ry, runnerColor, 1, inAir, flipAngleRef.current, stride)
+    drawTypingZoneHero(ctx, {
+      x: runnerX,
+      groundY,
+      altitude: runnerYRef.current,
+      accent: palette.accent,
+      bodyColor: heroBody,
+      clock: t,
+      flipAngle: inAir ? flipAngleRef.current : 0
+    })
 
     // Floating "+points" popups
     ctx.font = '700 13px "JetBrains Mono Variable", monospace'
@@ -482,6 +434,11 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
         popupsRef.current.push({ x: runnerX + 12, y: groundY - 72, text: `+${gained}`, life: 0.75 })
       }
       drawFrame()
+    },
+    onSpecialKey: (key) => {
+      if (key === 'ArrowDown' && runnerYRef.current > 4) {
+        runnerVyRef.current = -1150
+      }
     }
   })
 
@@ -492,7 +449,7 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       footerHint="Type the next obstacle word to launch a parkour flip across the neon skyline"
     >
-      <canvas ref={canvasRef} className="h-full w-full flex-1" />
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>
   )
 }

@@ -97,7 +97,62 @@ function triggerNoise(
   src.stop(now + opts.decay + 0.015)
 }
 
+/** Pre-warms Web Audio on user interaction so game keystrokes have 0ms latency. */
+export function warmupAudio(): void {
+  const audio = getContext()
+  if (audio && audio.state === 'suspended') {
+    void audio.resume()
+  }
+}
+
 export type ClickKind = 'key' | 'space' | 'error'
+
+export type ArcadeSfx = 'clear' | 'waveup' | 'damage'
+
+/** Synthesized arcade sound effects (100% offline Web Audio, honors user volume). */
+export function playArcadeSfx(kind: ArcadeSfx, volume = 100, combo = 1): void {
+  const audio = getContext()
+  if (!audio) return
+  const level = Math.max(0, Math.min(300, volume)) / 100
+  if (level === 0) return
+
+  const now = audio.currentTime
+
+  if (kind === 'clear') {
+    const pitchBoost = 1 + Math.min(0.45, Math.max(0, combo - 1) * 0.03)
+    triggerTone(audio, now, {
+      type: 'triangle',
+      startFreq: 520 * pitchBoost,
+      endFreq: 780 * pitchBoost,
+      decay: 0.09,
+      gain: 0.14 * level
+    })
+    return
+  }
+
+  if (kind === 'waveup') {
+    const notes = [523.25, 659.25, 783.99]
+    notes.forEach((freq, idx) => {
+      triggerTone(audio, now + idx * 0.065, {
+        type: 'sine',
+        startFreq: freq,
+        endFreq: freq * 1.02,
+        decay: 0.14,
+        gain: 0.15 * level
+      })
+    })
+    return
+  }
+
+  // Deep damage impact thump
+  triggerTone(audio, now, {
+    type: 'sawtooth',
+    startFreq: 140,
+    endFreq: 48,
+    decay: 0.18,
+    gain: 0.18 * level
+  })
+}
 
 export function playClick(
   kind: ClickKind = 'key',

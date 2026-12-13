@@ -249,7 +249,7 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       footerHint="Type each suspended blueprint word to weld the next floor onto your skyscraper"
     >
-      <canvas ref={canvasRef} className="h-full w-full flex-1" />
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>
   )
 }

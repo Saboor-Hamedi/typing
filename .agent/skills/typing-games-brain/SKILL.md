@@ -65,26 +65,30 @@ Every finished run in **any** game evaluates against `currentLevel` from `LevelP
 
 ---
 
-## 5. Current Game Catalog (16 Endless Offline Games)
+## 5. Current Game Catalog (20 Endless Offline Games)
 
 | # | ID | File | Style |
 | --- | --- | --- | --- |
-| 1 | `raindrops` | `raindrops/RaindropsGame.tsx` | Canvas 2D animated rainstorm & ripple pool |
-| 2 | `street-racer` | `street-racer/StreetRacerGame.tsx` | Canvas 2D smooth-pace highway racer (short lines) |
-| 3 | `cyber-duel` | `cyber-duel/CyberDuelGame.tsx` | Canvas 2D 1v1 fighting arena with punches & parries |
-| 4 | `rooftop-runner` | `rooftop-runner/RooftopRunnerGame.tsx` | Canvas 2D side-scrolling city parkour runner |
-| 5 | `sky-tower` | `sky-tower/SkyTowerGame.tsx` | Canvas 2D swaying crane skyscraper builder |
-| 6 | `code-terminal` | `code-terminal/CodeTerminalGame.tsx` | Developer CLI short command-line runner |
-| 7 | `falling-words` | `falling-words/FallingWordsGame.tsx` | Lane-based falling word intercept |
-| 8 | `speed-blitz` | `speed-blitz/SpeedBlitzGame.tsx` | Shrinking per-word fuse sprint |
-| 9 | `memory-flash` | `memory-flash/MemoryFlashGame.tsx` | Brief flash + masked recall typing |
-| 10 | `core-defense` | `core-defense/CoreDefenseGame.tsx` | 4-axis radial reactor defense |
-| 11 | `anagram-burst` | `anagram-burst/AnagramBurstGame.tsx` | Word unscrambling with timed hints |
-| 12 | `word-chain` | `word-chain/WordChainGame.tsx` | Last-letter-to-first-letter word chains |
-| 13 | `track-runner` | `track-runner/TrackRunnerGame.tsx` | 3 horizontal speed tracks |
-| 14 | `boss-raid` | `boss-raid/BossRaidGame.tsx` | Endless tiered bosses with HP & attack charge |
-| 15 | `mirror-mind` | `mirror-mind/MirrorMindGame.tsx` | Right-to-left mirrored word decoding |
-| 16 | `pulse-cadence` | `pulse-cadence/PulseCadenceGame.tsx` | Beat-ring rhythm synchronization |
+| 1 | `flame-jumper` | `flame-jumper/FlameJumperGame.tsx` | Canvas 2D fire, spikes & drone jumper (Space/Arrows) |
+| 2 | `neon-snake` | `neon-snake/NeonSnakeGame.tsx` | Canvas 2D classic arcade snake (Arrows/WASD) |
+| 3 | `brick-breaker` | `brick-breaker/BrickBreakerGame.tsx` | Canvas 2D Arkanoid brick breaker (Arrows/Mouse) |
+| 4 | `dodge-storm` | `dodge-storm/DodgeStormGame.tsx` | Canvas 2D 360° meteor survival (Arrows/WASD) |
+| 5 | `raindrops` | `raindrops/RaindropsGame.tsx` | Canvas 2D animated rainstorm & ripple pool |
+| 6 | `street-racer` | `street-racer/StreetRacerGame.tsx` | Canvas 2D smooth-pace highway racer (short lines, 1st–4th) |
+| 7 | `cyber-duel` | `cyber-duel/CyberDuelGame.tsx` | Canvas 2D 1v1 fighting arena with punches & parries |
+| 8 | `rooftop-runner` | `rooftop-runner/RooftopRunnerGame.tsx` | Canvas 2D 3-layer parallax parkour runner |
+| 9 | `sky-tower` | `sky-tower/SkyTowerGame.tsx` | Canvas 2D swaying crane skyscraper builder |
+| 10 | `code-terminal` | `code-terminal/CodeTerminalGame.tsx` | Developer CLI short command-line runner |
+| 11 | `falling-words` | `falling-words/FallingWordsGame.tsx` | Lane-based falling word intercept |
+| 12 | `speed-blitz` | `speed-blitz/SpeedBlitzGame.tsx` | Shrinking per-word fuse sprint |
+| 13 | `memory-flash` | `memory-flash/MemoryFlashGame.tsx` | Brief flash + masked recall typing |
+| 14 | `core-defense` | `core-defense/CoreDefenseGame.tsx` | 4-axis radial reactor defense |
+| 15 | `anagram-burst` | `anagram-burst/AnagramBurstGame.tsx` | Word unscrambling with timed hints |
+| 16 | `word-chain` | `word-chain/WordChainGame.tsx` | Last-letter-to-first-letter word chains |
+| 17 | `track-runner` | `track-runner/TrackRunnerGame.tsx` | 3 horizontal speed tracks |
+| 18 | `boss-raid` | `boss-raid/BossRaidGame.tsx` | Endless tiered bosses with HP & attack charge |
+| 19 | `mirror-mind` | `mirror-mind/MirrorMindGame.tsx` | Right-to-left mirrored word decoding |
+| 20 | `pulse-cadence` | `pulse-cadence/PulseCadenceGame.tsx` | Beat-ring rhythm synchronization |
 
 ---
 

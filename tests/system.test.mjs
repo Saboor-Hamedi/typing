@@ -391,11 +391,15 @@ test('guided lessons, missed-words drills, consistency, streaks, and PB detectio
   assert.equal((await getMissedWords(10)).length, 0)
 })
 
-test('shared DRY game engine scoring, word dispenser, 16-game registry, progression, and high scores work cleanly', () => {
-  assert.equal(GAMES.length, 16)
+test('shared DRY game engine scoring, word dispenser, 20-game registry, progression, and high scores work cleanly', () => {
+  assert.equal(GAMES.length, 20)
   assert.deepEqual(
     GAMES.map((g) => g.id),
     [
+      'flame-jumper',
+      'neon-snake',
+      'brick-breaker',
+      'dodge-storm',
       'raindrops',
       'street-racer',
       'cyber-duel',

@@ -321,7 +321,7 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       footerHint="Burst falling raindrops before they splash into the pool"
     >
-      <canvas ref={canvasRef} className="h-full w-full flex-1" />
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>
   )
 }

@@ -337,7 +337,7 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       footerHint="Type attack words to strike · type red parry words quickly to counter-hit"
     >
-      <canvas ref={canvasRef} className="h-full w-full flex-1" />
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>
   )
 }
