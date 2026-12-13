@@ -1,8 +1,8 @@
 /**
- * Rooftop Parkour — Animated Canvas 2D side-scrolling city runner.
- * Your runner sprints across neon city rooftops with parallax buildings.
- * Typing each obstacle's word makes the runner vault smoothly over it with
- * dust particles; colliding with an obstacle costs a life.
+ * Rooftop Parkour — Upgraded Canvas 2D side-scrolling city runner.
+ * Features a 3-layer parallax skyline with lit skyscraper windows, an
+ * articulated parkour runner with mid-air somersault flips, motion trails,
+ * landing dust bursts, and a steady bottom-center typing prompt bar.
  */
 
 import { useCallback, useRef } from 'react'
@@ -15,6 +15,8 @@ import {
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
+type ObstacleKind = 'hvac' | 'barrier' | 'vent'
+
 interface Obstacle {
   id: number
   text: string
@@ -22,6 +24,8 @@ interface Obstacle {
   x: number
   cleared: boolean
   height: number
+  width: number
+  kind: ObstacleKind
 }
 
 interface DustPuff {
@@ -30,20 +34,38 @@ interface DustPuff {
   vx: number
   vy: number
   life: number
+  size: number
 }
 
-const SKYLINE = Array.from({ length: 14 }, (_, i) => ({
-  w: 44 + ((i * 23) % 46),
-  h: 65 + ((i * 37) % 110)
+interface FloatPopup {
+  x: number
+  y: number
+  text: string
+  life: number
+}
+
+const FAR_TOWERS = Array.from({ length: 12 }, (_, i) => ({
+  w: 62 + ((i * 29) % 54),
+  h: 95 + ((i * 43) % 130)
 }))
+
+const MID_TOWERS = Array.from({ length: 14 }, (_, i) => ({
+  w: 48 + ((i * 23) % 44),
+  h: 60 + ((i * 37) % 105),
+  hasAntenna: i % 3 === 0
+}))
+
+const KINDS: ObstacleKind[] = ['hvac', 'barrier', 'vent']
 
 export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('rooftop-runner')
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const obstaclesRef = useRef<Obstacle[]>([])
   const dustRef = useRef<DustPuff[]>([])
-  const runnerYRef = useRef(0) // Height above ground (positive = in air)
+  const popupsRef = useRef<FloatPopup[]>([])
+  const runnerYRef = useRef(0)
   const runnerVyRef = useRef(0)
+  const flipAngleRef = useRef(0)
   const scrollRef = useRef(0)
   const stumbleRef = useRef(0)
   const nextIdRef = useRef(1)
@@ -55,31 +77,101 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
     const active = obstaclesRef.current
     const text = actions.nextWord({
       minLength: 3,
-      maxLength: Math.min(9, 4 + level),
+      maxLength: Math.min(9, 5 + Math.floor(level / 2)),
       excludeWords: active.map((o) => o.text)
     })
+    const kind = KINDS[nextIdRef.current % KINDS.length]
+    const height = kind === 'hvac' ? 36 : kind === 'vent' ? 44 : 30
+    const width = kind === 'hvac' ? 42 : kind === 'vent' ? 28 : 34
+
     obstaclesRef.current.push({
       id: nextIdRef.current++,
       text,
       typed: 0,
       x: startX,
       cleared: false,
-      height: 28 + (nextIdRef.current % 3) * 8
+      height,
+      width,
+      kind
     })
   }, [])
 
-  const triggerJump = useCallback((x: number, groundY: number) => {
-    runnerVyRef.current = 410
-    for (let i = 0; i < 10; i += 1) {
+  const emitDust = useCallback((x: number, groundY: number, count: number) => {
+    for (let i = 0; i < count; i += 1) {
       dustRef.current.push({
-        x: x + (Math.random() - 0.5) * 14,
+        x: x + (Math.random() - 0.5) * 18,
         y: groundY - 2,
-        vx: -40 - Math.random() * 70,
-        vy: -20 - Math.random() * 55,
-        life: 0.45
+        vx: -50 - Math.random() * 85,
+        vy: -25 - Math.random() * 65,
+        life: 0.45 + Math.random() * 0.2,
+        size: 2 + Math.random() * 2.5
       })
     }
   }, [])
+
+  const drawRunner = (
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    color: string,
+    alpha: number,
+    inAir: boolean,
+    flipAngle: number,
+    stride: number
+  ) => {
+    ctx.save()
+    ctx.globalAlpha = alpha
+    ctx.translate(x, y - 24)
+    if (inAir) ctx.rotate(flipAngle)
+    ctx.strokeStyle = color
+    ctx.fillStyle = color
+    ctx.lineWidth = 4
+    ctx.lineCap = 'round'
+
+    // Head + flowing scarf
+    ctx.beginPath()
+    ctx.arc(4, -22, 7, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.moveTo(-2, -16)
+    ctx.quadraticCurveTo(-14, -18 + Math.sin(clockRef.current * 14) * 3, -24, -12)
+    ctx.stroke()
+
+    // Athletic forward-leaning torso
+    ctx.lineWidth = 4.2
+    ctx.beginPath()
+    ctx.moveTo(3, -14)
+    ctx.lineTo(-3, 6)
+    ctx.stroke()
+
+    // Legs (tucked mid-flip or rhythmic sprint)
+    ctx.beginPath()
+    if (inAir) {
+      ctx.moveTo(-3, 6)
+      ctx.lineTo(10, 10)
+      ctx.lineTo(4, 20)
+      ctx.moveTo(-3, 6)
+      ctx.lineTo(-12, 14)
+    } else {
+      ctx.moveTo(-3, 6)
+      ctx.lineTo(stride * 0.6, 15)
+      ctx.lineTo(stride, 24)
+      ctx.moveTo(-3, 6)
+      ctx.lineTo(-stride * 0.5, 15)
+      ctx.lineTo(-stride, 24)
+    }
+    ctx.stroke()
+
+    // Pumping arms
+    ctx.beginPath()
+    ctx.moveTo(1, -8)
+    ctx.lineTo(inAir ? 15 : -stride * 0.75, inAir ? -16 : 2)
+    ctx.moveTo(1, -8)
+    ctx.lineTo(inAir ? -12 : stride * 0.75, inAir ? -2 : 2)
+    ctx.stroke()
+    ctx.restore()
+  }
 
   const drawFrame = useCallback(() => {
     const canvas = canvasRef.current
@@ -88,70 +180,134 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
     if (!ctx) return
 
     const palette = readCanvasPalette()
-    const groundY = height * 0.76
-    const runnerX = width * 0.2
+    const groundY = height * 0.72
+    const runnerX = width * 0.22
     const t = clockRef.current
 
     ctx.clearRect(0, 0, width, height)
 
-    // Parallax city skyline silhouette
-    ctx.fillStyle = `${palette.elevated}88`
-    let sx = -(scrollRef.current * 0.22) % 900
+    // Subtle celestial orb in upper right
+    ctx.fillStyle = `${palette.accent}18`
+    ctx.beginPath()
+    ctx.arc(width * 0.84, height * 0.2, 42, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = `${palette.accent}35`
+    ctx.beginPath()
+    ctx.arc(width * 0.84, height * 0.2, 24, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Layer 1: Far skyline parallax
+    ctx.fillStyle = `${palette.line}55`
+    let fx = -(scrollRef.current * 0.1) % 920
     for (let pass = 0; pass < 3; pass += 1) {
-      for (const b of SKYLINE) {
-        if (sx + b.w > 0 && sx < width) {
-          ctx.fillRect(sx, groundY - b.h, b.w - 6, b.h)
+      for (const b of FAR_TOWERS) {
+        if (fx + b.w > 0 && fx < width) {
+          ctx.fillRect(fx, groundY - b.h, b.w - 8, b.h)
         }
-        sx += b.w
+        fx += b.w
       }
     }
 
-    // Rooftop running deck
+    // Layer 2: Mid-ground skyline with subtle lit windows & antennas
+    let mx = -(scrollRef.current * 0.26) % 860
+    for (let pass = 0; pass < 3; pass += 1) {
+      for (const b of MID_TOWERS) {
+        if (mx + b.w > 0 && mx < width) {
+          const top = groundY - b.h
+          ctx.fillStyle = `${palette.elevated}cc`
+          ctx.fillRect(mx, top, b.w - 6, b.h)
+
+          if (b.hasAntenna) {
+            ctx.strokeStyle = palette.line
+            ctx.lineWidth = 1.5
+            ctx.beginPath()
+            ctx.moveTo(mx + (b.w - 6) / 2, top)
+            ctx.lineTo(mx + (b.w - 6) / 2, top - 18)
+            ctx.stroke()
+          }
+
+          // Subtle window dots
+          ctx.fillStyle = `${palette.accent}28`
+          for (let wy = top + 10; wy < groundY - 14; wy += 16) {
+            for (let wx = mx + 7; wx < mx + b.w - 16; wx += 12) {
+              ctx.fillRect(wx, wy, 5, 6)
+            }
+          }
+        }
+        mx += b.w
+      }
+    }
+
+    // Layer 3: Foreground rooftop deck & architectural parapet lines
     ctx.fillStyle = palette.surface
     ctx.fillRect(0, groundY, width, height - groundY)
+
+    ctx.strokeStyle = palette.line
+    ctx.lineWidth = 1
+    for (let gx = -(scrollRef.current % 90); gx < width; gx += 90) {
+      ctx.beginPath()
+      ctx.moveTo(gx, groundY)
+      ctx.lineTo(gx, groundY + 18)
+      ctx.stroke()
+    }
+
     ctx.strokeStyle = palette.accent
-    ctx.globalAlpha = 0.55
-    ctx.lineWidth = 2
+    ctx.globalAlpha = 0.65
+    ctx.lineWidth = 2.5
     ctx.beginPath()
     ctx.moveTo(0, groundY)
     ctx.lineTo(width, groundY)
     ctx.stroke()
     ctx.globalAlpha = 1
 
-    // Dust particles
+    // Dust puffs
     ctx.fillStyle = palette.accent
     for (const d of dustRef.current) {
-      ctx.globalAlpha = Math.max(0, d.life * 1.8)
+      ctx.globalAlpha = Math.max(0, d.life * 1.6)
       ctx.beginPath()
-      ctx.arc(d.x, d.y, 2.5, 0, Math.PI * 2)
+      ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2)
       ctx.fill()
     }
     ctx.globalAlpha = 1
 
-    // Obstacles & word tags
+    // Rooftop obstacles
     const activeTarget = obstaclesRef.current.find((o) => !o.cleared)
-    ctx.font = '600 14px "JetBrains Mono Variable", monospace'
+    ctx.font = '600 13px "JetBrains Mono Variable", monospace'
     ctx.textBaseline = 'middle'
 
     for (const obs of obstaclesRef.current) {
       const isCurrent = activeTarget?.id === obs.id
-      ctx.fillStyle = obs.cleared ? `${palette.accent}35` : palette.elevated
+      const left = obs.x - obs.width / 2
+      const top = groundY - obs.height
+
+      ctx.fillStyle = obs.cleared ? `${palette.accent}28` : palette.elevated
       ctx.strokeStyle = obs.cleared ? palette.accent : isCurrent ? palette.error : palette.line
-      ctx.lineWidth = isCurrent ? 2 : 1.2
+      ctx.lineWidth = isCurrent ? 2 : 1.25
       ctx.beginPath()
-      ctx.roundRect(obs.x - 15, groundY - obs.height, 30, obs.height, 5)
+      ctx.roundRect(left, top, obs.width, obs.height, 6)
       ctx.fill()
       ctx.stroke()
 
+      // Obstacle architectural detail (vents / hazard stripe)
+      ctx.fillStyle = obs.cleared ? `${palette.accent}50` : `${palette.line}99`
+      if (obs.kind === 'hvac') {
+        ctx.fillRect(left + 6, top + 8, obs.width - 12, 4)
+        ctx.fillRect(left + 6, top + 16, obs.width - 12, 4)
+      } else if (obs.kind === 'barrier') {
+        ctx.fillStyle = obs.cleared ? palette.accent : `${palette.error}80`
+        ctx.fillRect(left + 4, top + 6, obs.width - 8, 5)
+      }
+
+      // Floating tag above obstacle
       if (!obs.cleared) {
         const tw = ctx.measureText(obs.text).width
-        const pw = tw + 18
-        const ty = groundY - obs.height - 24
+        const pw = tw + 16
+        const ty = top - 22
         ctx.fillStyle = palette.surface
         ctx.strokeStyle = isCurrent ? palette.accent : palette.line
         ctx.lineWidth = isCurrent ? 1.8 : 1
         ctx.beginPath()
-        ctx.roundRect(obs.x - pw / 2, ty - 12, pw, 24, 7)
+        ctx.roundRect(obs.x - pw / 2, ty - 11, pw, 22, 7)
         ctx.fill()
         ctx.stroke()
 
@@ -165,42 +321,62 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
       }
     }
 
-    // Animated sprinting stick-runner
+    // Motion afterimage + articulated runner
     const ry = groundY - runnerYRef.current
     const inAir = runnerYRef.current > 4
-    const stride = Math.sin(t * 15) * 12
+    const stride = Math.sin(t * 15) * 14
+    const runnerColor = stumbleRef.current > 0 ? palette.error : palette.accent
 
-    ctx.save()
-    ctx.translate(runnerX, ry)
-    ctx.strokeStyle = stumbleRef.current > 0 ? palette.error : palette.accent
-    ctx.fillStyle = stumbleRef.current > 0 ? palette.error : palette.accent
-    ctx.lineWidth = 4
-    ctx.lineCap = 'round'
+    if (inAir) {
+      drawRunner(ctx, runnerX - 14, ry + 6, runnerColor, 0.22, true, flipAngleRef.current - 0.35, stride)
+    }
+    drawRunner(ctx, runnerX, ry, runnerColor, 1, inAir, flipAngleRef.current, stride)
 
-    // Head
-    ctx.beginPath()
-    ctx.arc(4, -44, 7, 0, Math.PI * 2)
-    ctx.fill()
-    // Leaning torso
-    ctx.beginPath()
-    ctx.moveTo(3, -36)
-    ctx.lineTo(-2, -16)
-    ctx.stroke()
-    // Legs
-    ctx.beginPath()
-    ctx.moveTo(-2, -16)
-    ctx.lineTo(inAir ? 10 : stride, inAir ? -6 : 0)
-    ctx.moveTo(-2, -16)
-    ctx.lineTo(inAir ? -12 : -stride, inAir ? -4 : 0)
-    ctx.stroke()
-    // Arms
-    ctx.beginPath()
-    ctx.moveTo(1, -30)
-    ctx.lineTo(inAir ? 14 : -stride * 0.8, inAir ? -38 : -20)
-    ctx.moveTo(1, -30)
-    ctx.lineTo(inAir ? -10 : stride * 0.8, inAir ? -24 : -20)
-    ctx.stroke()
-    ctx.restore()
+    // Floating "+points" popups
+    ctx.font = '700 13px "JetBrains Mono Variable", monospace'
+    ctx.textAlign = 'center'
+    for (const p of popupsRef.current) {
+      ctx.fillStyle = palette.accent
+      ctx.globalAlpha = Math.max(0, p.life * 1.4)
+      ctx.fillText(p.text, p.x, p.y)
+    }
+    ctx.globalAlpha = 1
+
+    // Steady bottom-center prompt bar so eyes never have to chase moving text
+    if (activeTarget) {
+      ctx.textAlign = 'left'
+      ctx.font = '600 20px "JetBrains Mono Variable", monospace'
+      const tw = ctx.measureText(activeTarget.text).width
+      const boxW = Math.max(200, tw + 56)
+      const bx = width / 2 - boxW / 2
+      const by = height - 68
+
+      ctx.fillStyle = palette.surface
+      ctx.strokeStyle = palette.accent
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.roundRect(bx, by, boxW, 46, 12)
+      ctx.fill()
+      ctx.stroke()
+
+      const typedStr = activeTarget.text.slice(0, activeTarget.typed)
+      const currentChar = activeTarget.text[activeTarget.typed] ?? ''
+      const restStr = activeTarget.text.slice(activeTarget.typed + 1)
+      const sx = width / 2 - tw / 2
+      const ty = by + 23
+
+      ctx.fillStyle = palette.accent
+      ctx.fillText(typedStr, sx, ty)
+      const cx = sx + ctx.measureText(typedStr).width
+      ctx.fillStyle = palette.text
+      ctx.fillText(currentChar, cx, ty)
+      if (currentChar) {
+        ctx.fillStyle = palette.accent
+        ctx.fillRect(cx, ty + 11, Math.max(8, ctx.measureText(currentChar).width), 2)
+      }
+      ctx.fillStyle = palette.sub
+      ctx.fillText(restStr, cx + ctx.measureText(currentChar).width, ty)
+    }
   }, [])
 
   const engine = useGameEngine({
@@ -209,8 +385,10 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
     onReset: () => {
       obstaclesRef.current = []
       dustRef.current = []
+      popupsRef.current = []
       runnerYRef.current = 0
       runnerVyRef.current = 0
+      flipAngleRef.current = 0
       scrollRef.current = 0
       stumbleRef.current = 0
       spawnDistRef.current = 0
@@ -218,53 +396,62 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     },
     onStart: (actions) => {
-      const width = canvasRef.current?.getBoundingClientRect().width ?? 800
+      const width = canvasRef.current?.getBoundingClientRect().width ?? 900
       spawnObstacle(actions, width * 0.78)
-      spawnDistRef.current = 320
+      spawnDistRef.current = 330
     },
     onTick: (dt, actions) => {
       clockRef.current += dt
       const rect = canvasRef.current?.getBoundingClientRect()
-      const width = rect?.width ?? 800
-      const runnerX = width * 0.2
+      const width = rect?.width ?? 900
+      const groundY = (rect?.height ?? 500) * 0.72
+      const runnerX = width * 0.22
       const level = actions.getMetrics().level
-      const runSpeed = 135 + (level - 1) * 18
+      // Smooth steady running pace that climbs gently across waves
+      const runSpeed = 140 + (level - 1) * 14
 
       scrollRef.current += runSpeed * dt
       stumbleRef.current = Math.max(0, stumbleRef.current - dt)
 
-      // Jump gravity physics
+      const wasInAir = runnerYRef.current > 0
       if (runnerYRef.current > 0 || runnerVyRef.current > 0) {
         runnerYRef.current += runnerVyRef.current * dt
-        runnerVyRef.current -= 1250 * dt
+        runnerVyRef.current -= 1280 * dt
+        flipAngleRef.current += dt * 9.5
         if (runnerYRef.current <= 0) {
           runnerYRef.current = 0
           runnerVyRef.current = 0
+          flipAngleRef.current = 0
+          if (wasInAir) emitDust(runnerX, groundY, 10)
         }
       }
 
       spawnDistRef.current -= runSpeed * dt
       if (spawnDistRef.current <= 0) {
-        spawnObstacle(actions, width + 60)
-        spawnDistRef.current = Math.max(230, 350 - (level - 1) * 12)
+        spawnObstacle(actions, width + 70)
+        spawnDistRef.current = Math.max(250, 360 - (level - 1) * 10)
       }
 
       let collisions = 0
       const kept: Obstacle[] = []
       for (const obs of obstaclesRef.current) {
         obs.x -= runSpeed * dt
-        if (!obs.cleared && obs.x <= runnerX + 16) {
+        if (!obs.cleared && obs.x <= runnerX + obs.width * 0.5) {
           collisions += 1
           stumbleRef.current = 0.45
           obs.cleared = true
         }
-        if (obs.x > -60) kept.push(obs)
+        if (obs.x > -70) kept.push(obs)
       }
       obstaclesRef.current = kept
 
       dustRef.current = dustRef.current
         .map((d) => ({ ...d, x: d.x + d.vx * dt, y: d.y + d.vy * dt, life: d.life - dt }))
         .filter((d) => d.life > 0)
+
+      popupsRef.current = popupsRef.current
+        .map((p) => ({ ...p, y: p.y - 48 * dt, life: p.life - dt }))
+        .filter((p) => p.life > 0)
 
       if (collisions > 0) actions.loseLife(collisions)
       drawFrame()
@@ -285,8 +472,14 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
       if (target.typed >= target.text.length) {
         target.cleared = true
         const rect = canvasRef.current?.getBoundingClientRect()
-        if (rect) triggerJump(rect.width * 0.2, rect.height * 0.76)
-        actions.completeWord(target.text, 16)
+        const groundY = (rect?.height ?? 500) * 0.72
+        const runnerX = (rect?.width ?? 900) * 0.22
+        runnerVyRef.current = 435
+        flipAngleRef.current = 0
+        emitDust(runnerX, groundY, 12)
+
+        const gained = actions.completeWord(target.text, 18)
+        popupsRef.current.push({ x: runnerX + 12, y: groundY - 72, text: `+${gained}`, life: 0.75 })
       }
       drawFrame()
     }
@@ -297,7 +490,7 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Type each approaching obstacle word to vault smoothly across the city rooftops"
+      footerHint="Type the next obstacle word to launch a parkour flip across the neon skyline"
     >
       <canvas ref={canvasRef} className="h-full w-full flex-1" />
     </GameShell>

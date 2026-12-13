@@ -5,7 +5,18 @@
  */
 
 import type { ReactNode } from 'react'
-import { ArrowLeft, Flame, Heart, Pause, Play, RotateCcw, Sparkles, Target, Trophy } from 'lucide-react'
+import {
+  ArrowLeft,
+  Flame,
+  Heart,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Star,
+  Target,
+  Trophy
+} from 'lucide-react'
 import type { GameEngineController, GameMeta } from '../../engine'
 import { cn } from '../../lib/utils'
 
@@ -29,6 +40,8 @@ export default function GameShell({
     metrics,
     highScore,
     isNewBest,
+    isFavorite,
+    toggleFavorite,
     activeRequirement,
     levelUnlock,
     start,
@@ -36,125 +49,155 @@ export default function GameShell({
     restart
   } = engine
 
+  const waveProgress = ((metrics.wordsCleared % 8) / 8) * 100
+
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-[1060px] flex-col gap-3">
-      {/* Top HUD */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/60 bg-surface/80 px-4 py-2.5 backdrop-blur">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="icon-btn !h-8 !w-8"
-            title="Back to Games"
-            aria-label="Back to Games"
-          >
-            <ArrowLeft size={15} />
-          </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
-                {meta.accentBadge}
-              </span>
-              <span className="text-[10px] text-faint">·</span>
-              <span className="tnum text-[10px] font-semibold uppercase tracking-[0.14em] text-sub">
-                Wave {metrics.level}
-              </span>
+    <div className="flex h-full min-h-0 w-full flex-col gap-2.5">
+      {/* Subtle Full-Width Top HUD */}
+      <header className="relative overflow-hidden rounded-xl border border-line/70 bg-surface/90 px-4 py-2 shadow-[0_6px_20px_-12px_var(--c-shadow-soft)] backdrop-blur">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onBack}
+              className="icon-btn !h-8 !w-8"
+              title="Back to Games"
+              aria-label="Back to Games"
+            >
+              <ArrowLeft size={15} />
+            </button>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
+                  {meta.accentBadge}
+                </span>
+                <span className="text-[10px] text-faint">·</span>
+                <span className="tnum text-[10px] font-semibold uppercase tracking-[0.14em] text-sub">
+                  Wave {metrics.level}
+                </span>
+              </div>
+              <h1 className="text-sm font-semibold text-text">{meta.title}</h1>
             </div>
-            <h1 className="text-sm font-semibold text-text">{meta.title}</h1>
+          </div>
+
+          {/* Live Telemetry */}
+          <div className="flex flex-wrap items-center gap-4 sm:gap-5">
+            <div className="text-right">
+              <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
+                Score
+              </div>
+              <div className="tnum text-sm font-semibold text-accent">
+                {metrics.score.toLocaleString()}
+              </div>
+            </div>
+
+            <div className="text-right">
+              <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
+                Combo
+              </div>
+              <div
+                className={cn(
+                  'tnum flex items-center justify-end gap-1 text-sm font-semibold transition-colors',
+                  metrics.combo >= 5 ? 'text-accent' : 'text-text'
+                )}
+              >
+                {metrics.combo > 0 && <Flame size={12} className="text-accent" />}
+                <span>{metrics.combo}</span>
+                {metrics.multiplier > 1 && (
+                  <span className="rounded bg-accent-soft px-1 text-[10px] text-accent">
+                    {metrics.multiplier}×
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="hidden text-right sm:block">
+              <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
+                WPM
+              </div>
+              <div className="tnum text-sm font-semibold text-text">{metrics.wpm}</div>
+            </div>
+
+            <div className="hidden text-right sm:block">
+              <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
+                Acc
+              </div>
+              <div className="tnum text-sm font-semibold text-text">{metrics.accuracy}%</div>
+            </div>
+
+            {/* Lives */}
+            <div className="flex items-center gap-1" aria-label={`${metrics.lives} lives left`}>
+              {Array.from({ length: metrics.maxLives }).map((_, index) => {
+                const alive = index < metrics.lives
+                return (
+                  <Heart
+                    key={index}
+                    size={14}
+                    className={cn(
+                      'transition-all duration-200',
+                      alive ? 'fill-error text-error' : 'text-line'
+                    )}
+                  />
+                )
+              })}
+            </div>
+
+            {/* Controls */}
+            <div className="flex items-center gap-1 border-l border-line/50 pl-2">
+              <button
+                type="button"
+                onClick={toggleFavorite}
+                className={cn(
+                  'icon-btn !h-8 !w-8',
+                  isFavorite && 'text-accent hover:text-accent'
+                )}
+                title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                aria-pressed={isFavorite}
+              >
+                <Star size={14} className={cn(isFavorite && 'fill-accent')} />
+              </button>
+              {(status === 'playing' || status === 'paused') && (
+                <button
+                  type="button"
+                  onClick={togglePause}
+                  className="icon-btn !h-8 !w-8"
+                  title={status === 'paused' ? 'Resume (Esc)' : 'Pause (Esc)'}
+                  aria-label={status === 'paused' ? 'Resume game' : 'Pause game'}
+                >
+                  {status === 'paused' ? <Play size={14} /> : <Pause size={14} />}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={restart}
+                className="icon-btn !h-8 !w-8"
+                title="Restart (Tab)"
+                aria-label="Restart game"
+              >
+                <RotateCcw size={14} />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Live Telemetry */}
-        <div className="flex flex-wrap items-center gap-4 sm:gap-5">
-          <div className="text-right">
-            <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
-              Score
-            </div>
-            <div className="tnum text-sm font-semibold text-accent">
-              {metrics.score.toLocaleString()}
-            </div>
-          </div>
-
-          <div className="text-right">
-            <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
-              Combo
-            </div>
-            <div className="tnum flex items-center justify-end gap-1 text-sm font-semibold text-text">
-              {metrics.combo > 0 && <Flame size={12} className="text-accent" />}
-              <span>{metrics.combo}</span>
-              {metrics.multiplier > 1 && (
-                <span className="rounded bg-accent-soft px-1 text-[10px] text-accent">
-                  {metrics.multiplier}×
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="hidden text-right sm:block">
-            <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
-              WPM
-            </div>
-            <div className="tnum text-sm font-semibold text-text">{metrics.wpm}</div>
-          </div>
-
-          <div className="hidden text-right sm:block">
-            <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
-              Acc
-            </div>
-            <div className="tnum text-sm font-semibold text-text">{metrics.accuracy}%</div>
-          </div>
-
-          {/* Lives */}
-          <div className="flex items-center gap-1" aria-label={`${metrics.lives} lives left`}>
-            {Array.from({ length: metrics.maxLives }).map((_, index) => {
-              const alive = index < metrics.lives
-              return (
-                <Heart
-                  key={index}
-                  size={14}
-                  className={cn(
-                    'transition-all duration-200',
-                    alive ? 'fill-error text-error' : 'text-line'
-                  )}
-                />
-              )
-            })}
-          </div>
-
-          {/* Controls */}
-          <div className="flex items-center gap-1 border-l border-line/50 pl-2">
-            {(status === 'playing' || status === 'paused') && (
-              <button
-                type="button"
-                onClick={togglePause}
-                className="icon-btn !h-8 !w-8"
-                title={status === 'paused' ? 'Resume (Esc)' : 'Pause (Esc)'}
-                aria-label={status === 'paused' ? 'Resume game' : 'Pause game'}
-              >
-                {status === 'paused' ? <Play size={14} /> : <Pause size={14} />}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={restart}
-              className="icon-btn !h-8 !w-8"
-              title="Restart (Tab)"
-              aria-label="Restart game"
-            >
-              <RotateCcw size={14} />
-            </button>
-          </div>
+        {/* Subtle Wave Progress Hairline */}
+        <div className="absolute inset-x-0 bottom-0 h-[2px] bg-line/40">
+          <div
+            className="h-full bg-accent transition-all duration-200"
+            style={{ width: `${waveProgress}%` }}
+          />
         </div>
       </header>
 
-      {/* Playfield Stage */}
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line/60 bg-surface/65">
+      {/* Full-Screen Playfield Stage */}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/70 bg-surface/80 shadow-[0_12px_32px_-16px_var(--c-shadow)]">
         {children}
 
         {/* Idle / Start Overlay */}
         {status === 'idle' && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/80 p-6 backdrop-blur-sm">
-            <div className="w-full max-w-md rounded-2xl border border-line/70 bg-surface p-6 text-center shadow-2xl shadow-black/40">
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/75 p-6 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-2xl border border-line/80 bg-surface p-6 text-center shadow-[0_20px_50px_-16px_var(--c-shadow)]">
               <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">
                 {meta.accentBadge} mode · endless
               </div>
@@ -210,8 +253,8 @@ export default function GameShell({
 
         {/* Pause Overlay */}
         {status === 'paused' && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/75 p-6 backdrop-blur-sm">
-            <div className="w-full max-w-xs rounded-2xl border border-line/70 bg-surface p-6 text-center shadow-2xl">
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/70 p-6 backdrop-blur-sm">
+            <div className="w-full max-w-xs rounded-2xl border border-line/80 bg-surface p-6 text-center shadow-[0_20px_50px_-16px_var(--c-shadow)]">
               <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">
                 Paused
               </div>
@@ -238,8 +281,8 @@ export default function GameShell({
 
         {/* Game Over Overlay */}
         {status === 'gameover' && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/85 p-6 backdrop-blur-sm">
-            <div className="w-full max-w-md rounded-2xl border border-line/70 bg-surface p-6 text-center shadow-2xl">
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/80 p-6 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-2xl border border-line/80 bg-surface p-6 text-center shadow-[0_20px_50px_-16px_var(--c-shadow)]">
               <div className="flex items-center justify-center gap-2">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-sub">
                   Run complete

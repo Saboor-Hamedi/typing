@@ -22,13 +22,13 @@ export const GAMES: GameMeta[] = [
   {
     id: 'street-racer',
     title: 'Turbo Racer',
-    tagline: 'Fire nitro boosts and overtake rival cars',
+    tagline: 'Type clean short lines at a smooth, steady pace',
     description:
-      'Race down an endless 3-lane highway with live speed, nitro exhaust flames, and rival sports cars. Type fast to stay in turbo.',
+      'Glide down a 3-lane highway typing clean short phrases. Maintain a smooth, consistent rhythm to overtake rival sports cars.',
     rules: [
-      'Every keystroke feeds your nitro turbo and accelerates your car.',
-      'Clearing words triggers full nitro flames and overtakes rival racers.',
-      'Letting the pace bar empty stalls your engine and costs a life.'
+      'Type clean short phrases to keep your car gliding at a steady pace.',
+      'Smooth, consistent typing overtakes rival cars without sudden jumps.',
+      'Letting the line timer run out costs a life.'
     ],
     accentBadge: 'Racing'
   },
@@ -70,6 +70,19 @@ export const GAMES: GameMeta[] = [
       'Missing the drop window shatters the floor and costs a life.'
     ],
     accentBadge: 'Builder'
+  },
+  {
+    id: 'code-terminal',
+    title: 'Terminal Breacher',
+    tagline: 'Execute real developer CLI commands at speed',
+    description:
+      'Type clean Git, SQL, Rust, and Node command lines inside a live terminal to bring cluster nodes online across endless waves.',
+    rules: [
+      'Type real short developer commands including spaces and flags.',
+      'Completed commands log to the console and power up cluster nodes.',
+      'Letting a command time out costs a life.'
+    ],
+    accentBadge: 'Dev CLI'
   },
   {
     id: 'falling-words',

@@ -1,8 +1,7 @@
 /**
- * Turbo Racer — Animated Canvas 2D highway car racing game.
- * Typing words fires nitro exhaust flames, boosts your speed (km/h), and lets
- * you overtake rival cars on a scrolling 3-lane highway. Falling behind the
- * pace threshold costs a life.
+ * Turbo Racer — Smooth-paced animated Canvas 2D highway car racing game.
+ * Players type clean, readable short lines (phrases) to maintain a steady,
+ * fluid cruising pace and glide past rival sports cars without jerky jumps.
  */
 
 import { useCallback, useRef } from 'react'
@@ -18,55 +17,73 @@ import { getGameMeta } from '../registry'
 interface RivalCar {
   id: number
   lane: 0 | 1 | 2
-  /** Vertical offset relative to player (negative = ahead, positive = behind). */
   relY: number
   speed: number
   color: string
 }
 
-interface ExhaustSpark {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  life: number
-}
+const RIVAL_COLORS = ['#dc2626', '#2563eb', '#d97706']
 
-const RIVAL_COLORS = ['#fb7185', '#38bdf8', '#fb923c']
+const RACING_LINES = [
+  'hold the clean line',
+  'steady hands win laps',
+  'smooth pace beats rush',
+  'eyes ahead on apex',
+  'shift clean into gear',
+  'keep your rhythm calm',
+  'glide past the pack',
+  'focus through the bend',
+  'light touch on throttle',
+  'stay cool under speed',
+  'flow down the straight',
+  'carve the open lane',
+  'draft behind the leader',
+  'clean exit out wide',
+  'build momentum each lap',
+  'track stays clear ahead'
+]
 
 export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('street-racer')
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const wordRef = useRef('')
+  const lineRef = useRef('')
   const typedRef = useRef(0)
-  const speedRef = useRef(120)
-  const nitroRef = useRef(0)
+  const speedRef = useRef(135)
+  const targetSpeedRef = useRef(135)
   const roadOffsetRef = useRef(0)
   const playerLaneRef = useRef(1)
   const playerXRef = useRef(0.5)
   const distanceRef = useRef(0)
-  const paceTimerRef = useRef(5)
-  const paceMaxRef = useRef(5)
+  const paceTimerRef = useRef(8)
+  const paceMaxRef = useRef(8)
   const rivalsRef = useRef<RivalCar[]>([])
-  const sparksRef = useRef<ExhaustSpark[]>([])
+  const lineCursorRef = useRef(0)
 
   const spawnRivals = useCallback(() => {
     rivalsRef.current = [
-      { id: 1, lane: 0, relY: -120, speed: 128, color: RIVAL_COLORS[0] },
-      { id: 2, lane: 2, relY: -220, speed: 136, color: RIVAL_COLORS[1] },
-      { id: 3, lane: 1, relY: -330, speed: 145, color: RIVAL_COLORS[2] }
+      { id: 1, lane: 0, relY: -130, speed: 124, color: RIVAL_COLORS[0] },
+      { id: 2, lane: 2, relY: -260, speed: 130, color: RIVAL_COLORS[1] },
+      { id: 3, lane: 1, relY: -390, speed: 136, color: RIVAL_COLORS[2] }
     ]
   }, [])
 
-  const loadWord = useCallback((actions: GameEngineActions) => {
+  const loadLine = useCallback((actions: GameEngineActions) => {
     const level = actions.getMetrics().level
-    const next = actions.nextWord({
-      minLength: 3,
-      maxLength: Math.min(10, 5 + level),
-      excludeWords: wordRef.current ? [wordRef.current] : undefined
-    })
-    const duration = Math.max(2.2, 4.6 - (level - 1) * 0.22) + Math.max(0, next.length - 4) * 0.2
-    wordRef.current = next
+    let nextLine: string
+
+    if (lineCursorRef.current < RACING_LINES.length) {
+      nextLine = RACING_LINES[lineCursorRef.current]
+      lineCursorRef.current += 1
+    } else {
+      // Compose endless clean 3-word short lines from the offline word pool
+      const w1 = actions.nextWord({ minLength: 3, maxLength: 6 })
+      const w2 = actions.nextWord({ minLength: 3, maxLength: 6, excludeWords: [w1] })
+      const w3 = actions.nextWord({ minLength: 3, maxLength: 7, excludeWords: [w1, w2] })
+      nextLine = `${w1} ${w2} ${w3}`
+    }
+
+    const duration = Math.max(4.8, 9.2 - (level - 1) * 0.32) + Math.max(0, nextLine.length - 18) * 0.16
+    lineRef.current = nextLine
     typedRef.current = 0
     paceTimerRef.current = duration
     paceMaxRef.current = duration
@@ -77,27 +94,19 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     x: number,
     y: number,
     bodyColor: string,
-    accentColor: string,
-    isPlayer: boolean,
-    nitro: number
+    isPlayer: boolean
   ) => {
     ctx.save()
     ctx.translate(x, y)
 
-    // Exhaust flame on nitro boost
-    if (isPlayer && nitro > 0) {
-      const flameLen = 14 + nitro * 22 + Math.random() * 6
-      ctx.fillStyle = accentColor
-      ctx.beginPath()
-      ctx.moveTo(-8, 22)
-      ctx.lineTo(0, 22 + flameLen)
-      ctx.lineTo(8, 22)
-      ctx.closePath()
-      ctx.fill()
-    }
+    // Soft ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)'
+    ctx.beginPath()
+    ctx.roundRect(-15, -18, 30, 44, 8)
+    ctx.fill()
 
     // Wheels
-    ctx.fillStyle = '#090a0d'
+    ctx.fillStyle = '#18181b'
     ctx.fillRect(-17, -15, 5, 11)
     ctx.fillRect(12, -15, 5, 11)
     ctx.fillRect(-17, 6, 5, 11)
@@ -109,21 +118,20 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     ctx.roundRect(-14, -22, 28, 44, 7)
     ctx.fill()
 
-    // Windshield & roof
-    ctx.fillStyle = '#0b0e14cc'
+    // Cabin glass
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)'
     ctx.beginPath()
-    ctx.roundRect(-10, -10, 20, 18, 4)
+    ctx.roundRect(-10, -9, 20, 17, 4)
     ctx.fill()
 
     // Headlights
-    ctx.fillStyle = '#ffffffcc'
-    ctx.fillRect(-10, -21, 5, 3)
-    ctx.fillRect(5, -21, 5, 3)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
+    ctx.fillRect(-10, -21, 5, 2.5)
+    ctx.fillRect(5, -21, 5, 2.5)
 
-    // Player stripe
     if (isPlayer) {
-      ctx.fillStyle = '#00000044'
-      ctx.fillRect(-2.5, -22, 5, 44)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
+      ctx.fillRect(-2, -22, 4, 44)
     }
     ctx.restore()
   }
@@ -137,38 +145,37 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     const palette = readCanvasPalette()
     ctx.clearRect(0, 0, width, height)
 
-    // Road geometry (centered 3-lane highway)
-    const roadW = Math.min(340, width * 0.56)
+    const roadW = Math.min(380, width * 0.52)
     const roadLeft = (width - roadW) / 2
     const laneW = roadW / 3
-    const playerY = height * 0.72
+    const playerY = height * 0.68
 
-    // Shoulder / roadside backdrop
+    // Subtle full-bleed background
     ctx.fillStyle = palette.bg
     ctx.fillRect(0, 0, width, height)
 
-    // Scrolling roadside speed markers
+    // Steady roadside mileposts
     ctx.fillStyle = palette.line
-    for (let y = (roadOffsetRef.current % 48) - 48; y < height + 48; y += 48) {
-      ctx.fillRect(roadLeft - 24, y, 10, 20)
-      ctx.fillRect(roadLeft + roadW + 14, y, 10, 20)
+    for (let y = (roadOffsetRef.current % 64) - 64; y < height + 64; y += 64) {
+      ctx.fillRect(roadLeft - 26, y, 8, 16)
+      ctx.fillRect(roadLeft + roadW + 18, y, 8, 16)
     }
 
-    // Asphalt surface
+    // Highway asphalt
     ctx.fillStyle = palette.surface
     ctx.fillRect(roadLeft, 0, roadW, height)
 
-    // Road edge curbs
+    // Clean curb edges
     ctx.fillStyle = palette.accent
-    ctx.globalAlpha = 0.45
-    ctx.fillRect(roadLeft, 0, 3, height)
-    ctx.fillRect(roadLeft + roadW - 3, 0, 3, height)
+    ctx.globalAlpha = 0.35
+    ctx.fillRect(roadLeft, 0, 2.5, height)
+    ctx.fillRect(roadLeft + roadW - 2.5, 0, 2.5, height)
     ctx.globalAlpha = 1
 
-    // Dashed lane dividers
+    // Smoothly scrolling dashed lane lines
     ctx.strokeStyle = palette.line
     ctx.lineWidth = 2
-    ctx.setLineDash([22, 22])
+    ctx.setLineDash([24, 28])
     ctx.lineDashOffset = -roadOffsetRef.current
     for (let i = 1; i < 3; i += 1) {
       const lx = roadLeft + laneW * i
@@ -184,74 +191,77 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       const rx = roadLeft + laneW * (rival.lane + 0.5)
       const ry = playerY + rival.relY
       if (ry > -50 && ry < height + 50) {
-        drawCar(ctx, rx, ry, rival.color, palette.accent, false, 0)
+        drawCar(ctx, rx, ry, rival.color, false)
       }
     }
 
-    // Exhaust sparks
-    for (const s of sparksRef.current) {
-      ctx.fillStyle = palette.accent
-      ctx.globalAlpha = Math.max(0, s.life * 2)
-      ctx.beginPath()
-      ctx.arc(s.x, s.y, 2.2, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.globalAlpha = 1
-
-    // Player sports car
+    // Player car gliding smoothly
     const px = roadLeft + playerXRef.current * roadW
-    drawCar(ctx, px, playerY, palette.accent, palette.accent, true, nitroRef.current)
+    drawCar(ctx, px, playerY, palette.accent, true)
 
-    // Speedometer & distance HUD on canvas sides
-    ctx.font = '700 22px "JetBrains Mono Variable", monospace'
+    // Minimal telemetry (left & right)
+    ctx.font = '600 20px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = palette.accent
     ctx.textAlign = 'left'
-    ctx.fillText(`${Math.round(speedRef.current)}`, 24, 42)
+    ctx.fillText(`${Math.round(speedRef.current)}`, 26, 40)
     ctx.font = '600 10px "Inter Variable", sans-serif'
     ctx.fillStyle = palette.sub
-    ctx.fillText('KM/H', 24, 58)
+    ctx.fillText('KM/H · STEADY PACE', 26, 56)
 
     ctx.textAlign = 'right'
-    ctx.font = '700 16px "JetBrains Mono Variable", monospace'
+    ctx.font = '600 16px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = palette.text
-    ctx.fillText(`${(distanceRef.current / 1000).toFixed(2)} km`, width - 24, 42)
+    ctx.fillText(`${(distanceRef.current / 1000).toFixed(2)} km`, width - 26, 40)
     ctx.font = '600 10px "Inter Variable", sans-serif'
     ctx.fillStyle = palette.sub
-    ctx.fillText('DISTANCE', width - 24, 58)
+    ctx.fillText('DISTANCE', width - 26, 56)
 
-    // Active word prompt card at top center
-    const word = wordRef.current
-    if (word) {
+    // Clean short-line prompt docked smoothly at bottom center
+    const line = lineRef.current
+    if (line) {
       ctx.textAlign = 'left'
-      ctx.font = '600 22px "JetBrains Mono Variable", monospace'
-      const tw = ctx.measureText(word).width
-      const boxW = Math.max(170, tw + 44)
+      ctx.font = '500 20px "JetBrains Mono Variable", monospace'
+      const tw = ctx.measureText(line).width
+      const boxW = Math.min(width - 40, Math.max(320, tw + 56))
       const bx = width / 2 - boxW / 2
-      const by = 22
+      const by = height - 84
 
-      ctx.fillStyle = `${palette.surface}f2`
-      ctx.strokeStyle = nitroRef.current > 0.2 ? palette.accent : palette.line
-      ctx.lineWidth = 1.6
+      ctx.fillStyle = palette.surface
+      ctx.strokeStyle = palette.line
+      ctx.lineWidth = 1.25
       ctx.beginPath()
-      ctx.roundRect(bx, by, boxW, 56, 14)
+      ctx.roundRect(bx, by, boxW, 60, 14)
       ctx.fill()
       ctx.stroke()
 
-      const typedStr = word.slice(0, typedRef.current)
-      const restStr = word.slice(typedRef.current)
-      const sx = width / 2 - tw / 2
+      const typedStr = line.slice(0, typedRef.current)
+      const currentChar = line[typedRef.current] ?? ''
+      const restStr = line.slice(typedRef.current + 1)
+      const startX = width / 2 - tw / 2
+      const textY = by + 25
+
       ctx.textBaseline = 'middle'
       ctx.fillStyle = palette.accent
-      ctx.fillText(typedStr, sx, by + 25)
-      ctx.fillStyle = palette.text
-      ctx.fillText(restStr, sx + ctx.measureText(typedStr).width, by + 25)
+      ctx.fillText(typedStr, startX, textY)
 
-      // Pace timer bar inside prompt
+      const curX = startX + ctx.measureText(typedStr).width
+      ctx.fillStyle = palette.text
+      ctx.fillText(currentChar, curX, textY)
+      if (currentChar) {
+        const cw = Math.max(8, ctx.measureText(currentChar).width)
+        ctx.fillStyle = palette.accent
+        ctx.fillRect(curX, textY + 12, cw, 2)
+      }
+
+      ctx.fillStyle = palette.sub
+      ctx.fillText(restStr, curX + ctx.measureText(currentChar).width, textY)
+
+      // Smooth pace bar
       const ratio = Math.max(0, paceTimerRef.current / Math.max(0.1, paceMaxRef.current))
       ctx.fillStyle = palette.elevated
-      ctx.fillRect(bx + 14, by + 44, boxW - 28, 4)
-      ctx.fillStyle = ratio < 0.3 ? palette.error : palette.accent
-      ctx.fillRect(bx + 14, by + 44, (boxW - 28) * ratio, 4)
+      ctx.fillRect(bx + 18, by + 48, boxW - 36, 3.5)
+      ctx.fillStyle = ratio < 0.25 ? palette.error : palette.accent
+      ctx.fillRect(bx + 18, by + 48, (boxW - 36) * ratio, 3.5)
     }
   }, [])
 
@@ -259,107 +269,85 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     gameId: 'street-racer',
     initialLives: 3,
     onReset: () => {
-      wordRef.current = ''
+      lineRef.current = ''
       typedRef.current = 0
-      speedRef.current = 120
-      nitroRef.current = 0
+      speedRef.current = 135
+      targetSpeedRef.current = 135
       roadOffsetRef.current = 0
       distanceRef.current = 0
       playerLaneRef.current = 1
       playerXRef.current = 0.5
-      sparksRef.current = []
+      lineCursorRef.current = 0
       spawnRivals()
       drawFrame()
     },
     onStart: (actions) => {
       spawnRivals()
-      loadWord(actions)
+      loadLine(actions)
     },
     onTick: (dt, actions) => {
       const level = actions.getMetrics().level
-      const baseCruise = 115 + (level - 1) * 12
+      const liveWpm = actions.getMetrics().wpm
+      // Smooth, steady pace derived gently from wave + live WPM (no sudden jumps)
+      const desired = Math.min(240, 128 + (level - 1) * 8 + Math.min(75, liveWpm * 0.65))
+      targetSpeedRef.current = desired
+      speedRef.current += (targetSpeedRef.current - speedRef.current) * Math.min(1, dt * 1.8)
 
-      // Decay nitro & smoothly ease speed back toward cruise
-      nitroRef.current = Math.max(0, nitroRef.current - dt * 1.4)
-      const targetSpeed = baseCruise + nitroRef.current * 140
-      speedRef.current += (targetSpeed - speedRef.current) * Math.min(1, dt * 6)
+      roadOffsetRef.current += speedRef.current * dt * 1.9
+      distanceRef.current += speedRef.current * dt * 0.42
 
-      roadOffsetRef.current += speedRef.current * dt * 2.4
-      distanceRef.current += speedRef.current * dt * 0.45
-
-      // Smoothly steer player car away from close rivals in same lane
-      const aheadSameLane = rivalsRef.current.find(
-        (r) => r.lane === playerLaneRef.current && r.relY < 0 && r.relY > -130
+      // Gentle lane weave around slower traffic
+      const ahead = rivalsRef.current.find(
+        (r) => r.lane === playerLaneRef.current && r.relY < 0 && r.relY > -140
       )
-      if (aheadSameLane) {
-        const alt = ([0, 1, 2] as const).find((l) => l !== playerLaneRef.current)
-        if (alt !== undefined) playerLaneRef.current = alt
+      if (ahead) {
+        const open = ([0, 1, 2] as const).find(
+          (l) =>
+            l !== playerLaneRef.current &&
+            rivalsRef.current.every((r) => r.lane !== l || Math.abs(r.relY) > 100)
+        )
+        if (open !== undefined) playerLaneRef.current = open
       }
       const targetX = (playerLaneRef.current + 0.5) / 3
-      playerXRef.current += (targetX - playerXRef.current) * Math.min(1, dt * 8)
+      playerXRef.current += (targetX - playerXRef.current) * Math.min(1, dt * 4.5)
 
-      // Move rivals relative to player speed
       for (const rival of rivalsRef.current) {
-        rival.relY += (speedRef.current - rival.speed) * dt * 1.5
-        if (rival.relY > 260) {
-          rival.relY = -280 - Math.random() * 160
+        rival.relY += (speedRef.current - rival.speed) * dt * 1.15
+        if (rival.relY > 280) {
+          rival.relY = -300 - Math.random() * 140
           rival.lane = Math.floor(Math.random() * 3) as 0 | 1 | 2
-          rival.speed = baseCruise + 8 + Math.random() * 30
-        } else if (rival.relY < -440) {
-          rival.relY = -180
+          rival.speed = Math.max(105, speedRef.current - 12 - Math.random() * 16)
+        } else if (rival.relY < -460) {
+          rival.relY = -200
         }
       }
 
-      // Emit exhaust sparks during nitro
-      if (nitroRef.current > 0.15 && canvasRef.current) {
-        const rect = canvasRef.current.getBoundingClientRect()
-        const roadW = Math.min(340, rect.width * 0.56)
-        const px = (rect.width - roadW) / 2 + playerXRef.current * roadW
-        sparksRef.current.push({
-          x: px + (Math.random() - 0.5) * 10,
-          y: rect.height * 0.72 + 24,
-          vx: (Math.random() - 0.5) * 35,
-          vy: 140 + Math.random() * 80,
-          life: 0.35
-        })
-      }
-
-      sparksRef.current = sparksRef.current
-        .map((s) => ({ ...s, x: s.x + s.vx * dt, y: s.y + s.vy * dt, life: s.life - dt }))
-        .filter((s) => s.life > 0)
-
-      // Pace timer check
-      if (wordRef.current) {
+      if (lineRef.current) {
         paceTimerRef.current = Math.max(0, paceTimerRef.current - dt)
         if (paceTimerRef.current <= 0) {
-          speedRef.current = Math.max(70, speedRef.current - 55)
           const ended = actions.loseLife(1)
-          if (!ended) loadWord(actions)
+          if (!ended) loadLine(actions)
         }
       }
-
       drawFrame()
     },
     onKey: (char, actions) => {
-      const current = wordRef.current
+      const current = lineRef.current
       if (!current) return
 
       if (char !== current[typedRef.current]) {
         actions.registerMiss()
-        speedRef.current = Math.max(80, speedRef.current - 18)
         drawFrame()
         return
       }
 
       actions.registerHit()
       typedRef.current += 1
-      nitroRef.current = Math.min(1, nitroRef.current + 0.18)
 
       if (typedRef.current >= current.length) {
-        nitroRef.current = 1
-        const bonus = Math.round((paceTimerRef.current / Math.max(0.1, paceMaxRef.current)) * 28)
+        const bonus = Math.round((paceTimerRef.current / Math.max(0.1, paceMaxRef.current)) * 30)
         actions.completeWord(current, bonus)
-        loadWord(actions)
+        loadLine(actions)
       }
       drawFrame()
     }
@@ -370,7 +358,7 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Type fast to fire nitro flames and overtake rival cars on the highway"
+      footerHint="Type clean short lines at a smooth, steady pace to glide past rival racers"
     >
       <canvas ref={canvasRef} className="h-full w-full flex-1" />
     </GameShell>

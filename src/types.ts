@@ -132,7 +132,7 @@ export interface MissedWordRecord {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'carbon',
+  theme: 'dark',
   mode: 'words',
   timeLimit: 30,
   wordLimit: 10,

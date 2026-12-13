@@ -4,7 +4,7 @@
  * every thumbnail loads instantly offline and adapts to all 8 app themes.
  */
 
-import { Building2, Car, Droplets, Shield, Skull, Swords } from 'lucide-react'
+import { Building2, Car, Droplets, Shield, Skull, Swords, Terminal } from 'lucide-react'
 import type { GameId } from '../../engine'
 
 export default function GameThumbnail({ gameId }: { gameId: GameId }) {
@@ -28,7 +28,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
               mist
             </span>
           </div>
-          <div className="absolute left-[56%] top-[34%] flex flex-col items-center transition-transform duration-300 group-hover:translate-y-1">
+          <div className="absolute left-[56%] top-[34%] flex flex-col items-center">
             <Droplets size={18} className="text-accent" />
             <span className="-mt-1 rounded border border-accent bg-surface px-1.5 py-0.5 shadow-[0_0_12px_-3px_var(--c-accent)]">
               <span className="text-accent">ra</span>
@@ -47,7 +47,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
             <div className="absolute inset-y-0 left-2/3 border-l border-dashed border-line/70" />
           </div>
           <span className="absolute left-[40%] top-[20%] h-5 w-3 rounded bg-error/80" />
-          <div className="absolute bottom-[16%] left-1/2 flex -translate-x-1/2 flex-col items-center transition-transform duration-300 group-hover:-translate-y-1.5">
+          <div className="absolute bottom-[16%] left-1/2 flex -translate-x-1/2 flex-col items-center">
             <Car size={20} className="text-accent" />
             <span className="h-3 w-1.5 rounded-b-full bg-accent/80 blur-[1px]" />
           </div>
@@ -67,13 +67,13 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
             </div>
           </div>
           <div className="flex items-center justify-center gap-6">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/60 bg-accent-soft text-accent transition-transform duration-200 group-hover:translate-x-1">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/60 bg-accent-soft text-accent">
               <Swords size={16} />
             </span>
             <span className="rounded border border-error/60 bg-surface px-1.5 py-0.5 text-error">
               parry
             </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-error/55 bg-error/15 text-error transition-transform duration-200 group-hover:-translate-x-1">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-error/55 bg-error/15 text-error">
               <Swords size={16} />
             </span>
           </div>
@@ -87,7 +87,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
           <div className="absolute bottom-[24%] left-[32%] h-20 w-10 bg-elevated/60" />
           <div className="absolute bottom-[24%] right-[16%] h-16 w-12 bg-elevated/70" />
           <div className="absolute inset-x-0 bottom-[24%] h-0.5 bg-accent/60" />
-          <span className="absolute bottom-[40%] left-[24%] h-4 w-4 rounded-full bg-accent transition-transform duration-300 group-hover:-translate-y-2" />
+          <span className="absolute bottom-[40%] left-[24%] h-4 w-4 rounded-full bg-accent" />
           <div className="absolute bottom-[24%] right-[24%] flex flex-col items-center">
             <span className="mb-1 rounded border border-accent bg-surface px-1.5 py-0.5">
               <span className="text-accent">va</span>ult
@@ -100,7 +100,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {gameId === 'sky-tower' && (
         <div className="relative flex h-full w-full flex-col items-center justify-end pb-3 font-mono text-[9px]">
           <div className="absolute top-0 left-1/2 h-8 w-px bg-line/80" />
-          <span className="mb-2 rounded border border-accent bg-surface px-2.5 py-0.5 transition-transform duration-300 group-hover:translate-y-1">
+          <span className="mb-2 rounded border border-accent bg-surface px-2.5 py-0.5">
             <span className="text-accent">st</span>eel
           </span>
           <div className="flex flex-col items-center gap-1">
@@ -113,12 +113,34 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
         </div>
       )}
 
+      {gameId === 'code-terminal' && (
+        <div className="relative flex h-full w-full flex-col justify-between p-3 font-mono text-[9px]">
+          <div className="flex items-center justify-between text-faint">
+            <span className="inline-flex items-center gap-1 text-accent">
+              <Terminal size={10} /> cluster
+            </span>
+            <div className="flex gap-1">
+              <span className="h-1.5 w-3 rounded-full bg-accent" />
+              <span className="h-1.5 w-3 rounded-full bg-accent" />
+              <span className="h-1.5 w-3 rounded-full bg-line" />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <div className="truncate text-faint">$ git status --short</div>
+            <div className="rounded border border-accent/60 bg-surface px-2 py-1 text-[10px]">
+              <span className="text-accent">$ cargo </span>
+              <span className="text-text">test</span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {gameId === 'falling-words' && (
         <div className="relative h-full w-full font-mono text-[10px]">
           <span className="absolute left-[18%] top-[14%] rounded-md border border-line/70 bg-surface px-2 py-0.5 text-sub">
             orbit
           </span>
-          <span className="absolute left-[54%] top-[34%] rounded-md border border-accent bg-surface px-2 py-0.5 shadow-[0_0_12px_-3px_var(--c-accent)] transition-transform duration-300 group-hover:translate-y-1">
+          <span className="absolute left-[54%] top-[34%] rounded-md border border-accent bg-surface px-2 py-0.5">
             <span className="text-accent">sp</span>
             <span className="text-text">ark</span>
           </span>
@@ -132,14 +154,14 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
 
       {gameId === 'speed-blitz' && (
         <div className="relative flex h-full w-full flex-col items-center justify-center gap-2.5 px-5">
-          <div className="rounded-lg border border-line/70 bg-surface px-3.5 py-1.5 font-mono text-sm font-semibold tracking-wider transition-transform duration-200 group-hover:scale-105">
+          <div className="rounded-lg border border-line/70 bg-surface px-3.5 py-1.5 font-mono text-sm font-semibold tracking-wider">
             <span className="text-accent">vel</span>
             <span className="border-b-2 border-accent text-text">o</span>
             <span className="text-sub/60">city</span>
           </div>
           <div className="w-3/4">
             <div className="h-2 w-full overflow-hidden rounded-full bg-elevated">
-              <div className="h-full w-[64%] rounded-full bg-accent transition-all duration-300 group-hover:w-[82%]" />
+              <div className="h-full w-[64%] rounded-full bg-accent" />
             </div>
           </div>
         </div>
@@ -173,7 +195,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
         <div className="relative h-full w-full font-mono text-[9px]">
           <div className="absolute inset-x-0 top-1/2 h-px bg-line/60" />
           <div className="absolute inset-y-0 left-1/2 w-px bg-line/60" />
-          <div className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-accent/70 bg-surface text-accent shadow-[0_0_16px_-4px_var(--c-accent)] transition-transform duration-300 group-hover:scale-110">
+          <div className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-accent/70 bg-surface text-accent">
             <Shield size={14} />
           </div>
           <span className="absolute left-1/2 top-[12%] -translate-x-1/2 rounded border border-accent bg-surface px-1.5 py-0.5">
@@ -255,7 +277,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
               <span
                 className={
                   lane.accent
-                    ? 'absolute -translate-x-1/2 rounded border border-accent bg-surface px-2 py-0.5 text-text transition-transform duration-300 group-hover:-translate-x-[65%]'
+                    ? 'absolute -translate-x-1/2 rounded border border-accent bg-surface px-2 py-0.5 text-text'
                     : 'absolute -translate-x-1/2 rounded border border-line/70 bg-surface px-2 py-0.5 text-sub'
                 }
                 style={{ left: lane.x }}
@@ -312,7 +334,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
 
       {gameId === 'pulse-cadence' && (
         <div className="relative flex h-full w-full items-center justify-center">
-          <div className="h-24 w-24 rounded-full border-2 border-accent/65 shadow-[0_0_22px_-4px_var(--c-accent)] transition-transform duration-300 group-hover:scale-110" />
+          <div className="h-24 w-24 rounded-full border-2 border-accent/65" />
           <div className="absolute h-16 w-16 rounded-full border border-line/60" />
           <span className="absolute rounded-lg border border-line/70 bg-surface/95 px-2.5 py-1 font-mono text-xs font-semibold">
             <span className="text-accent">be</span>

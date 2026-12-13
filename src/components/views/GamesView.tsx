@@ -1,6 +1,8 @@
 /**
- * Arcade Games Hub — Lists all 10 endless offline typing games and shows
- * how every game run contributes to unlocking your next Profile Avatar level.
+ * Full-Screen Responsive Arcade Games Hub.
+ * Lists all 16 endless offline typing games with visual thumbnails, theme-aware
+ * subtle elevation, Profile Avatar unlock progress, and 1-click return to
+ * Classic Typing.
  */
 
 import { useEffect, useState, type ComponentType } from 'react'
@@ -20,8 +22,10 @@ import {
   Shield,
   Shuffle,
   Skull,
+  Star,
   Swords,
   Target,
+  Terminal,
   Trophy,
   Zap
 } from 'lucide-react'
@@ -30,13 +34,16 @@ import {
   getArcadeLevelRequirement,
   loadGameScores,
   syncGameScoresFromDb,
+  toggleFavoriteGameInDb,
   type GameId
 } from '../../engine'
 import { LEVEL_COUNT } from '../../lib/levels'
+import { cn } from '../../lib/utils'
 import LevelArt from '../levels/LevelArt'
 import GameThumbnail from '../games/GameThumbnail'
 import AnagramBurstGame from '../games/anagram-burst/AnagramBurstGame'
 import BossRaidGame from '../games/boss-raid/BossRaidGame'
+import CodeTerminalGame from '../games/code-terminal/CodeTerminalGame'
 import CoreDefenseGame from '../games/core-defense/CoreDefenseGame'
 import CyberDuelGame from '../games/cyber-duel/CyberDuelGame'
 import FallingWordsGame from '../games/falling-words/FallingWordsGame'
@@ -58,6 +65,7 @@ const GAME_COMPONENTS: Record<GameId, ComponentType<{ onBack: () => void }>> = {
   'cyber-duel': CyberDuelGame,
   'rooftop-runner': RooftopRunnerGame,
   'sky-tower': SkyTowerGame,
+  'code-terminal': CodeTerminalGame,
   'falling-words': FallingWordsGame,
   'speed-blitz': SpeedBlitzGame,
   'memory-flash': MemoryFlashGame,
@@ -76,6 +84,7 @@ const GAME_ICONS: Record<GameId, typeof Zap> = {
   'cyber-duel': Swords,
   'rooftop-runner': Footprints,
   'sky-tower': Building2,
+  'code-terminal': Terminal,
   'falling-words': ArrowDownToLine,
   'speed-blitz': Zap,
   'memory-flash': Eye,
@@ -91,6 +100,7 @@ const GAME_ICONS: Record<GameId, typeof Zap> = {
 export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void }) {
   const { currentLevel, completedCount, remainingCount } = useLevelProgress()
   const [activeGame, setActiveGame] = useState<GameId | null>(null)
+  const [filter, setFilter] = useState<'all' | 'favorites'>('all')
   const [scores, setScores] = useState(() => loadGameScores())
 
   useEffect(() => {
@@ -103,7 +113,18 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
     void syncGameScoresFromDb().then(setScores)
   }
 
+  const handleToggleFavorite = (gameId: GameId) => {
+    void toggleFavoriteGameInDb(gameId).then(() => {
+      setScores(loadGameScores())
+    })
+  }
+
   const requirement = getArcadeLevelRequirement(currentLevel.level)
+  const favoriteCount = GAMES.filter((g) => scores[g.id]?.isFavorite).length
+
+  // Keep card order stable when toggling favorites (never jump cards upward)
+  const visibleGames =
+    filter === 'favorites' ? GAMES.filter((g) => Boolean(scores[g.id]?.isFavorite)) : GAMES
 
   if (activeGame) {
     const ActiveComponent = GAME_COMPONENTS[activeGame]
@@ -111,132 +132,187 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
   }
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-[1160px] flex-col overflow-y-auto pb-8">
-      <div className="fade-up flex flex-wrap items-end justify-between gap-4">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-y-auto px-1 pb-6">
+      {/* Subtle Full-Width Top Bar */}
+      <div className="fade-up flex flex-wrap items-center justify-between gap-4 border-b border-line/60 pb-4">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-accent">
-            arcade · {GAMES.length} endless games
+            arcade · {GAMES.length} offline games
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-text sm:text-3xl">
+          <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-text sm:text-2xl">
             Typing Games
           </h1>
-          <p className="mt-1.5 text-sm text-sub">
-            All offline, all endless, powered by one shared engine. Every game unlocks your next
-            Profile Avatar level.
-          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenClassic}
-          className="btn !px-3.5 !py-2 !text-xs"
-          title="Return to your default Classic Typing game"
-        >
-          <Keyboard size={14} /> Classic Typing
-        </button>
-      </div>
-
-      {/* Profile Avatar Level Progress Banner */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line/60 bg-surface/80 p-4">
-        <div className="flex items-center gap-3.5">
-          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl ring-1 ring-accent/45">
-            <LevelArt level={currentLevel} eager />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em]">
-              <span className="text-accent">
-                {remainingCount === 0
-                  ? 'All avatars unlocked'
-                  : `Profile Avatar · Level ${currentLevel.level}/${LEVEL_COUNT}`}
-              </span>
-              <span className="rounded-full bg-elevated px-2 py-0.5 text-[9px] text-sub">
-                {requirement.tierLabel}
-              </span>
-            </div>
-            <div className="mt-0.5 text-sm font-semibold text-text">
-              {currentLevel.name} ({completedCount}/{LEVEL_COUNT} unlocked)
-            </div>
-          </div>
-        </div>
-
-        {remainingCount > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-sub">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft px-3 py-1 font-medium text-accent">
-              <Target size={12} /> Next unlock: {requirement.minWpm} WPM · {requirement.minAccuracy}%
-              acc · {requirement.minWords} words
-              {requirement.minCombo > 0 ? ` · ${requirement.minCombo}× combo` : ''}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* 10-Game Grid */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {GAMES.map((game) => {
-          const Icon = GAME_ICONS[game.id]
-          const record = scores[game.id]
-          return (
-            <div
-              key={game.id}
-              className="group flex flex-col justify-between rounded-2xl border border-line/60 bg-surface/80 p-5 transition-all duration-150 hover:border-accent/45 hover:bg-surface"
+        <div className="flex flex-wrap items-center gap-3">
+          {/* All / Favorites Filter */}
+          <div className="seg" role="tablist" aria-label="Filter games">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === 'all'}
+              data-active={filter === 'all'}
+              onClick={() => setFilter('all')}
+              className="pill !px-3 !py-1 !text-[11px]"
             >
-              <div>
-                {/* Visual thumbnail preview */}
-                <GameThumbnail gameId={game.id} />
+              All ({GAMES.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === 'favorites'}
+              data-active={filter === 'favorites'}
+              onClick={() => setFilter('favorites')}
+              className="pill !px-3 !py-1 !text-[11px]"
+            >
+              <Star size={11} className={cn(filter === 'favorites' && 'fill-current')} />
+              Favorites ({favoriteCount})
+            </button>
+          </div>
 
-                <div className="mt-3.5 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                      <Icon size={14} />
-                    </span>
-                    <h2 className="text-sm font-semibold text-text">{game.title}</h2>
-                  </div>
-                  <span className="rounded-full border border-line/60 bg-elevated/40 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-sub">
-                    {game.accentBadge}
-                  </span>
-                </div>
-
-                <p className="mt-1.5 text-xs font-medium text-accent/90">{game.tagline}</p>
-                <p className="mt-1.5 text-xs leading-relaxed text-sub">{game.description}</p>
+          {/* Compact Profile Avatar Progress Pill */}
+          <div className="flex items-center gap-2.5 rounded-xl border border-line/70 bg-surface px-3 py-1.5 shadow-[0_6px_18px_-12px_var(--c-shadow-soft)]">
+            <div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg ring-1 ring-accent/40">
+              <LevelArt level={currentLevel} eager />
+            </div>
+            <div className="text-left leading-tight">
+              <div className="text-[10px] font-semibold text-text">
+                Lvl {currentLevel.level}/{LEVEL_COUNT} · {currentLevel.name}
               </div>
-
-              <div className="mt-5">
-                <div className="mb-3.5 grid grid-cols-3 gap-2 rounded-xl border border-line/45 bg-elevated/25 p-2 text-center">
-                  <div>
-                    <div className="tnum flex items-center justify-center gap-1 text-xs font-semibold text-accent">
-                      <Trophy size={11} />
-                      {record.bestScore.toLocaleString()}
-                    </div>
-                    <div className="mt-0.5 text-[9px] uppercase tracking-[0.12em] text-faint">
-                      Best
-                    </div>
-                  </div>
-                  <div>
-                    <div className="tnum text-xs font-semibold text-text">{record.bestWpm}</div>
-                    <div className="mt-0.5 text-[9px] uppercase tracking-[0.12em] text-faint">
-                      WPM
-                    </div>
-                  </div>
-                  <div>
-                    <div className="tnum text-xs font-semibold text-text">{record.plays}</div>
-                    <div className="mt-0.5 text-[9px] uppercase tracking-[0.12em] text-faint">
-                      Runs
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveGame(game.id)}
-                  className="btn btn-accent w-full justify-center"
-                >
-                  <Play size={14} /> Play {game.title}
-                </button>
+              <div className="tnum flex items-center gap-1 text-[10px] text-sub">
+                {remainingCount > 0 ? (
+                  <>
+                    <Target size={10} className="text-accent" />
+                    <span>
+                      {requirement.tierLabel}: {requirement.minWpm}wpm · {requirement.minAccuracy}% ·{' '}
+                      {requirement.minWords}w
+                      {requirement.minCombo > 0 ? ` · ${requirement.minCombo}×` : ''}
+                    </span>
+                  </>
+                ) : (
+                  <span>All {completedCount} avatars unlocked</span>
+                )}
               </div>
             </div>
-          )
-        })}
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenClassic}
+            className="btn !px-3.5 !py-2 !text-xs"
+            title="Return to your default Classic Typing game"
+          >
+            <Keyboard size={14} /> Classic Typing
+          </button>
+        </div>
       </div>
+
+      {/* Full-Screen Responsive Card Grid */}
+      {visibleGames.length === 0 ? (
+        <div className="mt-10 flex flex-col items-center justify-center rounded-2xl border border-line/60 bg-surface/60 p-10 text-center">
+          <Star size={24} className="text-faint" />
+          <p className="mt-3 text-sm font-medium text-text">No favorite games yet</p>
+          <p className="mt-1 text-xs text-sub">
+            Click the star icon on any game card to pin it here for quick access.
+          </p>
+          <button
+            type="button"
+            onClick={() => setFilter('all')}
+            className="btn mt-4 !px-4 !py-2 !text-xs"
+          >
+            Browse all {GAMES.length} games
+          </button>
+        </div>
+      ) : (
+        <div className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+          {visibleGames.map((game) => {
+            const Icon = GAME_ICONS[game.id]
+            const record = scores[game.id]
+            const fav = Boolean(record?.isFavorite)
+            return (
+              <div
+                key={game.id}
+                className={cn(
+                  'group relative flex flex-col justify-between rounded-2xl border bg-surface p-4 transition-colors duration-150 hover:border-accent/40',
+                  fav ? 'border-accent/45' : 'border-line/70'
+                )}
+              >
+                <div>
+                  <div className="relative">
+                    <GameThumbnail gameId={game.id} />
+                    <button
+                      type="button"
+                      onClick={() => handleToggleFavorite(game.id)}
+                      title={fav ? 'Remove from favorites' : 'Pin as favorite'}
+                      aria-label={fav ? `Unfavorite ${game.title}` : `Favorite ${game.title}`}
+                      aria-pressed={fav}
+                      className={cn(
+                        'absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg border backdrop-blur transition-all',
+                        fav
+                          ? 'border-accent/60 bg-surface/95 text-accent'
+                          : 'border-line/70 bg-surface/80 text-sub opacity-80 hover:border-accent/50 hover:text-accent group-hover:opacity-100'
+                      )}
+                    >
+                      <Star size={13} className={cn(fav && 'fill-accent')} />
+                    </button>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                        <Icon size={14} />
+                      </span>
+                      <h2 className="truncate text-sm font-semibold text-text">{game.title}</h2>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-line/70 bg-elevated/60 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-sub">
+                      {game.accentBadge}
+                    </span>
+                  </div>
+
+                  <p className="mt-1.5 text-[11px] font-medium text-accent">{game.tagline}</p>
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-sub">
+                    {game.description}
+                  </p>
+                </div>
+
+                <div className="mt-4">
+                  <div className="mb-3 grid grid-cols-3 gap-1.5 rounded-xl border border-line/55 bg-elevated/40 p-2 text-center">
+                    <div>
+                      <div className="tnum flex items-center justify-center gap-1 text-[11px] font-semibold text-accent">
+                        <Trophy size={10} />
+                        {record.bestScore.toLocaleString()}
+                      </div>
+                      <div className="mt-0.5 text-[8px] uppercase tracking-[0.12em] text-faint">
+                        Best
+                      </div>
+                    </div>
+                    <div>
+                      <div className="tnum text-[11px] font-semibold text-text">{record.bestWpm}</div>
+                      <div className="mt-0.5 text-[8px] uppercase tracking-[0.12em] text-faint">
+                        WPM
+                      </div>
+                    </div>
+                    <div>
+                      <div className="tnum text-[11px] font-semibold text-text">{record.plays}</div>
+                      <div className="mt-0.5 text-[8px] uppercase tracking-[0.12em] text-faint">
+                        Runs
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveGame(game.id)}
+                    className="btn btn-accent w-full justify-center !py-2 !text-xs"
+                  >
+                    <Play size={13} /> Play
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

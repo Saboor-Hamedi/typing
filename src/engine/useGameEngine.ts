@@ -26,7 +26,8 @@ import {
   getGameHighScore,
   persistGameScoreToDb,
   recordGameScore,
-  syncGameScoresFromDb
+  syncGameScoresFromDb,
+  toggleFavoriteGameInDb
 } from './scores'
 import type {
   ArcadeLevelRequirement,
@@ -38,7 +39,7 @@ import type {
 } from './types'
 import { createWordDispenser, type WordPickOptions } from './wordPool'
 
-const PRINTABLE_RE = /^[a-zA-Z0-9'\-.,;:!?]$/
+const PRINTABLE_RE = /^[\x20-\x7E]$/
 
 export interface GameEngineActions {
   registerHit: () => void
@@ -65,6 +66,8 @@ export interface GameEngineController {
   metrics: GameMetrics
   highScore: GameHighScore
   isNewBest: boolean
+  isFavorite: boolean
+  toggleFavorite: () => void
   activeRequirement: ArcadeLevelRequirement
   levelUnlock: LevelUnlockOutcome | null
   start: () => void
@@ -276,6 +279,12 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     start()
   }, [start])
 
+  const toggleFavorite = useCallback(() => {
+    void toggleFavoriteGameInDb(gameId).then((updated) => {
+      setHighScore(updated)
+    })
+  }, [gameId])
+
   // High-performance clamped RAF loop while playing
   useEffect(() => {
     if (status !== 'playing') return
@@ -369,6 +378,8 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     metrics,
     highScore,
     isNewBest,
+    isFavorite: highScore.isFavorite,
+    toggleFavorite,
     activeRequirement,
     levelUnlock,
     start,

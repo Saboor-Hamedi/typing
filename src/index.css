@@ -20,31 +20,35 @@
   --color-correct: var(--c-correct);
 }
 
-:root {
-  --c-bg: #0a0b0e;
-  --c-surface: #101218;
-  --c-elevated: #161922;
-  --c-line: #232734;
-  --c-text: #e9ebf1;
-  --c-sub: #8b91a3;
-  --c-faint: #3a4050;
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --c-bg: #08090c;
+  --c-surface: #101217;
+  --c-elevated: #171a22;
+  --c-line: #242834;
+  --c-text: #f0f2f7;
+  --c-sub: #949bb0;
+  --c-faint: #52596e;
   --c-accent: #f2c14e;
   --c-accent-soft: rgba(242, 193, 78, 0.14);
   --c-error: #ff5f6d;
   --c-warn: #fbbf24;
   --c-warn-soft: rgba(251, 191, 36, 0.14);
-  --c-correct: #e9ebf1;
+  --c-correct: #f0f2f7;
+  --c-shadow: rgba(0, 0, 0, 0.46);
+  --c-shadow-soft: rgba(0, 0, 0, 0.24);
+  --c-ambient-opacity: 0.12;
   --radius: 16px;
 
-  /* Finger-ownership palette for the virtual keyboard. Muted by design so the
-     "next key" highlight stays the loudest thing on the board. */
+  /* Finger-ownership palette for the virtual keyboard */
   --c-finger-pinky: #8b7bd8;
   --c-finger-ring: #5b9bd5;
   --c-finger-middle: #4fb3a5;
   --c-finger-index: #d9a441;
   --c-finger-thumb: #8b91a3;
 
-  /* Clean line-art translucent hand palette (matches crisp dark keyboard overlay) */
+  /* Clean line-art translucent hand palette */
   --c-hand-fill: rgba(228, 208, 196, 0.085);
   --c-hand-line: rgba(235, 212, 198, 0.86);
   --c-hand-crease: rgba(235, 212, 198, 0.52);
@@ -53,128 +57,56 @@
   --c-hand-opacity: 0.94;
 }
 
-[data-theme='carbon'] {
-  --c-bg: #0a0b0e;
-  --c-surface: #101218;
-  --c-elevated: #161922;
-  --c-line: #232734;
-  --c-text: #e9ebf1;
-  --c-sub: #8b91a3;
-  --c-faint: #3a4050;
-  --c-accent: #f2c14e;
-  --c-accent-soft: rgba(242, 193, 78, 0.14);
-  --c-error: #ff5f6d;
-  --c-correct: #e9ebf1;
+[data-theme='white'] {
+  color-scheme: light;
+  --c-bg: #ffffff;
+  --c-surface: #f7f8fa;
+  --c-elevated: #eef0f5;
+  --c-line: #e2e6ef;
+  --c-text: #111318;
+  --c-sub: #576071;
+  --c-faint: #8c95a6;
+  --c-accent: #d97706;
+  --c-accent-soft: rgba(217, 119, 6, 0.11);
+  --c-error: #dc2626;
+  --c-warn: #b45309;
+  --c-warn-soft: rgba(180, 83, 9, 0.11);
+  --c-correct: #111318;
+  --c-shadow: rgba(15, 23, 42, 0.08);
+  --c-shadow-soft: rgba(15, 23, 42, 0.04);
+  --c-ambient-opacity: 0.05;
+  --c-hand-fill: rgba(30, 41, 59, 0.055);
+  --c-hand-line: rgba(30, 41, 59, 0.72);
+  --c-hand-crease: rgba(30, 41, 59, 0.4);
+  --c-hand-nail-stroke: rgba(30, 41, 59, 0.62);
+  --c-hand-nail-fill: rgba(30, 41, 59, 0.06);
+  --c-hand-opacity: 0.9;
 }
 
-[data-theme='midnight'] {
-  --c-bg: #06090f;
-  --c-surface: #0c1220;
-  --c-elevated: #111a2d;
-  --c-line: #1c2942;
-  --c-text: #e4ecff;
-  --c-sub: #7f93b8;
-  --c-faint: #33415e;
-  --c-accent: #5b9dff;
-  --c-accent-soft: rgba(91, 157, 255, 0.14);
-  --c-error: #ff6b81;
-  --c-correct: #e4ecff;
-}
-
-[data-theme='violet'] {
-  --c-bg: #0a0710;
-  --c-surface: #120d1c;
-  --c-elevated: #191226;
-  --c-line: #2a1f3f;
-  --c-text: #f0e9ff;
-  --c-sub: #9b8bb8;
-  --c-faint: #473459;
-  --c-accent: #b18cff;
-  --c-accent-soft: rgba(177, 140, 255, 0.15);
-  --c-error: #ff6b9d;
-  --c-correct: #f0e9ff;
-}
-
-[data-theme='emerald'] {
-  --c-bg: #050d09;
-  --c-surface: #0a1711;
-  --c-elevated: #0e2018;
-  --c-line: #163528;
-  --c-text: #e3f6ec;
-  --c-sub: #7aa892;
-  --c-faint: #2c5442;
-  --c-accent: #4ade80;
-  --c-accent-soft: rgba(74, 222, 128, 0.14);
-  --c-error: #ff6b6b;
-  --c-correct: #e3f6ec;
-}
-
-[data-theme='rose'] {
-  --c-bg: #0d070a;
-  --c-surface: #170f13;
-  --c-elevated: #201419;
-  --c-line: #341f27;
-  --c-text: #f9e8ee;
-  --c-sub: #b18696;
-  --c-faint: #573340;
-  --c-accent: #fb7185;
-  --c-accent-soft: rgba(251, 113, 133, 0.15);
-  --c-error: #ffb020;
-  --c-correct: #f9e8ee;
-}
-
-[data-theme='paper'] {
-  --c-bg: #f2eee4;
-  --c-surface: #fbf8f1;
-  --c-elevated: #ffffff;
-  --c-line: #e1dac9;
-  --c-text: #2a2620;
-  --c-sub: #7b7363;
-  --c-faint: #c3baa6;
-  --c-accent: #b45309;
-  --c-accent-soft: rgba(180, 83, 9, 0.12);
-  --c-error: #c2410c;
-  --c-warn: #a16207;
-  --c-warn-soft: rgba(161, 98, 7, 0.12);
-  --c-correct: #2a2620;
+[data-theme='parchment'] {
+  color-scheme: light;
+  --c-bg: #f3ede0;
+  --c-surface: #faf6ec;
+  --c-elevated: #efe8d8;
+  --c-line: #ddd3be;
+  --c-text: #262018;
+  --c-sub: #6b6152;
+  --c-faint: #9a8f7b;
+  --c-accent: #a64b0a;
+  --c-accent-soft: rgba(166, 75, 10, 0.12);
+  --c-error: #b91c1c;
+  --c-warn: #92400e;
+  --c-warn-soft: rgba(146, 64, 14, 0.12);
+  --c-correct: #262018;
+  --c-shadow: rgba(68, 52, 30, 0.11);
+  --c-shadow-soft: rgba(68, 52, 30, 0.05);
+  --c-ambient-opacity: 0.07;
   --c-hand-fill: rgba(96, 68, 52, 0.065);
-  --c-hand-line: rgba(92, 64, 48, 0.72);
-  --c-hand-crease: rgba(92, 64, 48, 0.42);
+  --c-hand-line: rgba(92, 64, 48, 0.74);
+  --c-hand-crease: rgba(92, 64, 48, 0.44);
   --c-hand-nail-stroke: rgba(92, 64, 48, 0.64);
   --c-hand-nail-fill: rgba(96, 68, 52, 0.07);
   --c-hand-opacity: 0.92;
-}
-
-[data-theme='ocean'] {
-  --c-bg: #050d12;
-  --c-surface: #081820;
-  --c-elevated: #0d222d;
-  --c-line: #163845;
-  --c-text: #e6f7fb;
-  --c-sub: #7aa7b4;
-  --c-faint: #2e5561;
-  --c-accent: #38bdf8;
-  --c-accent-soft: rgba(56, 189, 248, 0.14);
-  --c-error: #fb7185;
-  --c-warn: #fbbf24;
-  --c-warn-soft: rgba(251, 191, 36, 0.14);
-  --c-correct: #e6f7fb;
-}
-
-[data-theme='sunset'] {
-  --c-bg: #120a07;
-  --c-surface: #1d100b;
-  --c-elevated: #28160f;
-  --c-line: #3f2418;
-  --c-text: #fff0e6;
-  --c-sub: #bf8f78;
-  --c-faint: #653d2d;
-  --c-accent: #fb923c;
-  --c-accent-soft: rgba(251, 146, 60, 0.15);
-  --c-error: #ff5f6d;
-  --c-warn: #fbbf24;
-  --c-warn-soft: rgba(251, 191, 36, 0.14);
-  --c-correct: #fff0e6;
 }
 
 * {
@@ -246,7 +178,7 @@ body {
   width: 72vw;
   height: 42vw;
   transform: translateX(-50%);
-  opacity: 0.14;
+  opacity: var(--c-ambient-opacity);
 }
 .ambient::after {
   bottom: auto;
@@ -255,7 +187,7 @@ body {
   top: -16vw;
   width: 34vw;
   height: 34vw;
-  opacity: 0.07;
+  opacity: calc(var(--c-ambient-opacity) * 0.55);
 }
 .ambient-grid {
   position: absolute;
@@ -270,15 +202,17 @@ body {
 
 /* ---------- Surfaces ---------- */
 .card {
-  background: color-mix(in srgb, var(--c-surface) 82%, transparent);
+  background: color-mix(in srgb, var(--c-surface) 88%, transparent);
   border: 1px solid var(--c-line);
   border-radius: var(--radius);
+  box-shadow: 0 8px 24px -12px var(--c-shadow-soft);
   backdrop-filter: blur(14px);
 }
 .card-strong {
   background: var(--c-surface);
   border: 1px solid var(--c-line);
   border-radius: var(--radius);
+  box-shadow: 0 10px 28px -14px var(--c-shadow);
 }
 .hairline {
   border-color: var(--c-line);

@@ -1,5 +1,12 @@
+/**
+ * Three complete, carefully calibrated themes:
+ * - Complete Dark: pure obsidian canvas with crisp off-white ink
+ * - Complete White: studio pure white with balanced neutral elevation & shadows
+ * - Complete Parchment: warm editorial cream paper with sepia ink & warm shadows
+ */
+
 export interface ThemeDefinition {
-  id: string
+  id: 'dark' | 'white' | 'parchment'
   name: string
   accent: string
   bg: string
@@ -7,18 +14,27 @@ export interface ThemeDefinition {
 }
 
 export const THEMES: ThemeDefinition[] = [
-  { id: 'carbon', name: 'Carbon', accent: '#f2c14e', bg: '#0a0b0e', surface: '#11131a' },
-  { id: 'midnight', name: 'Midnight', accent: '#5b9dff', bg: '#070b14', surface: '#0e1524' },
-  { id: 'violet', name: 'Violet', accent: '#b18cff', bg: '#0c0913', surface: '#151022' },
-  { id: 'emerald', name: 'Emerald', accent: '#4ade80', bg: '#06100c', surface: '#0c1a14' },
-  { id: 'rose', name: 'Rose', accent: '#fb7185', bg: '#100a0d', surface: '#1a1015' },
-  { id: 'ocean', name: 'Ocean', accent: '#38bdf8', bg: '#050d12', surface: '#081820' },
-  { id: 'sunset', name: 'Sunset', accent: '#fb923c', bg: '#120a07', surface: '#1d100b' },
-  { id: 'paper', name: 'Paper', accent: '#b45309', bg: '#f4f0e6', surface: '#fbf8f1' }
+  { id: 'dark', name: 'Complete Dark', accent: '#f2c14e', bg: '#08090c', surface: '#101217' },
+  { id: 'white', name: 'Complete White', accent: '#d97706', bg: '#ffffff', surface: '#f7f8fa' },
+  {
+    id: 'parchment',
+    name: 'Complete Parchment',
+    accent: '#a64b0a',
+    bg: '#f3ede0',
+    surface: '#faf6ec'
+  }
 ]
 
 export const DEFAULT_THEME = THEMES[0]
 
+/** Maps legacy theme IDs cleanly onto the 3 complete themes. */
+export function normalizeThemeId(id: string | undefined): ThemeDefinition['id'] {
+  if (id === 'white') return 'white'
+  if (id === 'parchment' || id === 'paper') return 'parchment'
+  return 'dark'
+}
+
 export function getTheme(id: string): ThemeDefinition {
-  return THEMES.find((theme) => theme.id === id) ?? DEFAULT_THEME
+  const normalized = normalizeThemeId(id)
+  return THEMES.find((theme) => theme.id === normalized) ?? DEFAULT_THEME
 }

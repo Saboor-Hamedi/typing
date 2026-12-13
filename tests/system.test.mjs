@@ -3,9 +3,12 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { LEVELS, LEVEL_COUNT, getLevel, levelImageSrc } from '../src/lib/levels.ts'
+import { LEVELS, LEVEL_COUNT, getLevel, levelImageSrc, levelTier } from '../src/lib/levels.ts'
 import {
   LESSONS,
+  LESSON_STAGES,
+  getLesson,
+  getNextLesson,
   buildLessonWords,
   buildMissedWordsDrill,
   computeConsistency
@@ -26,9 +29,24 @@ import {
   clearMissedWords
 } from '../src/lib/api.ts'
 import { decorateWords } from '../src/lib/modifiers.ts'
-import { fallbackWords, fallbackTimeWords, fallbackQuote } from '../src/lib/words.ts'
+import {
+  fallbackWords,
+  fallbackTimeWords,
+  fallbackQuote,
+  fallbackWeakKeyWords,
+  FALLBACK_POOL_SIZE,
+  FALLBACK_QUOTE_COUNT
+} from '../src/lib/words.ts'
 import { CARET_STYLES } from '../src/lib/carets.ts'
-import { applySentenceCase, applySentenceCaseToRemaining } from '../src/lib/capitalize.ts'
+import {
+  applySentenceCase,
+  applySentenceCaseToRemaining,
+  capitalizeFirstLetter,
+  shouldCapitalizeAt
+} from '../src/lib/capitalize.ts'
+import { THEMES, DEFAULT_THEME, normalizeThemeId, getTheme } from '../src/lib/themes.ts'
+import { cn, formatTime, formatDuration, timeAgo, clamp } from '../src/lib/utils.ts'
+import { emitIssue } from '../src/lib/issueBus.ts'
 import { SOUND_PROFILES } from '../src/lib/sound.ts'
 import { getFingerForCode } from '../src/components/typing/VirtualKeyboard.tsx'
 import {
@@ -43,7 +61,15 @@ import {
   evaluateArcadeLevelUnlock,
   getArcadeLevelRequirement
 } from '../src/engine/progression.ts'
-import { clearGameScores, loadGameScores, recordGameScore } from '../src/engine/scores.ts'
+import {
+  ALL_GAME_IDS,
+  EMPTY_HIGH_SCORE,
+  clearGameScores,
+  loadGameScores,
+  recordGameScore,
+  getGameHighScore,
+  toggleFavoriteGame
+} from '../src/engine/scores.ts'
 import { GAMES } from '../src/components/games/registry.ts'
 
 function createMemoryStorage() {
@@ -62,6 +88,16 @@ function createMemoryStorage() {
       store.clear()
     }
   }
+}
+
+function listFiles(dir) {
+  const out = []
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) out.push(...listFiles(full))
+    else out.push(full)
+  }
+  return out
 }
 
 test('level images are lightweight valid WebP and unused source JPEGs are removed', () => {
@@ -355,8 +391,8 @@ test('guided lessons, missed-words drills, consistency, streaks, and PB detectio
   assert.equal((await getMissedWords(10)).length, 0)
 })
 
-test('shared DRY game engine scoring, word dispenser, 15-game registry, progression, and high scores work cleanly', () => {
-  assert.equal(GAMES.length, 15)
+test('shared DRY game engine scoring, word dispenser, 16-game registry, progression, and high scores work cleanly', () => {
+  assert.equal(GAMES.length, 16)
   assert.deepEqual(
     GAMES.map((g) => g.id),
     [
@@ -365,6 +401,7 @@ test('shared DRY game engine scoring, word dispenser, 15-game registry, progress
       'cyber-duel',
       'rooftop-runner',
       'sky-tower',
+      'code-terminal',
       'falling-words',
       'speed-blitz',
       'memory-flash',
@@ -457,7 +494,403 @@ test('shared DRY game engine scoring, word dispenser, 15-game registry, progress
   assert.equal(lowerRun.record.plays, 2)
 
   assert.equal(loadGameScores()['speed-blitz'].plays, 0)
+
+  const favOn = toggleFavoriteGame('rooftop-runner')
+  assert.equal(favOn.isFavorite, true)
+  const afterRun = recordGameScore('rooftop-runner', {
+    score: 350,
+    wpm: 62,
+    maxCombo: 7,
+    wordsCleared: 11
+  })
+  assert.equal(afterRun.record.isFavorite, true)
+  const favOff = toggleFavoriteGame('rooftop-runner')
+  assert.equal(favOff.isFavorite, false)
+
   clearGameScores()
   assert.equal(loadGameScores()['falling-words'].plays, 0)
+})
+
+test('typescript compiler settings and source layout stay strict and consistent', () => {
+  const tsconfig = JSON.parse(fs.readFileSync(path.resolve('tsconfig.json'), 'utf8'))
+  const opts = tsconfig.compilerOptions
+
+  assert.equal(opts.strict, true)
+  assert.equal(opts.noUnusedLocals, true)
+  assert.equal(opts.noUnusedParameters, true)
+  assert.equal(opts.noFallthroughCasesInSwitch, true)
+  assert.equal(opts.noEmit, true)
+  assert.equal(opts.isolatedModules, true)
+  assert.equal(opts.moduleDetection, 'force')
+  assert.equal(opts.moduleResolution, 'bundler')
+  assert.equal(opts.allowImportingTsExtensions, true)
+  assert.equal(opts.resolveJsonModule, true)
+  assert.equal(opts.jsx, 'react-jsx')
+  assert.equal(opts.target, 'ES2022')
+  assert.deepEqual(opts.paths['@/*'], ['./src/*'])
+  assert.deepEqual(tsconfig.include, ['src'])
+
+  const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'))
+  assert.equal(pkg.scripts.lint, 'tsc --noEmit')
+  assert.equal(pkg.scripts.typecheck, 'tsc --noEmit')
+  assert.ok(pkg.devDependencies.typescript, 'typescript should be a dev dependency')
+  assert.ok(pkg.devDependencies.tsx, 'tsx should be available for the test runner')
+
+  const files = listFiles(path.resolve('src'))
+  assert.ok(files.length > 0)
+  const scripts = files.filter((file) => /\.(js|jsx|mjs|cjs)$/.test(file))
+  assert.deepEqual(scripts, [], `src should contain no plain JavaScript: ${scripts.join(', ')}`)
+
+  const typed = files.filter((file) => /\.(ts|tsx)$/.test(file))
+  assert.ok(typed.length > 20, `expected many TypeScript modules, found ${typed.length}`)
+
+  const types = fs.readFileSync(path.resolve('src/types.ts'), 'utf8')
+  assert.ok(types.includes("export type Mode = 'time' | 'words' | 'quote'"))
+  assert.ok(
+    types.includes(
+      "export type Difficulty = 'beginner' | 'intermediate' | 'advanced' | 'mixed'"
+    )
+  )
+  assert.ok(types.includes('export const DEFAULT_SETTINGS: Settings'))
+})
+
+test('typescript level, capitalization, modifier, and weak-key helpers behave predictably', () => {
+  assert.equal(getLevel(0).level, 1)
+  assert.equal(getLevel(99).level, LEVEL_COUNT)
+  assert.equal(getLevel(15).difficulty, 'intermediate')
+  assert.equal(getLevel(15).numbers, false)
+  assert.equal(getLevel(16).numbers, true)
+  assert.equal(getLevel(10).difficulty, 'beginner')
+  assert.equal(getLevel(21).difficulty, 'advanced')
+  assert.equal(getLevel(21).punctuation, true)
+  assert.equal(levelTier(1), 'Foundation')
+  assert.equal(levelTier(15), 'Momentum')
+  assert.equal(levelTier(25), 'Mastery')
+
+  assert.equal(capitalizeFirstLetter('...hello'), '...Hello')
+  assert.equal(capitalizeFirstLetter('123'), '123')
+  assert.equal(shouldCapitalizeAt(['one', 'two'], 0), true)
+  assert.equal(shouldCapitalizeAt(['one', 'two'], 1), false)
+  assert.equal(shouldCapitalizeAt(['done.', 'next'], 1), true)
+  assert.equal(shouldCapitalizeAt(['done!', 'next'], 1), true)
+  assert.equal(shouldCapitalizeAt(['done', 'next'], 1), false)
+
+  const decorated = decorateWords(['alpha', 'beta', 'gamma'], {
+    punctuation: true,
+    numbers: false
+  })
+  assert.equal(decorated.length, 3)
+  assert.match(decorated[2], /[.,!?;:]$/, 'the final word should always end with punctuation')
+  assert.ok(decorated.every((word) => /^[a-z]+[.,!?;:]?$/.test(word)))
+
+  const plain = decorateWords(['Hello', 'WORLD'], { punctuation: false, numbers: false })
+  assert.deepEqual(plain, ['hello', 'world'])
+
+  const weak = fallbackWeakKeyWords(['e'], 20)
+  assert.equal(weak.length, 20)
+  assert.ok(weak.every((word) => word.includes('e')))
+  assert.ok(FALLBACK_POOL_SIZE > 100)
+  assert.ok(FALLBACK_QUOTE_COUNT > 100)
+})
+
+test('rust validation and crypto rules match the TypeScript client contract', () => {
+  const validation = fs.readFileSync(path.resolve('src-tauri/src/validation.rs'), 'utf8')
+
+  const validationConstants = [
+    'pub const LEVEL_MIN: i64 = 1;',
+    'pub const LEVEL_MAX: i64 = 30;',
+    'pub const MAX_WPM: f64 = 500.0;',
+    'pub const MAX_RAW_WPM: f64 = 600.0;',
+    'pub const MAX_DURATION_SECS: f64 = 86_400.0;',
+    'pub const MAX_ERRORS: i64 = 100_000;',
+    'pub const MAX_STREAK: i64 = 100_000;',
+    'pub const MAX_MODE_LIMIT: i64 = 10_000;',
+    'pub const MAX_LESSON_ID_LEN: usize = 64;',
+    'pub const MAX_SETTING_KEY_LEN: usize = 128;',
+    'pub const MAX_SETTING_VALUE_LEN: usize = 16_384;',
+    'pub const MAX_GUTENBERG_BOOK_BYTES: usize = 4 * 1024 * 1024;'
+  ]
+  for (const declaration of validationConstants) {
+    assert.ok(validation.includes(declaration), `validation.rs is missing: ${declaration}`)
+  }
+
+  assert.match(validation, /"time" \| "words" \| "quote" => Ok\(\(\)\)/)
+  for (const difficulty of [
+    'beginner',
+    'intermediate',
+    'advanced',
+    'mixed',
+    'all',
+    'easy',
+    'medium',
+    'hard'
+  ]) {
+    assert.ok(validation.includes(`"${difficulty}"`), `missing difficulty tier: ${difficulty}`)
+  }
+
+  assert.ok(validation.includes('MAX_LESSON_ID_LEN'))
+  assert.ok(validation.includes('c.is_ascii_lowercase() || c.is_ascii_digit() || c == \'-\''))
+  assert.ok(validation.includes('trimmed.len() > 32'))
+  assert.ok(validation.includes('matches!(c, \'\\\'\' | \'-\')'))
+  assert.ok(validation.includes('key == "settings.profileImage"'))
+  assert.ok(validation.includes('return Err("Setting key is deprecated".to_string());'))
+
+  assert.ok(validation.includes('if parsed.scheme() != "https"'))
+  assert.ok(validation.includes('!parsed.username().is_empty() || parsed.password().is_some()'))
+  assert.ok(validation.includes('host.ends_with(".gutenberg.org")'))
+  assert.ok(validation.includes('host == "gutenberg.pglaf.org"'))
+  assert.ok(validation.includes('host == "gutendex.com"'))
+
+  const crypto = fs.readFileSync(path.resolve('src-tauri/src/crypto.rs'), 'utf8')
+  assert.ok(crypto.includes('use aes_gcm'))
+  assert.ok(crypto.includes('Aes256Gcm'))
+  assert.ok(crypto.includes('use sha2::{Digest, Sha256}'))
+  assert.ok(crypto.includes('use zeroize::Zeroizing'))
+  assert.ok(crypto.includes('pub const KEY_VERSION_V2: i64 = 2;'))
+  assert.ok(crypto.includes('const SECRET_LEN: usize = 32;'))
+  assert.ok(crypto.includes('const NONCE_LEN: usize = 12;'))
+  assert.ok(crypto.includes('pub const RECORD_ID_LEN: usize = 16;'))
+  assert.ok(
+    crypto.includes('const LEGACY_V1_KEY: &[u8; 32] = b"TypingZone-Levels-Key-2026-00001";'),
+    'legacy v1 key must stay available for one-time migration'
+  )
+})
+
+test('rust cargo profile, dependencies, and command surface stay production-ready', () => {
+  const cargo = fs.readFileSync(path.resolve('src-tauri/Cargo.toml'), 'utf8')
+  assert.ok(cargo.includes('edition = "2021"'))
+  assert.ok(cargo.includes('crate-type = ["rlib"]'))
+  for (const dep of [
+    'tauri = { version = "2"',
+    'serde = { version = "1"',
+    'rusqlite = { version = "0.32", features = ["bundled"] }',
+    'reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls"] }',
+    'tauri-plugin-updater = "2"',
+    'tauri-plugin-process = "2"',
+    'aes-gcm = "0.10"',
+    'getrandom = "0.4"',
+    'sha2 = "0.11"',
+    'url = "2"',
+    'zeroize = "1"'
+  ]) {
+    assert.ok(cargo.includes(dep), `Cargo.toml is missing dependency: ${dep}`)
+  }
+
+  assert.ok(cargo.includes('[profile.dev]'))
+  assert.match(cargo, /\[profile\.dev\][\s\S]*?debug = 0[\s\S]*?incremental = false/)
+  assert.ok(cargo.includes('[profile.release]'))
+  assert.ok(cargo.includes('panic = "abort"'))
+  assert.ok(cargo.includes('codegen-units = 1'))
+  assert.ok(cargo.includes('lto = true'))
+  assert.ok(cargo.includes('opt-level = "s"'))
+  assert.ok(cargo.includes('strip = true'))
+
+  const main = fs.readFileSync(path.resolve('src-tauri/src/main.rs'), 'utf8')
+  assert.ok(main.includes('typingzone_lib::run()'))
+
+  const lib = fs.readFileSync(path.resolve('src-tauri/src/lib.rs'), 'utf8')
+  const commands = lib.match(/#\[tauri::command\]/g) ?? []
+  assert.ok(commands.length >= 20, `expected many Tauri commands, found ${commands.length}`)
+  assert.ok(lib.includes('.invoke_handler(tauri::generate_handler!['))
+  assert.ok(lib.includes('#[cfg(test)]'))
+  assert.ok(lib.includes('validate_mode("invalid").is_err()'))
+  assert.ok(lib.includes('is_allowed_gutenberg_url("https://www.gutenberg.org/files/1342/1342-0.txt")'))
+  assert.equal(
+    lib.includes('is_allowed_gutenberg_url("http://127.0.0.1:8080/secret")'),
+    true,
+    'localhost Gutenberg URLs must stay rejected'
+  )
+})
+
+test('themes, formatters, class merging, and the issue bus stay deterministic', () => {
+  assert.deepEqual(
+    THEMES.map((theme) => theme.id),
+    ['dark', 'white', 'parchment']
+  )
+  assert.equal(DEFAULT_THEME.id, 'dark')
+  assert.equal(normalizeThemeId('white'), 'white')
+  assert.equal(normalizeThemeId('paper'), 'parchment')
+  assert.equal(normalizeThemeId('parchment'), 'parchment')
+  assert.equal(normalizeThemeId('midnight'), 'dark')
+  assert.equal(normalizeThemeId(undefined), 'dark')
+  assert.equal(getTheme('paper').id, 'parchment')
+  assert.equal(getTheme('unknown'), DEFAULT_THEME)
+
+  assert.equal(formatTime(0), '0')
+  assert.equal(formatTime(59.9), '59')
+  assert.equal(formatTime(60), '1:00')
+  assert.equal(formatTime(65), '1:05')
+  assert.equal(formatTime(-5), '0')
+  assert.equal(formatDuration(0), '0s')
+  assert.equal(formatDuration(59.4), '59s')
+  assert.equal(formatDuration(60), '1m 0s')
+  assert.equal(formatDuration(125), '2m 5s')
+  assert.equal(formatDuration(3600), '1h 0m')
+
+  assert.equal(clamp(-5, 0, 10), 0)
+  assert.equal(clamp(5, 0, 10), 5)
+  assert.equal(clamp(50, 0, 10), 10)
+  assert.match(cn('px-2', 'px-4'), /px-4/)
+  assert.match(timeAgo(new Date().toISOString()), /just now/)
+  assert.equal(timeAgo('not-a-date'), 'just now')
+  assert.equal(timeAgo(new Date(Date.now() - 2 * 3600 * 1000).toISOString()), '2h ago')
+  assert.equal(timeAgo(new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString()), '3d ago')
+
+  const events = []
+  globalThis.window = { dispatchEvent: (event) => events.push(event) }
+  emitIssue({ level: 'warning', message: 'disk full', source: 'test' })
+  assert.equal(events.length, 1)
+  assert.equal(events[0].type, 'tz:issue')
+  assert.equal(events[0].detail.message, 'disk full')
+  assert.equal(events[0].detail.level, 'warning')
+
+  globalThis.window = undefined
+  assert.doesNotThrow(() => emitIssue({ level: 'info', message: 'ignored' }))
+  globalThis.window = {}
+})
+
+test('lesson navigation, drill clamping, and consistency edge cases stay bounded', () => {
+  assert.deepEqual(LESSON_STAGES, ['Home Row', 'Top Row', 'Bottom Row', 'Mastery'])
+  assert.equal(getLesson('home-left').order, 1)
+  assert.equal(getNextLesson('home-left').id, 'home-right')
+  assert.equal(getNextLesson('punctuation-flow'), undefined)
+  assert.equal(getNextLesson('missing-lesson'), undefined)
+
+  for (const lesson of LESSONS) {
+    const words = buildLessonWords(lesson)
+    assert.equal(words.length, lesson.wordCount, `${lesson.id} should honor its word count`)
+    assert.ok(words.every((word) => word.length > 0))
+    let repeats = 0
+    for (let i = 1; i < words.length; i += 1) {
+      if (words[i] === words[i - 1]) repeats += 1
+    }
+    assert.equal(repeats, 0, `${lesson.id} should avoid back-to-back repeats`)
+  }
+
+  assert.deepEqual(buildMissedWordsDrill([], 10), [])
+  assert.equal(buildMissedWordsDrill(['a', 'b'], 1).length, 12)
+  assert.equal(buildMissedWordsDrill(['a', 'b'], 100).length, 40)
+  assert.deepEqual(buildMissedWordsDrill(['x'.repeat(33)], 10), [])
+
+  assert.equal(computeConsistency([], 88), 88)
+  assert.equal(computeConsistency([{ second: 1, wpm: 60, raw: 60, errors: 0 }], 91.26), 91.3)
+  assert.equal(computeConsistency([{ second: 1, wpm: 0, raw: 0, errors: 0 }], 93), 93)
+  const perfect = Array.from({ length: 5 }, (_, i) => ({
+    second: i + 1,
+    wpm: 60,
+    raw: 60,
+    errors: 0
+  }))
+  assert.equal(computeConsistency(perfect), 100)
+})
+
+test('scoring and progression math stays monotonic across edge values', () => {
+  assert.equal(computeMultiplier(-3), 1)
+  assert.equal(computeMultiplier(0), 1)
+  assert.equal(computeMultiplier(4), 1)
+  assert.equal(computeMultiplier(5), 2)
+  assert.equal(computeMultiplier(9), 2)
+  assert.equal(computeMultiplier(10), 3)
+  assert.equal(computeMultiplier(19), 4)
+  assert.equal(computeMultiplier(20), 5)
+  assert.equal(computeMultiplier(1000), 5)
+
+  assert.equal(computeWordScore(0, 0), 10)
+  assert.equal(computeWordScore(3, 0, -50), 30)
+  assert.equal(computeWordScore(4, 10, 12), (40 + 12) * 3)
+  assert.equal(computeAccuracy(-5, 10), 0)
+  assert.equal(computeAccuracy(20, 10), 100)
+  assert.equal(computeAccuracy(0, 0), 100)
+  assert.equal(computeLiveWpm(0, 10), 0)
+  assert.equal(computeLiveWpm(100, 0.4), 0)
+  assert.equal(computeLiveWpm(100, 60), 20)
+  assert.equal(computeWaveLevel(-10), 1)
+  assert.equal(computeWaveLevel(7), 1)
+  assert.equal(computeWaveLevel(8), 2)
+  assert.equal(computeWaveLevel(23), 3)
+  assert.equal(computeWaveLevel(24), 4)
+
+  assert.equal(getArcadeLevelRequirement(1).minCombo, 0)
+  assert.equal(getArcadeLevelRequirement(5).tierLabel, 'Easy')
+  assert.equal(getArcadeLevelRequirement(6).minWords, 12)
+  assert.equal(getArcadeLevelRequirement(10).minCombo, 3)
+  assert.equal(getArcadeLevelRequirement(11).tierLabel, 'Hard')
+  assert.equal(getArcadeLevelRequirement(20).minCombo, 6)
+  assert.equal(getArcadeLevelRequirement(21).tierLabel, 'Very Hard')
+  assert.equal(getArcadeLevelRequirement(30).minCombo, 12)
+
+  const tinyRun = evaluateArcadeLevelUnlock(1, {
+    wpm: 0,
+    accuracy: 0,
+    wordsCleared: 0,
+    maxCombo: 0
+  })
+  assert.equal(tinyRun.unlocked, false)
+  assert.equal(tinyRun.nextLevelName, null)
+  assert.match(tinyRun.reason, /8 words/)
+  assert.match(tinyRun.reason, /10 WPM/)
+  assert.match(tinyRun.reason, /90% acc/)
+
+  const finalUnlock = evaluateArcadeLevelUnlock(30, {
+    wpm: 500,
+    accuracy: 100,
+    wordsCleared: 500,
+    maxCombo: 500
+  })
+  assert.equal(finalUnlock.unlocked, true)
+  assert.equal(finalUnlock.nextLevelName, getLevel(30).name)
+})
+
+test('arcade score storage handles defaults, corruption, favourites, and zero runs', () => {
+  assert.equal(ALL_GAME_IDS.length, GAMES.length)
+  assert.equal(new Set(ALL_GAME_IDS).size, ALL_GAME_IDS.length)
+  assert.ok(ALL_GAME_IDS.includes('code-terminal'))
+  assert.ok(ALL_GAME_IDS.includes('raindrops'))
+  assert.deepEqual(EMPTY_HIGH_SCORE, {
+    bestScore: 0,
+    bestWpm: 0,
+    bestCombo: 0,
+    bestWords: 0,
+    plays: 0,
+    isFavorite: false,
+    updatedAt: null
+  })
+
+  globalThis.localStorage = createMemoryStorage()
+  clearGameScores()
+
+  assert.deepEqual(getGameHighScore('raindrops'), { ...EMPTY_HIGH_SCORE })
+
+  globalThis.localStorage.setItem('tz.gameScores.v1', '{not json')
+  const recovered = loadGameScores()
+  assert.equal(recovered['raindrops'].bestScore, 0)
+  assert.equal(recovered['code-terminal'].plays, 0)
+
+  const zeroRun = recordGameScore('cyber-duel', {
+    score: 0,
+    wpm: 0,
+    maxCombo: 0,
+    wordsCleared: 0
+  })
+  assert.equal(zeroRun.isNewBest, false)
+  assert.equal(zeroRun.record.bestScore, 0)
+  assert.equal(zeroRun.record.plays, 1)
+
+  const negativeRun = recordGameScore('cyber-duel', {
+    score: -25,
+    wpm: 10,
+    maxCombo: 2,
+    wordsCleared: 3
+  })
+  assert.equal(negativeRun.isNewBest, false)
+  assert.equal(negativeRun.record.bestScore, 0)
+  assert.equal(negativeRun.record.plays, 2)
+
+  const favorited = toggleFavoriteGame('cyber-duel')
+  assert.equal(favorited.isFavorite, true)
+  assert.equal(toggleFavoriteGame('cyber-duel').isFavorite, false)
+
+  clearGameScores()
+  assert.equal(loadGameScores()['cyber-duel'].plays, 0)
 })
 

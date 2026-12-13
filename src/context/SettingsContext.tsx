@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { DEFAULT_SETTINGS, type Settings } from '../types'
 import { loadAllSettings, persistAllSettings } from '../lib/api'
+import { normalizeThemeId } from '../lib/themes'
 
 interface SettingsContextValue {
   settings: Settings
@@ -23,7 +24,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(() => {
     try {
       const saved = localStorage.getItem('tz.theme')
-      return saved ? { ...DEFAULT_SETTINGS, theme: saved } : DEFAULT_SETTINGS
+      return saved ? { ...DEFAULT_SETTINGS, theme: normalizeThemeId(saved) } : DEFAULT_SETTINGS
     } catch {
       return DEFAULT_SETTINGS
     }
@@ -35,7 +36,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     loadAllSettings()
       .then((partial) => {
         if (cancelled) return
-        setSettings((prev) => ({ ...prev, ...partial }))
+        setSettings((prev) => ({
+          ...prev,
+          ...partial,
+          theme: normalizeThemeId(partial.theme ?? prev.theme)
+        }))
       })
       .catch(() => undefined)
       .finally(() => {

@@ -46,9 +46,9 @@ function LevelCard({
         completed ? 'completed' : unlocked ? 'ready' : 'locked'
       }`}
       className={cn(
-        'group relative flex flex-col overflow-hidden rounded-2xl border text-left transition-all duration-200',
+        'group relative flex flex-col overflow-hidden rounded-2xl border text-left transition-colors duration-150',
         unlocked
-          ? 'border-line/70 bg-surface/80 hover:-translate-y-1 hover:border-accent/70 hover:shadow-2xl hover:shadow-black/40'
+          ? 'border-line/70 bg-surface/85 hover:border-accent/50'
           : 'cursor-not-allowed border-line/35 bg-elevated/10 opacity-65',
         next && 'border-accent/80 ring-1 ring-accent/40'
       )}
@@ -58,10 +58,7 @@ function LevelCard({
           level={level}
           locked={!unlocked}
           eager={level.level <= 5}
-          className={cn(
-            'transition-transform duration-500',
-            unlocked ? 'group-hover:scale-105' : 'grayscale'
-          )}
+          className={cn(!unlocked && 'grayscale')}
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-bg/90 via-transparent to-bg/25" />
 
@@ -97,7 +94,7 @@ function LevelCard({
         )}
 
         {unlocked && (
-          <span className="absolute bottom-2.5 right-2.5 flex h-8 w-8 translate-y-1 items-center justify-center rounded-full bg-accent text-black opacity-0 shadow-lg transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
+          <span className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-accent text-bg opacity-0 transition-opacity duration-150 group-hover:opacity-100">
             <Play size={14} fill="currentColor" />
           </span>
         )}

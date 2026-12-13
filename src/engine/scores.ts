@@ -14,6 +14,7 @@ export const ALL_GAME_IDS: GameId[] = [
   'cyber-duel',
   'rooftop-runner',
   'sky-tower',
+  'code-terminal',
   'falling-words',
   'speed-blitz',
   'memory-flash',
@@ -32,6 +33,7 @@ export const EMPTY_HIGH_SCORE: GameHighScore = {
   bestCombo: 0,
   bestWords: 0,
   plays: 0,
+  isFavorite: false,
   updatedAt: null
 }
 
@@ -42,6 +44,7 @@ interface SqliteGameScoreRow {
   best_combo: number
   best_words: number
   plays: number
+  is_favorite: boolean
   updated_at: string
 }
 
@@ -76,6 +79,7 @@ export function loadGameScores(): Record<GameId, GameHighScore> {
         bestCombo: Number(entry.bestCombo) || 0,
         bestWords: Number(entry.bestWords) || 0,
         plays: Number(entry.plays) || 0,
+        isFavorite: Boolean(entry.isFavorite),
         updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : null
       }
     }
@@ -102,11 +106,25 @@ export function recordGameScore(
     bestCombo: Math.max(prev.bestCombo, metrics.maxCombo),
     bestWords: Math.max(prev.bestWords, metrics.wordsCleared),
     plays: prev.plays + 1,
+    isFavorite: prev.isFavorite,
     updatedAt: new Date().toISOString()
   }
   store[gameId] = next
   writeCache(store)
   return { record: next, isNewBest }
+}
+
+export function toggleFavoriteGame(gameId: GameId): GameHighScore {
+  const store = loadGameScores()
+  const prev = store[gameId] ?? { ...EMPTY_HIGH_SCORE }
+  const next: GameHighScore = {
+    ...prev,
+    isFavorite: !prev.isFavorite,
+    updatedAt: new Date().toISOString()
+  }
+  store[gameId] = next
+  writeCache(store)
+  return next
 }
 
 export function clearGameScores(): void {
@@ -133,6 +151,7 @@ export async function syncGameScoresFromDb(): Promise<Record<GameId, GameHighSco
         bestCombo: Math.max(store[id].bestCombo, Math.round(row.best_combo)),
         bestWords: Math.max(store[id].bestWords, Math.round(row.best_words)),
         plays: Math.max(store[id].plays, Math.round(row.plays)),
+        isFavorite: Boolean(row.is_favorite),
         updatedAt: row.updated_at || store[id].updatedAt
       }
     }
@@ -160,6 +179,26 @@ export async function persistGameScoreToDb(
     })
   } catch {
     // local cache already updated
+  }
+}
+
+/** Toggle a game's favorite flag in SQLite + local cache. */
+export async function toggleFavoriteGameInDb(gameId: GameId): Promise<GameHighScore> {
+  const local = toggleFavoriteGame(gameId)
+  if (!isTauri()) return local
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    const row = await invoke<SqliteGameScoreRow>('toggle_favorite_game', { gameId })
+    const store = loadGameScores()
+    store[gameId] = {
+      ...store[gameId],
+      isFavorite: Boolean(row.is_favorite),
+      updatedAt: row.updated_at || store[gameId].updatedAt
+    }
+    writeCache(store)
+    return store[gameId]
+  } catch {
+    return local
   }
 }
 

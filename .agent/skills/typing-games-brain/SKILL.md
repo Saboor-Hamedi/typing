@@ -42,10 +42,11 @@ version: 1.0.0
 
 ## 3. SQLite Database Integration (`src-tauri/src/lib.rs`)
 
-- Table: `game_scores (game_id TEXT PRIMARY KEY, best_score INTEGER, best_wpm REAL, best_combo INTEGER, best_words INTEGER, plays INTEGER, updated_at TEXT)`
+- Table: `game_scores (game_id TEXT PRIMARY KEY, best_score INTEGER, best_wpm REAL, best_combo INTEGER, best_words INTEGER, plays INTEGER, is_favorite INTEGER, updated_at TEXT)`
 - Tauri commands:
-  - `get_game_scores` — loads all per-game records
-  - `save_game_score` — upserts `MAX(...)` high scores and increments `plays`
+  - `get_game_scores` — loads all per-game records including `is_favorite`
+  - `save_game_score` — upserts `MAX(...)` high scores and increments `plays` (preserving `is_favorite`)
+  - `toggle_favorite_game` — toggles `is_favorite` (`0 <-> 1`) so users can pin favorite games to the top of the Games hub
   - `clear_game_scores` — internal/maintenance command (not exposed as a user reset button)
 - Main typing history (`results`) stays completely separate and unpolluted by arcade scores.
 
@@ -64,25 +65,26 @@ Every finished run in **any** game evaluates against `currentLevel` from `LevelP
 
 ---
 
-## 5. Current Game Catalog (15 Endless Offline Games)
+## 5. Current Game Catalog (16 Endless Offline Games)
 
 | # | ID | File | Style |
 | --- | --- | --- | --- |
 | 1 | `raindrops` | `raindrops/RaindropsGame.tsx` | Canvas 2D animated rainstorm & ripple pool |
-| 2 | `street-racer` | `street-racer/StreetRacerGame.tsx` | Canvas 2D highway car racing with nitro & rivals |
+| 2 | `street-racer` | `street-racer/StreetRacerGame.tsx` | Canvas 2D smooth-pace highway racer (short lines) |
 | 3 | `cyber-duel` | `cyber-duel/CyberDuelGame.tsx` | Canvas 2D 1v1 fighting arena with punches & parries |
 | 4 | `rooftop-runner` | `rooftop-runner/RooftopRunnerGame.tsx` | Canvas 2D side-scrolling city parkour runner |
 | 5 | `sky-tower` | `sky-tower/SkyTowerGame.tsx` | Canvas 2D swaying crane skyscraper builder |
-| 6 | `falling-words` | `falling-words/FallingWordsGame.tsx` | Lane-based falling word intercept |
-| 7 | `speed-blitz` | `speed-blitz/SpeedBlitzGame.tsx` | Shrinking per-word fuse sprint |
-| 8 | `memory-flash` | `memory-flash/MemoryFlashGame.tsx` | Brief flash + masked recall typing |
-| 9 | `core-defense` | `core-defense/CoreDefenseGame.tsx` | 4-axis radial reactor defense |
-| 10 | `anagram-burst` | `anagram-burst/AnagramBurstGame.tsx` | Word unscrambling with timed hints |
-| 11 | `word-chain` | `word-chain/WordChainGame.tsx` | Last-letter-to-first-letter word chains |
-| 12 | `track-runner` | `track-runner/TrackRunnerGame.tsx` | 3 horizontal speed tracks |
-| 13 | `boss-raid` | `boss-raid/BossRaidGame.tsx` | Endless tiered bosses with HP & attack charge |
-| 14 | `mirror-mind` | `mirror-mind/MirrorMindGame.tsx` | Right-to-left mirrored word decoding |
-| 15 | `pulse-cadence` | `pulse-cadence/PulseCadenceGame.tsx` | Beat-ring rhythm synchronization |
+| 6 | `code-terminal` | `code-terminal/CodeTerminalGame.tsx` | Developer CLI short command-line runner |
+| 7 | `falling-words` | `falling-words/FallingWordsGame.tsx` | Lane-based falling word intercept |
+| 8 | `speed-blitz` | `speed-blitz/SpeedBlitzGame.tsx` | Shrinking per-word fuse sprint |
+| 9 | `memory-flash` | `memory-flash/MemoryFlashGame.tsx` | Brief flash + masked recall typing |
+| 10 | `core-defense` | `core-defense/CoreDefenseGame.tsx` | 4-axis radial reactor defense |
+| 11 | `anagram-burst` | `anagram-burst/AnagramBurstGame.tsx` | Word unscrambling with timed hints |
+| 12 | `word-chain` | `word-chain/WordChainGame.tsx` | Last-letter-to-first-letter word chains |
+| 13 | `track-runner` | `track-runner/TrackRunnerGame.tsx` | 3 horizontal speed tracks |
+| 14 | `boss-raid` | `boss-raid/BossRaidGame.tsx` | Endless tiered bosses with HP & attack charge |
+| 15 | `mirror-mind` | `mirror-mind/MirrorMindGame.tsx` | Right-to-left mirrored word decoding |
+| 16 | `pulse-cadence` | `pulse-cadence/PulseCadenceGame.tsx` | Beat-ring rhythm synchronization |
 
 ---
 

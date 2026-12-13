@@ -8,6 +8,7 @@ export type GameId =
   | 'cyber-duel'
   | 'rooftop-runner'
   | 'sky-tower'
+  | 'code-terminal'
   | 'falling-words'
   | 'speed-blitz'
   | 'memory-flash'
@@ -52,6 +53,7 @@ export interface GameHighScore {
   bestCombo: number
   bestWords: number
   plays: number
+  isFavorite: boolean
   updatedAt: string | null
 }
 

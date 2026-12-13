@@ -1182,9 +1182,16 @@ fn init_db(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
             best_combo INTEGER NOT NULL DEFAULT 0,
             best_words INTEGER NOT NULL DEFAULT 0,
             plays INTEGER NOT NULL DEFAULT 0,
+            is_favorite INTEGER NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL
          );",
     )?;
+
+    // Idempotent schema migration for existing SQLite databases created before is_favorite
+    let _ = conn.execute(
+        "ALTER TABLE game_scores ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
 
     let user_version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     if user_version < 2 {
@@ -2646,6 +2653,7 @@ struct GameScoreRecord {
     best_combo: i64,
     best_words: i64,
     plays: i64,
+    is_favorite: bool,
     updated_at: String,
 }
 
@@ -2654,12 +2662,13 @@ fn get_game_scores(state: State<'_, AppState>) -> Result<Vec<GameScoreRecord>, S
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     let mut stmt = conn
         .prepare(
-            "SELECT game_id, best_score, best_wpm, best_combo, best_words, plays, updated_at
+            "SELECT game_id, best_score, best_wpm, best_combo, best_words, plays, is_favorite, updated_at
              FROM game_scores",
         )
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([], |row| {
+            let fav: i64 = row.get(6)?;
             Ok(GameScoreRecord {
                 game_id: row.get(0)?,
                 best_score: row.get(1)?,
@@ -2667,7 +2676,8 @@ fn get_game_scores(state: State<'_, AppState>) -> Result<Vec<GameScoreRecord>, S
                 best_combo: row.get(3)?,
                 best_words: row.get(4)?,
                 plays: row.get(5)?,
-                updated_at: row.get(6)?,
+                is_favorite: fav != 0,
+                updated_at: row.get(7)?,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -2700,8 +2710,8 @@ fn save_game_score(
 
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     conn.execute(
-        "INSERT INTO game_scores (game_id, best_score, best_wpm, best_combo, best_words, plays, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6)
+        "INSERT INTO game_scores (game_id, best_score, best_wpm, best_combo, best_words, plays, is_favorite, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, 1, 0, ?6)
          ON CONFLICT(game_id) DO UPDATE SET
            best_score = MAX(best_score, excluded.best_score),
            best_wpm = MAX(best_wpm, excluded.best_wpm),
@@ -2714,10 +2724,11 @@ fn save_game_score(
     .map_err(|e| e.to_string())?;
 
     conn.query_row(
-        "SELECT game_id, best_score, best_wpm, best_combo, best_words, plays, updated_at
+        "SELECT game_id, best_score, best_wpm, best_combo, best_words, plays, is_favorite, updated_at
          FROM game_scores WHERE game_id = ?1",
         params![clean_id],
         |row| {
+            let fav: i64 = row.get(6)?;
             Ok(GameScoreRecord {
                 game_id: row.get(0)?,
                 best_score: row.get(1)?,
@@ -2725,7 +2736,50 @@ fn save_game_score(
                 best_combo: row.get(3)?,
                 best_words: row.get(4)?,
                 plays: row.get(5)?,
-                updated_at: row.get(6)?,
+                is_favorite: fav != 0,
+                updated_at: row.get(7)?,
+            })
+        },
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn toggle_favorite_game(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> Result<GameScoreRecord, String> {
+    let clean_id = game_id.trim();
+    if clean_id.is_empty() || clean_id.len() > 64 {
+        return Err("Invalid game_id".to_string());
+    }
+    let now = Utc::now().to_rfc3339();
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    conn.execute(
+        "INSERT INTO game_scores (game_id, best_score, best_wpm, best_combo, best_words, plays, is_favorite, updated_at)
+         VALUES (?1, 0, 0, 0, 0, 0, 1, ?2)
+         ON CONFLICT(game_id) DO UPDATE SET
+           is_favorite = CASE WHEN is_favorite = 0 THEN 1 ELSE 0 END,
+           updated_at = excluded.updated_at",
+        params![clean_id, now],
+    )
+    .map_err(|e| e.to_string())?;
+
+    conn.query_row(
+        "SELECT game_id, best_score, best_wpm, best_combo, best_words, plays, is_favorite, updated_at
+         FROM game_scores WHERE game_id = ?1",
+        params![clean_id],
+        |row| {
+            let fav: i64 = row.get(6)?;
+            Ok(GameScoreRecord {
+                game_id: row.get(0)?,
+                best_score: row.get(1)?,
+                best_wpm: row.get(2)?,
+                best_combo: row.get(3)?,
+                best_words: row.get(4)?,
+                plays: row.get(5)?,
+                is_favorite: fav != 0,
+                updated_at: row.get(7)?,
             })
         },
     )
@@ -2794,6 +2848,7 @@ pub fn run() {
             clear_missed_words,
             get_game_scores,
             save_game_score,
+            toggle_favorite_game,
             clear_game_scores,
             get_setting,
             set_setting,

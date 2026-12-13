@@ -27,7 +27,7 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const { settings, update } = useSettings()
   const { reportError, hasError } = useGlobalErrors()
-  const zenActive = zen && view === 'type'
+  const zenActive = zen && (view === 'type' || view === 'games')
 
   const navigate = (next: View) => {
     setActiveLevel(null)
@@ -81,6 +81,12 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && zenActive) {
+        event.preventDefault()
+        event.stopPropagation()
+        setZen(false)
+        return
+      }
       if (!(event.ctrlKey || event.metaKey)) return
       const key = event.key.toLowerCase()
       if (key === 'p') {
@@ -112,7 +118,7 @@ export default function App() {
       if (key === '.' || event.code === 'Period') {
         event.preventDefault()
         event.stopPropagation()
-        if (!zen && view !== 'type') {
+        if (!zen && view !== 'type' && view !== 'games') {
           setActiveLevel(null)
           setActiveLesson(null)
           setView('type')
@@ -139,7 +145,16 @@ export default function App() {
       window.removeEventListener('keydown', onKeyDown, true)
       document.removeEventListener('contextmenu', onContextMenu, true)
     }
-  }, [settings.sound, settings.soundVolume, settings.soundProfile, settings.blindMode, update, view, zen])
+  }, [
+    settings.sound,
+    settings.soundVolume,
+    settings.soundProfile,
+    settings.blindMode,
+    update,
+    view,
+    zen,
+    zenActive
+  ])
 
   const typingKey = activeLevel
     ? `level-${activeLevel.level}`
@@ -177,11 +192,13 @@ export default function App() {
               className={`fade-up mx-auto flex ${
                 view === 'type' || view === 'games' ? 'h-full min-h-0' : 'min-h-full'
               } w-full flex-col ${
-                zenActive
+                zenActive && view === 'type'
                   ? 'justify-center px-4 py-4 sm:px-8'
-                  : view === 'type' || view === 'games'
-                    ? 'px-3.5 py-3 sm:px-6 sm:py-4 lg:px-10 lg:py-4'
-                    : 'px-3.5 py-5 sm:px-6 sm:py-7 lg:px-10 lg:py-8'
+                  : view === 'games'
+                    ? 'p-2.5 sm:p-4'
+                    : view === 'type'
+                      ? 'px-3.5 py-3 sm:px-6 sm:py-4 lg:px-10 lg:py-4'
+                      : 'px-3.5 py-5 sm:px-6 sm:py-7 lg:px-10 lg:py-8'
               }`}
             >
               {view === 'type' && (
