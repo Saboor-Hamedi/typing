@@ -6,10 +6,12 @@ import ShortcutsSheet from './components/ShortcutsSheet'
 import TypingTest from './components/typing/TypingTest'
 import DashboardView from './components/views/DashboardView'
 import HistoryView from './components/views/HistoryView'
+import LessonsView from './components/views/LessonsView'
 import LevelsView from './components/views/LevelsView'
 import SettingsView from './components/views/SettingsView'
 import { useSettings } from './context/SettingsContext'
 import { useGlobalErrors } from './context/ErrorContext'
+import type { LessonDefinition } from './lib/lessons'
 import type { LevelDefinition } from './lib/levels'
 import { playClick } from './lib/sound'
 import type { View } from './types'
@@ -17,7 +19,9 @@ import type { View } from './types'
 export default function App() {
   const [view, setView] = useState<View>('type')
   const [activeLevel, setActiveLevel] = useState<LevelDefinition | null>(null)
+  const [activeLesson, setActiveLesson] = useState<LessonDefinition | null>(null)
   const [weakDrillKeys, setWeakDrillKeys] = useState<string[] | null>(null)
+  const [missedDrillWords, setMissedDrillWords] = useState<string[] | null>(null)
   const [zen, setZen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const { settings, update } = useSettings()
@@ -26,21 +30,46 @@ export default function App() {
 
   const navigate = (next: View) => {
     setActiveLevel(null)
+    setActiveLesson(null)
     setWeakDrillKeys(null)
+    setMissedDrillWords(null)
     setZen(false)
     setView(next)
   }
 
   const openLevel = (level: LevelDefinition) => {
+    setActiveLesson(null)
     setWeakDrillKeys(null)
+    setMissedDrillWords(null)
     setActiveLevel(level)
+    setView('type')
+  }
+
+  const openLesson = (lesson: LessonDefinition) => {
+    setActiveLevel(null)
+    setWeakDrillKeys(null)
+    setMissedDrillWords(null)
+    setActiveLesson(lesson)
+    setZen(false)
     setView('type')
   }
 
   const startWeakDrill = (keys: string[]) => {
     if (!keys.length) return
     setActiveLevel(null)
+    setActiveLesson(null)
+    setMissedDrillWords(null)
     setWeakDrillKeys(keys)
+    setZen(false)
+    setView('type')
+  }
+
+  const startMissedWordsDrill = (words: string[]) => {
+    if (!words.length) return
+    setActiveLevel(null)
+    setActiveLesson(null)
+    setWeakDrillKeys(null)
+    setMissedDrillWords(words)
     setZen(false)
     setView('type')
   }
@@ -78,6 +107,7 @@ export default function App() {
         event.stopPropagation()
         if (!zen && view !== 'type') {
           setActiveLevel(null)
+          setActiveLesson(null)
           setView('type')
         }
         setZen(!zen)
@@ -88,6 +118,7 @@ export default function App() {
         event.stopPropagation()
         setZen(false)
         setActiveLevel(null)
+        setActiveLesson(null)
         setView('settings')
       }
     }
@@ -102,6 +133,16 @@ export default function App() {
       document.removeEventListener('contextmenu', onContextMenu, true)
     }
   }, [settings.sound, settings.soundVolume, settings.soundProfile, settings.blindMode, update, view, zen])
+
+  const typingKey = activeLevel
+    ? `level-${activeLevel.level}`
+    : activeLesson
+      ? `lesson-${activeLesson.id}`
+      : missedDrillWords
+        ? `missed-${missedDrillWords.join(',')}`
+        : weakDrillKeys
+          ? `weak-${weakDrillKeys.join('')}`
+          : 'free'
 
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-bg text-text">
@@ -139,28 +180,30 @@ export default function App() {
               {view === 'type' && (
                 <div className="flex min-h-0 flex-1 items-center justify-center">
                   <TypingTest
-                    key={
-                      activeLevel
-                        ? `level-${activeLevel.level}`
-                        : weakDrillKeys
-                          ? `weak-${weakDrillKeys.join('')}`
-                          : 'free'
-                    }
+                    key={typingKey}
                     onNavigateHistory={() => navigate('history')}
                     level={activeLevel}
                     onExitLevel={() => navigate('levels')}
                     onStartLevel={openLevel}
+                    lesson={activeLesson}
+                    onExitLesson={() => navigate('lessons')}
+                    onStartLesson={openLesson}
                     weakKeys={weakDrillKeys}
                     onExitWeakKeys={() => setWeakDrillKeys(null)}
+                    missedWordsDrill={missedDrillWords}
+                    onDrillMissedWords={startMissedWordsDrill}
+                    onExitMissedWordsDrill={() => setMissedDrillWords(null)}
                     zen={zenActive}
                   />
                 </div>
               )}
+              {view === 'lessons' && <LessonsView onStartLesson={openLesson} />}
               {view === 'levels' && <LevelsView onPlay={openLevel} />}
               {view === 'dashboard' && (
                 <DashboardView
                   onStart={() => navigate('type')}
                   onPracticeWeakKeys={startWeakDrill}
+                  onPracticeMissedWords={startMissedWordsDrill}
                 />
               )}
               {view === 'history' && <HistoryView />}

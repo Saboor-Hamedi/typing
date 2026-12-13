@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use chrono::{SecondsFormat, Utc};
+use chrono::{NaiveDate, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,12 +16,13 @@ use crate::crypto::{
     KEY_VERSION_V2,
 };
 use crate::validation::{
-    is_allowed_gutenberg_url, validate_difficulty, validate_finite_range, validate_level,
-    validate_mode, validate_setting_key, validate_setting_value, LEVEL_MAX, LEVEL_MIN,
-    MAX_DURATION_SECS, MAX_ERRORS, MAX_GUTENBERG_BOOK_BYTES, MAX_MODE_LIMIT, MAX_RAW_WPM, MAX_WPM,
+    is_allowed_gutenberg_url, sanitize_missed_word, validate_difficulty, validate_finite_range,
+    validate_lesson_id, validate_level, validate_mode, validate_setting_key,
+    validate_setting_value, LEVEL_MAX, LEVEL_MIN, MAX_DURATION_SECS, MAX_ERRORS,
+    MAX_GUTENBERG_BOOK_BYTES, MAX_MODE_LIMIT, MAX_RAW_WPM, MAX_STREAK, MAX_WPM,
 };
 
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 const DEFAULT_PER_METHOD_IMPORT: usize = 500;
 const MAX_GUTENBERG_PAGES: usize = 4;
 const MAX_GUTENBERG_BOOKS: usize = 24;
@@ -37,11 +38,14 @@ struct ResultRecord {
     wpm: f64,
     raw_wpm: f64,
     accuracy: f64,
+    consistency: f64,
+    max_streak: i64,
     mode: String,
     mode_limit: i64,
     errors: i64,
     duration: f64,
     created_at: String,
+    is_personal_best: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -49,6 +53,10 @@ struct NewResult {
     wpm: f64,
     raw_wpm: f64,
     accuracy: f64,
+    #[serde(default)]
+    consistency: f64,
+    #[serde(default)]
+    max_streak: i64,
     mode: String,
     mode_limit: i64,
     errors: i64,
@@ -61,8 +69,12 @@ struct Stats {
     avg_wpm: f64,
     best_wpm: f64,
     avg_accuracy: f64,
+    avg_consistency: f64,
     total_seconds: f64,
     total_words: i64,
+    current_streak: i64,
+    longest_streak: i64,
+    today_tests: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -114,6 +126,24 @@ struct KeyStatRecord {
     hits: i64,
     misses: i64,
     accuracy: f64,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+struct LessonProgressRecord {
+    lesson_id: String,
+    best_wpm: f64,
+    best_accuracy: f64,
+    best_consistency: f64,
+    attempts: i64,
+    completed_at: Option<String>,
+    updated_at: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+struct MissedWordRecord {
+    word: String,
+    misses: i64,
+    last_missed_at: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1078,6 +1108,8 @@ fn init_db(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
             wpm REAL NOT NULL,
             raw_wpm REAL NOT NULL,
             accuracy REAL NOT NULL,
+            consistency REAL NOT NULL DEFAULT 0,
+            max_streak INTEGER NOT NULL DEFAULT 0,
             mode TEXT NOT NULL,
             mode_limit INTEGER NOT NULL DEFAULT 0,
             errors INTEGER NOT NULL DEFAULT 0,
@@ -1096,6 +1128,31 @@ fn init_db(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
             hits INTEGER NOT NULL DEFAULT 0,
             misses INTEGER NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL
+         );
+
+         CREATE TABLE IF NOT EXISTS lesson_progress (
+            lesson_id TEXT PRIMARY KEY,
+            best_wpm REAL NOT NULL DEFAULT 0,
+            best_accuracy REAL NOT NULL DEFAULT 0,
+            best_consistency REAL NOT NULL DEFAULT 0,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            completed_at TEXT,
+            updated_at TEXT NOT NULL
+         );
+
+         CREATE TABLE IF NOT EXISTS missed_words (
+            word TEXT PRIMARY KEY,
+            misses INTEGER NOT NULL DEFAULT 0,
+            last_missed_at TEXT NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS idx_missed_words_rank
+            ON missed_words(misses DESC, last_missed_at DESC);
+
+         CREATE TABLE IF NOT EXISTS daily_activity (
+            day TEXT PRIMARY KEY,
+            tests INTEGER NOT NULL DEFAULT 0,
+            seconds REAL NOT NULL DEFAULT 0,
+            best_wpm REAL NOT NULL DEFAULT 0
          );",
     )?;
 
@@ -1107,8 +1164,37 @@ fn init_db(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
         seed_missing_v2_levels(conn, vault)?;
     }
 
-    if user_version < SCHEMA_VERSION {
+    if user_version < 3 {
         normalize_existing_libraries_to_lowercase(conn)?;
+    }
+
+    let result_cols = table_columns(conn, "results")?;
+    if !result_cols.contains("consistency") {
+        conn.execute(
+            "ALTER TABLE results ADD COLUMN consistency REAL NOT NULL DEFAULT 0",
+            [],
+        )?;
+    }
+    if !result_cols.contains("max_streak") {
+        conn.execute(
+            "ALTER TABLE results ADD COLUMN max_streak INTEGER NOT NULL DEFAULT 0",
+            [],
+        )?;
+    }
+
+    if user_version < SCHEMA_VERSION {
+        // Backfill daily_activity from any pre-existing results so streaks carry over seamlessly
+        conn.execute(
+            "INSERT OR IGNORE INTO daily_activity (day, tests, seconds, best_wpm)
+             SELECT substr(created_at, 1, 10) AS day,
+                    COUNT(*) AS tests,
+                    COALESCE(SUM(duration), 0) AS seconds,
+                    COALESCE(MAX(wpm), 0) AS best_wpm
+             FROM results
+             WHERE length(created_at) >= 10
+             GROUP BY substr(created_at, 1, 10)",
+            [],
+        )?;
         conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     }
 
@@ -1506,26 +1592,88 @@ fn reset_quote_library(state: State<'_, AppState>) -> Result<LibraryCounts, Stri
     read_library_counts(&conn)
 }
 
-#[tauri::command]
-fn save_result(state: State<'_, AppState>, result: NewResult) -> Result<ResultRecord, String> {
+fn compute_streaks(days: &[String], today: NaiveDate) -> (i64, i64) {
+    let mut parsed: Vec<NaiveDate> = days
+        .iter()
+        .filter_map(|raw| NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok())
+        .collect();
+    if parsed.is_empty() {
+        return (0, 0);
+    }
+    parsed.sort_unstable();
+    parsed.dedup();
+
+    let mut longest: i64 = 1;
+    let mut run: i64 = 1;
+    for pair in parsed.windows(2) {
+        if pair[0].succ_opt() == Some(pair[1]) {
+            run += 1;
+            if run > longest {
+                longest = run;
+            }
+        } else {
+            run = 1;
+        }
+    }
+
+    let day_set: HashSet<NaiveDate> = parsed.into_iter().collect();
+    let start_cursor = if day_set.contains(&today) {
+        Some(today)
+    } else {
+        match today.pred_opt() {
+            Some(yesterday) if day_set.contains(&yesterday) => Some(yesterday),
+            _ => None,
+        }
+    };
+
+    let mut current: i64 = 0;
+    let mut cursor = start_cursor;
+    while let Some(day) = cursor {
+        if day_set.contains(&day) {
+            current += 1;
+            cursor = day.pred_opt();
+        } else {
+            break;
+        }
+    }
+
+    (current, longest)
+}
+
+fn insert_result_record(conn: &Connection, result: NewResult) -> Result<ResultRecord, String> {
     validate_mode(&result.mode)?;
     let wpm = validate_finite_range("wpm", result.wpm, 0.0, MAX_WPM)?;
     let raw_wpm = validate_finite_range("raw_wpm", result.raw_wpm, 0.0, MAX_RAW_WPM)?;
     let accuracy = validate_finite_range("accuracy", result.accuracy, 0.0, 100.0)?;
+    let consistency = validate_finite_range("consistency", result.consistency, 0.0, 100.0)?;
     let duration = validate_finite_range("duration", result.duration, 0.0, MAX_DURATION_SECS)?;
     let mode_limit = result.mode_limit.clamp(0, MAX_MODE_LIMIT);
     let errors = result.errors.clamp(0, MAX_ERRORS);
+    let max_streak = result.max_streak.clamp(0, MAX_STREAK);
 
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
-    let created_at = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    let now = Utc::now();
+    let created_at = now.to_rfc3339_opts(SecondsFormat::Millis, true);
+    let day = now.format("%Y-%m-%d").to_string();
 
-    conn.execute(
-        "INSERT INTO results (wpm, raw_wpm, accuracy, mode, mode_limit, errors, duration, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let (prev_count, prev_best): (i64, f64) = tx
+        .query_row(
+            "SELECT COUNT(*), COALESCE(MAX(wpm), 0) FROM results",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(|e| e.to_string())?;
+    let is_personal_best = wpm > 0.0 && (prev_count == 0 || wpm > prev_best);
+
+    tx.execute(
+        "INSERT INTO results (wpm, raw_wpm, accuracy, consistency, max_streak, mode, mode_limit, errors, duration, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             wpm,
             raw_wpm,
             accuracy,
+            consistency,
+            max_streak,
             result.mode,
             mode_limit,
             errors,
@@ -1534,19 +1682,104 @@ fn save_result(state: State<'_, AppState>, result: NewResult) -> Result<ResultRe
         ],
     )
     .map_err(|e| e.to_string())?;
+    let id = tx.last_insert_rowid();
 
-    let id = conn.last_insert_rowid();
+    tx.execute(
+        "INSERT INTO daily_activity (day, tests, seconds, best_wpm)
+         VALUES (?1, 1, ?2, ?3)
+         ON CONFLICT(day) DO UPDATE SET
+            tests = tests + 1,
+            seconds = seconds + excluded.seconds,
+            best_wpm = MAX(best_wpm, excluded.best_wpm)",
+        params![day, duration, wpm],
+    )
+    .map_err(|e| e.to_string())?;
+
+    tx.commit().map_err(|e| e.to_string())?;
+
     Ok(ResultRecord {
         id,
         wpm,
         raw_wpm,
         accuracy,
+        consistency,
+        max_streak,
         mode: result.mode,
         mode_limit,
         errors,
         duration,
         created_at,
+        is_personal_best,
     })
+}
+
+fn read_stats_snapshot(conn: &Connection, today: NaiveDate) -> Result<Stats, String> {
+    let (total_tests, avg_wpm, best_wpm, avg_accuracy, avg_consistency, total_seconds, total_words) =
+        conn.query_row(
+            "SELECT COUNT(*),
+                    COALESCE(AVG(wpm), 0),
+                    COALESCE(MAX(wpm), 0),
+                    COALESCE(AVG(accuracy), 0),
+                    COALESCE(AVG(CASE WHEN consistency > 0 THEN consistency END), 0),
+                    COALESCE(SUM(duration), 0),
+                    COALESCE(SUM(wpm * duration / 60.0), 0)
+             FROM results",
+            [],
+            |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, f64>(1)?,
+                    row.get::<_, f64>(2)?,
+                    row.get::<_, f64>(3)?,
+                    row.get::<_, f64>(4)?,
+                    row.get::<_, f64>(5)?,
+                    row.get::<_, f64>(6)?.round() as i64,
+                ))
+            },
+        )
+        .map_err(|e| e.to_string())?;
+
+    let mut day_stmt = conn
+        .prepare("SELECT day FROM daily_activity WHERE tests > 0")
+        .map_err(|e| e.to_string())?;
+    let day_rows = day_stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+    let mut days = Vec::new();
+    for row in day_rows {
+        days.push(row.map_err(|e| e.to_string())?);
+    }
+    let (current_streak, longest_streak) = compute_streaks(&days, today);
+
+    let today_key = today.format("%Y-%m-%d").to_string();
+    let today_tests: i64 = conn
+        .query_row(
+            "SELECT COALESCE(tests, 0) FROM daily_activity WHERE day = ?1",
+            params![today_key],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+        .unwrap_or(0);
+
+    Ok(Stats {
+        total_tests,
+        avg_wpm,
+        best_wpm,
+        avg_accuracy,
+        avg_consistency,
+        total_seconds,
+        total_words,
+        current_streak,
+        longest_streak,
+        today_tests,
+    })
+}
+
+#[tauri::command]
+fn save_result(state: State<'_, AppState>, result: NewResult) -> Result<ResultRecord, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    insert_result_record(&conn, result)
 }
 
 #[tauri::command]
@@ -1555,7 +1788,7 @@ fn get_history(state: State<'_, AppState>, limit: i64) -> Result<Vec<ResultRecor
     let limit = limit.clamp(1, 1000);
     let mut stmt = conn
         .prepare(
-            "SELECT id, wpm, raw_wpm, accuracy, mode, mode_limit, errors, duration, created_at
+            "SELECT id, wpm, raw_wpm, accuracy, consistency, max_streak, mode, mode_limit, errors, duration, created_at
              FROM results ORDER BY id DESC LIMIT ?1",
         )
         .map_err(|e| e.to_string())?;
@@ -1567,11 +1800,14 @@ fn get_history(state: State<'_, AppState>, limit: i64) -> Result<Vec<ResultRecor
                 wpm: row.get(1)?,
                 raw_wpm: row.get(2)?,
                 accuracy: row.get(3)?,
-                mode: row.get(4)?,
-                mode_limit: row.get(5)?,
-                errors: row.get(6)?,
-                duration: row.get(7)?,
-                created_at: row.get(8)?,
+                consistency: row.get(4)?,
+                max_streak: row.get(5)?,
+                mode: row.get(6)?,
+                mode_limit: row.get(7)?,
+                errors: row.get(8)?,
+                duration: row.get(9)?,
+                created_at: row.get(10)?,
+                is_personal_best: false,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -1594,7 +1830,7 @@ fn get_history_page(
     let fetch = limit + 1;
     let mut stmt = conn
         .prepare(
-            "SELECT id, wpm, raw_wpm, accuracy, mode, mode_limit, errors, duration, created_at
+            "SELECT id, wpm, raw_wpm, accuracy, consistency, max_streak, mode, mode_limit, errors, duration, created_at
              FROM results
              WHERE (?1 IS NULL OR id < ?1)
              ORDER BY id DESC
@@ -1609,11 +1845,14 @@ fn get_history_page(
                 wpm: row.get(1)?,
                 raw_wpm: row.get(2)?,
                 accuracy: row.get(3)?,
-                mode: row.get(4)?,
-                mode_limit: row.get(5)?,
-                errors: row.get(6)?,
-                duration: row.get(7)?,
-                created_at: row.get(8)?,
+                consistency: row.get(4)?,
+                max_streak: row.get(5)?,
+                mode: row.get(6)?,
+                mode_limit: row.get(7)?,
+                errors: row.get(8)?,
+                duration: row.get(9)?,
+                created_at: row.get(10)?,
+                is_personal_best: false,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -1638,40 +1877,19 @@ fn delete_result(state: State<'_, AppState>, id: i64) -> Result<(), String> {
 #[tauri::command]
 fn clear_history(state: State<'_, AppState>) -> Result<(), String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
-    conn.execute("DELETE FROM results", [])
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM results", [])
         .map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM daily_activity", [])
+        .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
     Ok(())
 }
 
 #[tauri::command]
 fn get_stats(state: State<'_, AppState>) -> Result<Stats, String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
-    let mut stmt = conn
-        .prepare(
-            "SELECT COUNT(*),
-                    COALESCE(AVG(wpm), 0),
-                    COALESCE(MAX(wpm), 0),
-                    COALESCE(AVG(accuracy), 0),
-                    COALESCE(SUM(duration), 0),
-                    COALESCE(SUM(wpm * duration / 60.0), 0)
-             FROM results",
-        )
-        .map_err(|e| e.to_string())?;
-
-    let stats = stmt
-        .query_row([], |row| {
-            Ok(Stats {
-                total_tests: row.get(0)?,
-                avg_wpm: row.get(1)?,
-                best_wpm: row.get(2)?,
-                avg_accuracy: row.get(3)?,
-                total_seconds: row.get(4)?,
-                total_words: row.get::<_, f64>(5)?.round() as i64,
-            })
-        })
-        .map_err(|e| e.to_string())?;
-
-    Ok(stats)
+    read_stats_snapshot(&conn, Utc::now().date_naive())
 }
 
 fn read_levels_with_vault(conn: &Connection, vault: &LevelVault) -> Result<Vec<LevelRecord>, String> {
@@ -2084,6 +2302,173 @@ fn get_all_settings(state: State<'_, AppState>) -> Result<HashMap<String, String
     Ok(map)
 }
 
+fn read_lesson_progress(conn: &Connection) -> Result<Vec<LessonProgressRecord>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT lesson_id, best_wpm, best_accuracy, best_consistency, attempts, completed_at, updated_at
+             FROM lesson_progress ORDER BY lesson_id",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(LessonProgressRecord {
+                lesson_id: row.get(0)?,
+                best_wpm: row.get(1)?,
+                best_accuracy: row.get(2)?,
+                best_consistency: row.get(3)?,
+                attempts: row.get(4)?,
+                completed_at: row.get(5)?,
+                updated_at: row.get(6)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+fn upsert_lesson_attempt(
+    conn: &Connection,
+    lesson_id: &str,
+    wpm: f64,
+    accuracy: f64,
+    consistency: f64,
+    passed: bool,
+) -> Result<LessonProgressRecord, String> {
+    validate_lesson_id(lesson_id)?;
+    let wpm = validate_finite_range("wpm", wpm, 0.0, MAX_WPM)?;
+    let accuracy = validate_finite_range("accuracy", accuracy, 0.0, 100.0)?;
+    let consistency = validate_finite_range("consistency", consistency, 0.0, 100.0)?;
+    let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    let completed_value: Option<String> = if passed { Some(now.clone()) } else { None };
+
+    conn.execute(
+        "INSERT INTO lesson_progress (lesson_id, best_wpm, best_accuracy, best_consistency, attempts, completed_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6)
+         ON CONFLICT(lesson_id) DO UPDATE SET
+            best_wpm = MAX(best_wpm, excluded.best_wpm),
+            best_accuracy = MAX(best_accuracy, excluded.best_accuracy),
+            best_consistency = MAX(best_consistency, excluded.best_consistency),
+            attempts = attempts + 1,
+            completed_at = COALESCE(completed_at, excluded.completed_at),
+            updated_at = excluded.updated_at",
+        params![lesson_id, wpm, accuracy, consistency, completed_value, now],
+    )
+    .map_err(|e| e.to_string())?;
+
+    conn.query_row(
+        "SELECT lesson_id, best_wpm, best_accuracy, best_consistency, attempts, completed_at, updated_at
+         FROM lesson_progress WHERE lesson_id = ?1",
+        params![lesson_id],
+        |row| {
+            Ok(LessonProgressRecord {
+                lesson_id: row.get(0)?,
+                best_wpm: row.get(1)?,
+                best_accuracy: row.get(2)?,
+                best_consistency: row.get(3)?,
+                attempts: row.get(4)?,
+                completed_at: row.get(5)?,
+                updated_at: row.get(6)?,
+            })
+        },
+    )
+    .map_err(|e| e.to_string())
+}
+
+fn upsert_missed_words(conn: &Connection, words: &[String]) -> Result<(), String> {
+    let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    {
+        let mut stmt = tx
+            .prepare(
+                "INSERT INTO missed_words (word, misses, last_missed_at)
+                 VALUES (?1, 1, ?2)
+                 ON CONFLICT(word) DO UPDATE SET
+                    misses = misses + 1,
+                    last_missed_at = excluded.last_missed_at",
+            )
+            .map_err(|e| e.to_string())?;
+
+        for raw in words.iter().take(100) {
+            if let Some(word) = sanitize_missed_word(raw) {
+                stmt.execute(params![word, now])
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
+
+fn read_missed_words(conn: &Connection, limit: i64) -> Result<Vec<MissedWordRecord>, String> {
+    let limit = limit.clamp(1, 200);
+    let mut stmt = conn
+        .prepare(
+            "SELECT word, misses, last_missed_at
+             FROM missed_words
+             ORDER BY misses DESC, last_missed_at DESC
+             LIMIT ?1",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![limit], |row| {
+            Ok(MissedWordRecord {
+                word: row.get(0)?,
+                misses: row.get(1)?,
+                last_missed_at: row.get(2)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+fn get_lesson_progress(state: State<'_, AppState>) -> Result<Vec<LessonProgressRecord>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    read_lesson_progress(&conn)
+}
+
+#[tauri::command]
+fn save_lesson_attempt(
+    state: State<'_, AppState>,
+    lesson_id: String,
+    wpm: f64,
+    accuracy: f64,
+    consistency: f64,
+    passed: bool,
+) -> Result<LessonProgressRecord, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    upsert_lesson_attempt(&conn, &lesson_id, wpm, accuracy, consistency, passed)
+}
+
+#[tauri::command]
+fn record_missed_words(state: State<'_, AppState>, words: Vec<String>) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    upsert_missed_words(&conn, &words)
+}
+
+#[tauri::command]
+fn get_missed_words(
+    state: State<'_, AppState>,
+    limit: Option<i64>,
+) -> Result<Vec<MissedWordRecord>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    read_missed_words(&conn, limit.unwrap_or(30))
+}
+
+#[tauri::command]
+fn clear_missed_words(state: State<'_, AppState>) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    conn.execute("DELETE FROM missed_words", [])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -2122,6 +2507,11 @@ pub fn run() {
             get_key_stats,
             get_weak_key_words,
             clear_key_stats,
+            get_lesson_progress,
+            save_lesson_attempt,
+            record_missed_words,
+            get_missed_words,
+            clear_missed_words,
             get_setting,
             set_setting,
             get_all_settings
@@ -2454,5 +2844,109 @@ mod tests {
         let drill = pick_weak_key_words(&conn, &["p".into()], 20).unwrap();
         assert_eq!(drill.len(), 20);
         assert!(drill.iter().all(|w| w.contains('p')));
+    }
+
+    #[test]
+    fn v4_tables_consistency_streaks_lessons_and_missed_words_work() {
+        let (conn, _vault) = setup_memory_db();
+
+        let r1 = insert_result_record(
+            &conn,
+            NewResult {
+                wpm: 62.0,
+                raw_wpm: 65.0,
+                accuracy: 97.5,
+                consistency: 88.4,
+                max_streak: 48,
+                mode: "words".into(),
+                mode_limit: 25,
+                errors: 2,
+                duration: 24.0,
+            },
+        )
+        .unwrap();
+        assert!(r1.is_personal_best);
+        assert_eq!(r1.consistency, 88.4);
+        assert_eq!(r1.max_streak, 48);
+
+        let r2 = insert_result_record(
+            &conn,
+            NewResult {
+                wpm: 58.0,
+                raw_wpm: 61.0,
+                accuracy: 96.0,
+                consistency: 84.0,
+                max_streak: 32,
+                mode: "words".into(),
+                mode_limit: 25,
+                errors: 3,
+                duration: 26.0,
+            },
+        )
+        .unwrap();
+        assert!(!r2.is_personal_best);
+
+        let stats = read_stats_snapshot(&conn, Utc::now().date_naive()).unwrap();
+        assert_eq!(stats.current_streak, 1);
+        assert_eq!(stats.longest_streak, 1);
+        assert_eq!(stats.today_tests, 2);
+        assert!((stats.avg_consistency - 86.2).abs() < 0.01);
+
+        let lesson = upsert_lesson_attempt(&conn, "home-left", 34.0, 98.0, 91.5, true).unwrap();
+        assert!(lesson.completed_at.is_some());
+        assert_eq!(lesson.attempts, 1);
+        let lessons = read_lesson_progress(&conn).unwrap();
+        assert_eq!(lessons.len(), 1);
+        assert_eq!(lessons[0].lesson_id, "home-left");
+
+        upsert_missed_words(
+            &conn,
+            &["Rhythm,".into(), "rhythm".into(), "focus!".into(), "12345".into()],
+        )
+        .unwrap();
+        let missed = read_missed_words(&conn, 10).unwrap();
+        assert_eq!(missed.len(), 2);
+        assert_eq!(missed[0].word, "rhythm");
+        assert_eq!(missed[0].misses, 2);
+        assert_eq!(missed[1].word, "focus");
+    }
+
+    #[test]
+    fn v3_to_v4_migration_adds_columns_and_backfills_daily_activity() {
+        let conn = Connection::open_in_memory().unwrap();
+        let vault = test_vault();
+        create_v2_level_tables(&conn).unwrap();
+        seed_missing_v2_levels(&conn, &vault).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE results (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                wpm REAL NOT NULL,
+                raw_wpm REAL NOT NULL,
+                accuracy REAL NOT NULL,
+                mode TEXT NOT NULL,
+                mode_limit INTEGER NOT NULL DEFAULT 0,
+                errors INTEGER NOT NULL DEFAULT 0,
+                duration REAL NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+             );
+             INSERT INTO results (wpm, raw_wpm, accuracy, mode, mode_limit, errors, duration, created_at)
+             VALUES (55.0, 58.0, 96.0, 'words', 25, 2, 27.0, '2026-05-01T10:00:00.000Z'),
+                    (61.0, 64.0, 97.5, 'words', 25, 1, 25.0, '2026-05-02T11:00:00.000Z'),
+                    (64.0, 66.0, 98.0, 'words', 25, 1, 24.0, '2026-05-03T12:00:00.000Z');
+             PRAGMA user_version = 3;",
+        )
+        .unwrap();
+
+        init_db(&conn, &vault).expect("v3 -> v4 migration should succeed");
+
+        let cols = table_columns(&conn, "results").unwrap();
+        assert!(cols.contains("consistency"));
+        assert!(cols.contains("max_streak"));
+
+        let stats =
+            read_stats_snapshot(&conn, NaiveDate::from_ymd_opt(2026, 5, 3).unwrap()).unwrap();
+        assert_eq!(stats.current_streak, 3);
+        assert_eq!(stats.longest_streak, 3);
+        assert_eq!(stats.today_tests, 1);
     }
 }

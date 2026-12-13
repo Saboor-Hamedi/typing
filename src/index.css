@@ -451,6 +451,32 @@ body {
 .typing-canvas[data-caps='true'] {
   border-left-color: color-mix(in srgb, var(--c-accent) 55%, var(--c-line));
 }
+.typing-canvas[data-flow='2'] {
+  border-color: color-mix(in srgb, var(--c-accent) 42%, var(--c-line));
+  box-shadow:
+    0 10px 28px -18px rgba(0, 0, 0, 0.36),
+    0 0 0 1px color-mix(in srgb, var(--c-accent) 18%, transparent);
+}
+.typing-canvas[data-flow='3'] {
+  border-color: color-mix(in srgb, var(--c-accent) 62%, var(--c-line));
+  box-shadow:
+    0 12px 34px -16px color-mix(in srgb, var(--c-accent) 34%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--c-accent) 28%, transparent);
+}
+.typing-canvas[data-flow='2'] .typing-spotlight {
+  background: radial-gradient(
+    60% 56% at 50% 50%,
+    color-mix(in srgb, var(--c-accent) 9%, transparent),
+    transparent 74%
+  );
+}
+.typing-canvas[data-flow='3'] .typing-spotlight {
+  background: radial-gradient(
+    64% 58% at 50% 50%,
+    color-mix(in srgb, var(--c-accent) 13%, transparent),
+    transparent 76%
+  );
+}
 
 @media (max-height: 820px) {
   .typing-test-layout .typing-status {
@@ -471,7 +497,7 @@ body {
   }
   .typing-test-layout .typing-keyboard {
     margin-top: 8px;
-    padding-bottom: 18px;
+    padding-bottom: 24px;
   }
   .typing-test-layout .typing-footer {
     margin-top: 12px;
@@ -847,7 +873,7 @@ body {
   z-index: 10;
   display: block;
   width: 100%;
-  overflow: visible;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -1022,11 +1048,11 @@ body {
 
 /* Next expected key */
 .vk-expected {
-  background: var(--c-accent-soft);
-  border-color: var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 14%, var(--c-elevated));
+  border-color: color-mix(in srgb, var(--c-accent) 76%, transparent);
   color: var(--c-accent);
   transform: translateY(-1px);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-accent) 35%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-accent) 22%, transparent);
 }
 
 /* Correct press */

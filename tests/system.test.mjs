@@ -5,13 +5,25 @@ import path from 'node:path'
 
 import { LEVELS, LEVEL_COUNT, getLevel, levelImageSrc } from '../src/lib/levels.ts'
 import {
+  LESSONS,
+  buildLessonWords,
+  buildMissedWordsDrill,
+  computeConsistency
+} from '../src/lib/lessons.ts'
+import {
   saveLevelAttempt,
   getLevels,
   saveResult,
+  getStats,
   recordKeyStats,
   getKeyStats,
   getWeakKeyWords,
-  clearKeyStats
+  clearKeyStats,
+  getLessonProgress,
+  saveLessonAttempt,
+  recordMissedWords,
+  getMissedWords,
+  clearMissedWords
 } from '../src/lib/api.ts'
 import { decorateWords } from '../src/lib/modifiers.ts'
 import { fallbackWords, fallbackTimeWords, fallbackQuote } from '../src/lib/words.ts'
@@ -253,3 +265,79 @@ test('offline fonts, sound profiles, and weak-key stats & drills work cleanly', 
   await clearKeyStats()
   assert.equal((await getKeyStats()).length, 0)
 })
+
+test('guided lessons, missed-words drills, consistency, streaks, and PB detection work end-to-end', async () => {
+  assert.equal(LESSONS.length, 10)
+  const lessonWords = buildLessonWords(LESSONS[0])
+  assert.equal(lessonWords.length, LESSONS[0].wordCount)
+  assert.ok(lessonWords.every((w) => w.length > 0))
+
+  const drill = buildMissedWordsDrill(['rhythm', 'queue', 'rhythm'], 12)
+  assert.equal(drill.length, 12)
+  assert.ok(drill.every((w) => w === 'rhythm' || w === 'queue'))
+
+  const mkSamples = (vals) => vals.map((wpm, i) => ({ second: i + 1, wpm, raw: wpm, errors: 0 }))
+  assert.equal(computeConsistency(mkSamples([60, 60, 60, 60])), 100)
+  assert.ok(computeConsistency(mkSamples([60, 62, 58, 61])) >= 90)
+  assert.ok(computeConsistency(mkSamples([20, 100, 15, 110])) < 60)
+
+  globalThis.localStorage = createMemoryStorage()
+  globalThis.window = {}
+
+  const first = await saveResult({
+    wpm: 58,
+    raw_wpm: 62,
+    accuracy: 97,
+    consistency: 88,
+    max_streak: 42,
+    mode: 'words',
+    mode_limit: 25,
+    errors: 2,
+    duration: 24
+  })
+  assert.equal(first.is_personal_best, true)
+  assert.equal(first.consistency, 88)
+  assert.equal(first.max_streak, 42)
+
+  const slower = await saveResult({
+    wpm: 45,
+    raw_wpm: 48,
+    accuracy: 95,
+    consistency: 80,
+    max_streak: 20,
+    mode: 'words',
+    mode_limit: 25,
+    errors: 3,
+    duration: 30
+  })
+  assert.equal(slower.is_personal_best, false)
+
+  const stats = await getStats()
+  assert.equal(stats.total_tests, 2)
+  assert.equal(stats.best_wpm, 58)
+  assert.equal(stats.avg_consistency, 84)
+  assert.equal(stats.current_streak, 1)
+  assert.equal(stats.longest_streak, 1)
+  assert.equal(stats.today_tests, 2)
+
+  const attempt = await saveLessonAttempt({
+    lessonId: 'home-anchor',
+    wpm: 28,
+    accuracy: 96,
+    consistency: 91,
+    passed: true
+  })
+  assert.ok(attempt.completed_at)
+  const progress = await getLessonProgress()
+  assert.equal(progress.length, 1)
+  assert.equal(progress[0].lesson_id, 'home-anchor')
+
+  await recordMissedWords(['Mail', 'mail', 'Typing!!', ''])
+  const missed = await getMissedWords(10)
+  assert.equal(missed[0].word, 'mail')
+  assert.equal(missed[0].misses, 2)
+  assert.equal(missed[1].word, 'typing')
+  await clearMissedWords()
+  assert.equal((await getMissedWords(10)).length, 0)
+})
+

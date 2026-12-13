@@ -3,7 +3,7 @@ export type Difficulty = 'beginner' | 'intermediate' | 'advanced' | 'mixed'
 export type QuoteLength = 'short' | 'long'
 export type CaretStyle = 'line' | 'block' | 'outline' | 'underline' | 'pill' | 'comet'
 export type SoundProfile = 'thock' | 'clicky' | 'typewriter' | 'soft'
-export type View = 'type' | 'levels' | 'history' | 'dashboard' | 'settings'
+export type View = 'type' | 'lessons' | 'levels' | 'history' | 'dashboard' | 'settings'
 
 export interface Settings {
   theme: string
@@ -37,11 +37,14 @@ export interface TestResult {
   wpm: number
   raw_wpm: number
   accuracy: number
+  consistency?: number
+  max_streak?: number
   mode: string
   mode_limit: number
   errors: number
   duration: number
   created_at: string
+  is_personal_best?: boolean
 }
 
 export interface LevelRecord {
@@ -66,14 +69,25 @@ export interface HistoryStats {
   avg_wpm: number
   best_wpm: number
   avg_accuracy: number
+  avg_consistency: number
   total_seconds: number
   total_words: number
+  current_streak: number
+  longest_streak: number
+  today_tests: number
+}
+
+export interface MissedKeyEntry {
+  key: string
+  misses: number
 }
 
 export interface FinishedResult {
   wpm: number
   rawWpm: number
   accuracy: number
+  consistency: number
+  maxStreak: number
   errors: number
   duration: number
   samples: TestSample[]
@@ -82,6 +96,10 @@ export interface FinishedResult {
   correctChars: number
   incorrectChars: number
   totalChars: number
+  missedWords: string[]
+  missedKeys: MissedKeyEntry[]
+  promptWords: string[]
+  isPersonalBest?: boolean
 }
 
 export interface KeyStatDelta {
@@ -95,6 +113,22 @@ export interface KeyStatRecord {
   hits: number
   misses: number
   accuracy: number
+}
+
+export interface LessonProgressRecord {
+  lesson_id: string
+  best_wpm: number
+  best_accuracy: number
+  best_consistency: number
+  attempts: number
+  completed_at: string | null
+  updated_at: string
+}
+
+export interface MissedWordRecord {
+  word: string
+  misses: number
+  last_missed_at: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {

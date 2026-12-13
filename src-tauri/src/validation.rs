@@ -6,7 +6,9 @@ pub const MAX_WPM: f64 = 500.0;
 pub const MAX_RAW_WPM: f64 = 600.0;
 pub const MAX_DURATION_SECS: f64 = 86_400.0;
 pub const MAX_ERRORS: i64 = 100_000;
+pub const MAX_STREAK: i64 = 100_000;
 pub const MAX_MODE_LIMIT: i64 = 10_000;
+pub const MAX_LESSON_ID_LEN: usize = 64;
 pub const MAX_SETTING_KEY_LEN: usize = 128;
 pub const MAX_SETTING_VALUE_LEN: usize = 16_384;
 pub const MAX_GUTENBERG_BOOK_BYTES: usize = 4 * 1024 * 1024;
@@ -42,6 +44,39 @@ pub fn validate_difficulty(difficulty: &str) -> Result<(), String> {
         }
         _ => Err("Invalid difficulty".to_string()),
     }
+}
+
+pub fn validate_lesson_id(id: &str) -> Result<(), String> {
+    if id.is_empty() || id.len() > MAX_LESSON_ID_LEN {
+        return Err("Invalid lesson id length".to_string());
+    }
+    if !id
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    {
+        return Err("Invalid lesson id characters".to_string());
+    }
+    Ok(())
+}
+
+pub fn sanitize_missed_word(raw: &str) -> Option<String> {
+    let trimmed = raw
+        .trim()
+        .trim_matches(|c: char| !c.is_ascii_alphanumeric())
+        .to_ascii_lowercase();
+    if trimmed.is_empty() || trimmed.len() > 32 {
+        return None;
+    }
+    if !trimmed
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || matches!(c, '\'' | '-'))
+    {
+        return None;
+    }
+    if !trimmed.chars().any(|c| c.is_ascii_lowercase()) {
+        return None;
+    }
+    Some(trimmed)
 }
 
 pub fn validate_setting_key(key: &str) -> Result<(), String> {

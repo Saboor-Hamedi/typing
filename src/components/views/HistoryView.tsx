@@ -13,8 +13,12 @@ const emptyStats: HistoryStats = {
   avg_wpm: 0,
   best_wpm: 0,
   avg_accuracy: 0,
+  avg_consistency: 0,
   total_seconds: 0,
-  total_words: 0
+  total_words: 0,
+  current_streak: 0,
+  longest_streak: 0,
+  today_tests: 0
 }
 
 function mergeResults(current: TestResult[], incoming: TestResult[]): TestResult[] {
@@ -197,12 +201,17 @@ export default function HistoryView() {
         </div>
       </div>
 
-      <div className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[
           { label: 'tests', value: String(stats.total_tests) },
           { label: 'best wpm', value: String(Math.round(stats.best_wpm)) },
           { label: 'avg wpm', value: String(Math.round(stats.avg_wpm)) },
-          { label: 'avg accuracy', value: `${stats.avg_accuracy.toFixed(1)}%` }
+          { label: 'avg accuracy', value: `${stats.avg_accuracy.toFixed(1)}%` },
+          {
+            label: 'daily streak',
+            value: `${stats.current_streak}d`,
+            hint: stats.avg_consistency > 0 ? `${stats.avg_consistency.toFixed(0)}% avg con` : undefined
+          }
         ].map((item) => (
           <div
             key={item.label}
@@ -212,6 +221,9 @@ export default function HistoryView() {
             <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.16em] text-sub">
               {item.label}
             </div>
+            {'hint' in item && item.hint && (
+              <div className="mt-0.5 text-[10px] text-faint">{item.hint}</div>
+            )}
           </div>
         ))}
       </div>
@@ -250,6 +262,7 @@ export default function HistoryView() {
                   <th className="px-4 py-3 text-right font-medium">wpm</th>
                   <th className="px-4 py-3 text-right font-medium">raw</th>
                   <th className="px-4 py-3 text-right font-medium">accuracy</th>
+                  <th className="px-4 py-3 text-right font-medium">consistency</th>
                   <th className="px-4 py-3 text-right font-medium">time</th>
                   <th className="px-4 py-3 text-right font-medium">errors</th>
                   <th className="px-4 py-3" />
@@ -272,6 +285,11 @@ export default function HistoryView() {
                     <td className="tnum px-4 py-3 text-right text-sub">{result.raw_wpm}</td>
                     <td className="tnum px-4 py-3 text-right text-sub">
                       {result.accuracy.toFixed(1)}%
+                    </td>
+                    <td className="tnum px-4 py-3 text-right text-sub">
+                      {result.consistency && result.consistency > 0
+                        ? `${result.consistency.toFixed(0)}%`
+                        : '—'}
                     </td>
                     <td className="tnum px-4 py-3 text-right text-sub">
                       {formatDuration(result.duration)}

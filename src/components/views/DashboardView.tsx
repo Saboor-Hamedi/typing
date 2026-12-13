@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Clock3, Crosshair, Gauge, Sparkles } from 'lucide-react'
-import { clearKeyStats, getHistory, getKeyStats, getStats } from '../../lib/api'
-import type { HistoryStats, KeyStatRecord, TestResult } from '../../types'
+import { Activity, ArrowRight, Clock3, Crosshair, Flame, Gauge, Sparkles, Trash2 } from 'lucide-react'
+import {
+  clearKeyStats,
+  clearMissedWords,
+  getHistory,
+  getKeyStats,
+  getMissedWords,
+  getStats
+} from '../../lib/api'
+import type { HistoryStats, KeyStatRecord, MissedWordRecord, TestResult } from '../../types'
 import { formatDuration, timeAgo } from '../../lib/utils'
 import KeyboardHeatmap from '../dashboard/KeyboardHeatmap'
 
 interface DashboardViewProps {
   onStart: () => void
   onPracticeWeakKeys: (keys: string[]) => void
+  onPracticeMissedWords?: (words: string[]) => void
 }
 
 function Sparkline({ values }: { values: number[] }) {
@@ -86,19 +94,25 @@ function Metric({
   )
 }
 
-export default function DashboardView({ onStart, onPracticeWeakKeys }: DashboardViewProps) {
+export default function DashboardView({
+  onStart,
+  onPracticeWeakKeys,
+  onPracticeMissedWords
+}: DashboardViewProps) {
   const [stats, setStats] = useState<HistoryStats | null>(null)
   const [results, setResults] = useState<TestResult[]>([])
   const [keyStats, setKeyStats] = useState<KeyStatRecord[]>([])
+  const [missedWords, setMissedWords] = useState<MissedWordRecord[]>([])
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([getStats(), getHistory(30), getKeyStats()])
-      .then(([nextStats, nextResults, nextKeyStats]) => {
+    Promise.all([getStats(), getHistory(30), getKeyStats(), getMissedWords(14)])
+      .then(([nextStats, nextResults, nextKeyStats, nextMissedWords]) => {
         if (cancelled) return
         setStats(nextStats)
         setResults(nextResults)
         setKeyStats(nextKeyStats)
+        setMissedWords(nextMissedWords)
       })
       .catch(() => undefined)
     return () => {
@@ -110,6 +124,12 @@ export default function DashboardView({ onStart, onPracticeWeakKeys }: Dashboard
     if (!window.confirm('Clear your recorded keyboard accuracy heatmap?')) return
     await clearKeyStats()
     setKeyStats([])
+  }
+
+  const handleClearMissedWords = async () => {
+    if (!window.confirm('Clear your saved trouble words list?')) return
+    await clearMissedWords()
+    setMissedWords([])
   }
 
   const recent = useMemo(() => [...results].reverse(), [results])
@@ -158,23 +178,44 @@ export default function DashboardView({ onStart, onPracticeWeakKeys }: Dashboard
                 </p>
               )}
             </div>
-            <div className="rounded-xl bg-bg/30 px-3 py-2 text-right">
-              <div className="text-[9px] font-medium uppercase tracking-[0.18em] text-faint">
-                average
+            <div className="flex items-center gap-2.5">
+              <div className="rounded-xl border border-accent/25 bg-accent-soft/60 px-3 py-2 text-right">
+                <div className="flex items-center justify-end gap-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-accent">
+                  <Flame size={11} /> streak
+                </div>
+                <div className="tnum mt-1 text-xl font-semibold text-text">
+                  {stats ? `${stats.current_streak}d` : '—'}
+                </div>
+                <div className="tnum text-[9px] text-sub">
+                  best {stats ? `${stats.longest_streak}d` : '0d'}
+                </div>
               </div>
-              <div className="tnum mt-1 text-xl font-semibold text-text">
-                {stats ? Math.round(stats.avg_wpm) : '—'}
+              <div className="rounded-xl bg-bg/30 px-3 py-2 text-right">
+                <div className="text-[9px] font-medium uppercase tracking-[0.18em] text-faint">
+                  average
+                </div>
+                <div className="tnum mt-1 text-xl font-semibold text-text">
+                  {stats ? Math.round(stats.avg_wpm) : '—'}
+                </div>
+                <div className="tnum text-[9px] text-faint">
+                  {stats ? `${stats.today_tests} today` : '0 today'}
+                </div>
               </div>
             </div>
           </div>
 
           <Sparkline values={spark} />
 
-          <div className="relative mt-5 grid grid-cols-2 gap-4 border-t border-line/30 pt-5 sm:grid-cols-4">
+          <div className="relative mt-5 grid grid-cols-2 gap-4 border-t border-line/30 pt-5 sm:grid-cols-5">
             <Metric
               icon={<Crosshair size={16} />}
               label="accuracy"
               value={stats ? `${stats.avg_accuracy.toFixed(1)}%` : '—'}
+            />
+            <Metric
+              icon={<Activity size={16} />}
+              label="consistency"
+              value={stats && stats.avg_consistency > 0 ? `${stats.avg_consistency.toFixed(0)}%` : '—'}
             />
             <Metric
               icon={<Clock3 size={16} />}
@@ -225,9 +266,14 @@ export default function DashboardView({ onStart, onPracticeWeakKeys }: Dashboard
                     <div className="text-[10px] text-faint">{timeAgo(result.created_at)}</div>
                   </div>
                 </div>
-                <span className="tnum text-[11px] text-sub">
-                  {result.accuracy.toFixed(0)}%
-                </span>
+                <div className="tnum text-right text-[11px] text-sub">
+                  <span>{result.accuracy.toFixed(0)}%</span>
+                  {result.consistency && result.consistency > 0 ? (
+                    <span className="ml-2 text-[10px] text-faint">
+                      {result.consistency.toFixed(0)}% con
+                    </span>
+                  ) : null}
+                </div>
               </div>
             ))}
             {!results.length && (
@@ -242,6 +288,52 @@ export default function DashboardView({ onStart, onPracticeWeakKeys }: Dashboard
           </div>
         </section>
       </div>
+
+      {missedWords.length > 0 && (
+        <section className="fade-up mt-5 rounded-2xl border border-line/50 bg-surface/75 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-text">Most missed words</h2>
+              <p className="text-[11px] text-sub">
+                Words you stumble on most often across sessions—drill them directly.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {onPracticeMissedWords && (
+                <button
+                  type="button"
+                  className="btn btn-accent !px-3.5 !py-1.5 !text-xs"
+                  onClick={() => onPracticeMissedWords(missedWords.slice(0, 10).map((m) => m.word))}
+                >
+                  <Flame size={13} /> Drill trouble words
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost !px-2.5 !py-1.5 !text-xs text-sub hover:text-error"
+                onClick={() => void handleClearMissedWords()}
+                title="Clear saved missed words"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3.5 flex flex-wrap gap-2">
+            {missedWords.map((item) => (
+              <span
+                key={item.word}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line/60 bg-bg/40 px-2.5 py-1 font-mono text-xs text-text"
+              >
+                {item.word}
+                <span className="tnum text-[10px] font-semibold text-error/85">
+                  ×{item.misses}
+                </span>
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
 
       <KeyboardHeatmap
         stats={keyStats}

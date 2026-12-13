@@ -766,8 +766,7 @@ function createInitialState(
   unit: number,
   expectedCode?: string,
   expectedFinger?: string,
-  shiftCode?: 'ShiftLeft' | 'ShiftRight',
-  typingActive = false
+  shiftCode?: 'ShiftLeft' | 'ShiftRight'
 ): HandsAnimState {
   const fingers = {} as Record<HandFingerId, FingerAnimState>
   const expectedId = resolveExpectedFingerId(expectedFinger, expectedCode)
@@ -779,29 +778,25 @@ function createInitialState(
     right: { dx: 0, dy: 0, weight: 0 }
   }
 
-  // By default (before typing begins), keep ALL fingers squarely on the standard home row
-  // (A S D F / J K L ; / Space). Only subtly highlight the finger assigned to the first letter.
+  // Keep resting fingers squarely on standard home row (A S D F / J K L ; / Space),
+  // while smoothly reaching the assigned finger to the current target key (and Shift if needed).
   for (const cfg of FINGER_CONFIGS) {
     const rest = restTipFor(cfg, geometry, rowStep, unit)
     let pos = rest
     let active = 0
 
     if (shiftFingerId === cfg.id && shiftCode && geometry.keys[shiftCode]) {
-      active = typingActive ? 0.85 : 0.72
-      if (typingActive) {
-        pos = keyTargetPoint(cfg, shiftCode, geometry, rowStep, unit)
-        palmPull[cfg.side].dx += (pos.x - rest.x) * 0.6
-        palmPull[cfg.side].dy += (pos.y - rest.y) * 0.6
-        palmPull[cfg.side].weight += 0.6
-      }
+      active = 0.86
+      pos = keyTargetPoint(cfg, shiftCode, geometry, rowStep, unit)
+      palmPull[cfg.side].dx += (pos.x - rest.x) * 0.55
+      palmPull[cfg.side].dy += (pos.y - rest.y) * 0.55
+      palmPull[cfg.side].weight += 0.55
     } else if (expectedId === cfg.id && expectedCode && geometry.keys[expectedCode]) {
-      active = typingActive ? 0.85 : 0.72
-      if (typingActive) {
-        pos = keyTargetPoint(cfg, expectedCode, geometry, rowStep, unit)
-        palmPull[cfg.side].dx += (pos.x - rest.x) * 0.8
-        palmPull[cfg.side].dy += (pos.y - rest.y) * 0.8
-        palmPull[cfg.side].weight += 0.8
-      }
+      active = 0.88
+      pos = keyTargetPoint(cfg, expectedCode, geometry, rowStep, unit)
+      palmPull[cfg.side].dx += (pos.x - rest.x) * 0.72
+      palmPull[cfg.side].dy += (pos.y - rest.y) * 0.72
+      palmPull[cfg.side].weight += 0.72
     }
 
     fingers[cfg.id] = { x: pos.x, y: pos.y, press: 0, active }
@@ -901,8 +896,7 @@ export default function KeyboardHandsOverlay({
       unit,
       expectedCode,
       expectedFinger,
-      shiftCode,
-      typingActive
+      shiftCode
     )
     lastGeometryRef.current = geometry
   }
@@ -1016,26 +1010,17 @@ export default function KeyboardHandsOverlay({
           pullWeight = 0.9
           reaching = true
         } else if (isShifting && activeShiftCode) {
-          if (isTyping || physShift === activeShiftCode) {
-            target = keyTargetPoint(cfg, activeShiftCode, geo, rs, u)
-            press = physShift === activeShiftCode ? 0.75 : 0.15
-            active = 0.85
-            pullWeight = 0.65
-            reaching = true
-          } else {
-            active = 0.72
-          }
+          target = keyTargetPoint(cfg, activeShiftCode, geo, rs, u)
+          press = physShift === activeShiftCode ? 0.75 : isTyping ? 0.14 : 0
+          active = 0.86
+          pullWeight = 0.58
+          reaching = true
         } else if (isExpected && expCode) {
-          if (isTyping) {
-            target = keyTargetPoint(cfg, expCode, geo, rs, u)
-            press = 0
-            active = 0.85
-            pullWeight = 0.8
-            reaching = true
-          } else {
-            // Stay squarely on standard home row before typing starts; highlight which finger starts
-            active = 0.72
-          }
+          target = keyTargetPoint(cfg, expCode, geo, rs, u)
+          press = 0
+          active = 0.88
+          pullWeight = 0.72
+          reaching = true
         }
 
         rawTargets[cfg.id] = { x: target.x, y: target.y, press, active, reaching }
@@ -1117,17 +1102,17 @@ export default function KeyboardHandsOverlay({
 
   if (!validGeometry || !animRef.current) return null
 
-  const extension = Math.round(rowStep * 1.85)
+  const extension = Math.round(rowStep * 0.82)
   const totalHeight = geometry.height + extension
-  const wristBottom = totalHeight + Math.round(unit * 0.12)
+  const wristBottom = totalHeight + Math.round(unit * 0.06)
 
   const leftHand = buildHandRenderData('left', geometry, rowStep, unit, wristBottom, animRef.current)
   const rightHand = buildHandRenderData('right', geometry, rowStep, unit, wristBottom, animRef.current)
   const hands = [leftHand, rightHand].filter((h): h is HandRenderData => h !== null)
   const pressedKey = pressedCode ? geometry.keys[pressedCode] : undefined
 
-  const fadeStartRatio = clamp((geometry.height + rowStep * 0.38) / totalHeight, 0.55, 0.9)
-  const fadeEndRatio = clamp((geometry.height + rowStep * 1.65) / totalHeight, fadeStartRatio + 0.08, 0.99)
+  const fadeStartRatio = clamp((geometry.height - rowStep * 0.14) / totalHeight, 0.56, 0.84)
+  const fadeEndRatio = clamp((geometry.height + rowStep * 0.64) / totalHeight, fadeStartRatio + 0.08, 0.95)
   const strokeScale = clamp(unit / 36, 0.72, 1.25)
 
   return (
@@ -1143,15 +1128,15 @@ export default function KeyboardHandsOverlay({
         {/* Subtle translucent veil fill inside the line-art silhouette so key legends stay crisp */}
         <linearGradient id={`${svgUid}-veil`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="var(--c-hand-fill)" stopOpacity="0.85" />
-          <stop offset="68%" stopColor="var(--c-hand-fill)" stopOpacity="0.65" />
-          <stop offset="100%" stopColor="var(--c-hand-fill)" stopOpacity="0.18" />
+          <stop offset="68%" stopColor="var(--c-hand-fill)" stopOpacity="0.62" />
+          <stop offset="100%" stopColor="var(--c-hand-fill)" stopOpacity="0.1" />
         </linearGradient>
 
-        {/* Smooth wrist-bottom fade mask */}
+        {/* Smooth wrist-bottom fade mask ending cleanly above footer controls */}
         <linearGradient id={`${svgUid}-fade-grad`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
           <stop offset={`${(fadeStartRatio * 100).toFixed(1)}%`} stopColor="#ffffff" stopOpacity="1" />
-          <stop offset={`${(fadeEndRatio * 100).toFixed(1)}%`} stopColor="#ffffff" stopOpacity="0.12" />
+          <stop offset={`${(fadeEndRatio * 100).toFixed(1)}%`} stopColor="#ffffff" stopOpacity="0.06" />
           <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
         </linearGradient>
 
@@ -1234,26 +1219,26 @@ export default function KeyboardHandsOverlay({
                 <path
                   d={af.contour}
                   className="vk-hand-active-glow"
-                  strokeWidth={fmt(3.4 * strokeScale)}
-                  strokeOpacity={(af.intensity * 0.2).toFixed(2)}
+                  strokeWidth={fmt(2.8 * strokeScale)}
+                  strokeOpacity={(af.intensity * 0.14).toFixed(2)}
                 />
                 <path
                   d={af.contour}
                   className="vk-hand-active-outline"
-                  strokeWidth={fmt(1.8 * strokeScale)}
-                  strokeOpacity={(af.intensity * 0.85).toFixed(2)}
+                  strokeWidth={fmt(1.85 * strokeScale)}
+                  strokeOpacity={(af.intensity * 0.92).toFixed(2)}
                 />
                 <path
                   d={af.nailOutline}
                   className="vk-hand-active-nail"
                   strokeWidth={fmt(1.25 * strokeScale)}
-                  strokeOpacity={(af.intensity * 0.88).toFixed(2)}
+                  strokeOpacity={(af.intensity * 0.92).toFixed(2)}
                 />
                 <path
                   d={af.nailRim}
                   className="vk-hand-active-nail"
                   strokeWidth={fmt(0.85 * strokeScale)}
-                  strokeOpacity={(af.intensity * 0.55).toFixed(2)}
+                  strokeOpacity={(af.intensity * 0.6).toFixed(2)}
                 />
               </g>
             ))}

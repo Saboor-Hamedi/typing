@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { FinishedResult, KeyStatDelta, Settings, SoundProfile, TestSample } from '../types'
+import type {
+  FinishedResult,
+  KeyStatDelta,
+  MissedKeyEntry,
+  Settings,
+  SoundProfile,
+  TestSample
+} from '../types'
 import { useSettings } from '../context/SettingsContext'
 import {
   getQuote,
@@ -7,13 +14,16 @@ import {
   getWeakKeyWords,
   getWords,
   recordKeyStats,
+  recordMissedWords,
   saveResult
 } from '../lib/api'
 import { applySentenceCase, applySentenceCaseToRemaining } from '../lib/capitalize'
+import { computeConsistency } from '../lib/lessons'
 import { decorateWords } from '../lib/modifiers'
 import { playClick } from '../lib/sound'
 
 export type TypingStatus = 'idle' | 'running' | 'finished'
+export type FlowLevel = 0 | 1 | 2 | 3
 
 const ASCII_LETTER_RE = /^[a-zA-Z]$/
 const TRACKABLE_KEY_RE = /^[a-z0-9'\-.,;:!?]$/
@@ -32,6 +42,8 @@ interface EngineConfig {
   soundVolume: number
   soundProfile: SoundProfile
   weakKeys: string[] | null
+  customWords: string[] | null
+  preserveCase: boolean
 }
 
 export interface EngineOverrides {
@@ -42,6 +54,8 @@ export interface EngineOverrides {
   punctuation?: boolean
   numbers?: boolean
   weakKeys?: string[]
+  customWords?: string[]
+  preserveCase?: boolean
   key?: string
 }
 
@@ -56,6 +70,9 @@ export interface TypingEngine {
   rawWpm: number
   accuracy: number
   errors: number
+  streak: number
+  maxStreak: number
+  flowLevel: FlowLevel
   progress: { done: number; total: number }
   result: FinishedResult | null
   samples: TestSample[]
@@ -73,6 +90,7 @@ export interface TypingEngine {
   /** The character the user is expected to type next, if any. */
   expectedChar: string | null
   restart: () => void
+  repeatSame: () => void
 }
 
 export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): TypingEngine {
@@ -101,17 +119,22 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
   const totalTypedRef = useRef(0)
   const totalCorrectRef = useRef(0)
   const errorsRef = useRef(0)
+  const streakRef = useRef(0)
+  const maxStreakRef = useRef(0)
+  const missedWordIndicesRef = useRef<Set<number>>(new Set())
   const samplesRef = useRef<TestSample[]>([])
   const keyStatsRef = useRef<Map<string, { hits: number; misses: number }>>(new Map())
   const loadGenerationRef = useRef(0)
   const appendingRef = useRef(false)
   const capsLockRef = useRef(false)
+  const runIdRef = useRef(0)
 
   const syncCapsLock = useCallback((nextCaps: boolean) => {
     if (capsLockRef.current === nextCaps) return
     capsLockRef.current = nextCaps
     setCapsLock(nextCaps)
     if (statusRef.current === 'finished') return
+    if (configRef.current.preserveCase) return
     const updated = applySentenceCaseToRemaining(
       wordsRef.current,
       typedRef.current,
@@ -125,6 +148,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
   }, [])
 
   const weakKeySignature = overrides?.weakKeys?.join(',') ?? ''
+  const customWordsSignature = overrides?.customWords?.join('\u0001') ?? ''
 
   const config = useMemo<EngineConfig>(
     () => ({
@@ -138,7 +162,9 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       sound: settings.sound,
       soundVolume: settings.soundVolume,
       soundProfile: settings.soundProfile,
-      weakKeys: overrides?.weakKeys?.length ? overrides.weakKeys : null
+      weakKeys: overrides?.weakKeys?.length ? overrides.weakKeys : null,
+      customWords: overrides?.customWords?.length ? overrides.customWords : null,
+      preserveCase: Boolean(overrides?.preserveCase)
     }),
     [
       settings.mode,
@@ -157,7 +183,9 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       overrides?.difficulty,
       overrides?.punctuation,
       overrides?.numbers,
-      weakKeySignature
+      overrides?.preserveCase,
+      weakKeySignature,
+      customWordsSignature
     ]
   )
 
@@ -167,7 +195,8 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     configRef.current = config
   }, [config])
 
-  const trackKeyOutcome = useCallback((expected: string, isCorrect: boolean) => {    const key = expected.toLowerCase()
+  const trackKeyOutcome = useCallback((expected: string, isCorrect: boolean) => {
+    const key = expected.toLowerCase()
     if (!TRACKABLE_KEY_RE.test(key)) return
     const current = keyStatsRef.current.get(key) ?? { hits: 0, misses: 0 }
     if (isCorrect) current.hits += 1
@@ -175,11 +204,40 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     keyStatsRef.current.set(key, current)
   }, [])
 
+  const resetRunState = useCallback((nextWords: string[]) => {
+    const empty = new Array(nextWords.length).fill('')
+    runIdRef.current += 1
+    wordsRef.current = nextWords
+    typedRef.current = empty
+    activeRef.current = 0
+    statusRef.current = 'idle'
+    startRef.current = null
+    totalTypedRef.current = 0
+    totalCorrectRef.current = 0
+    errorsRef.current = 0
+    streakRef.current = 0
+    maxStreakRef.current = 0
+    missedWordIndicesRef.current.clear()
+    samplesRef.current = []
+    keyStatsRef.current.clear()
+
+    setWords(nextWords)
+    setTypedWords(empty)
+    setActiveIndex(0)
+    setStatus('idle')
+    setElapsed(0)
+    setResult(null)
+    setSamples([])
+    setLoading(false)
+    setSwitching(false)
+  }, [])
+
   const finish = useCallback((endTime: number) => {
     if (statusRef.current !== 'running') return
     const start = startRef.current
     if (!start) return
     const cfg = configRef.current
+    const currentRunId = runIdRef.current
 
     let duration = (endTime - start) / 1000
     if (cfg.mode === 'time') duration = Math.min(duration, cfg.timeLimit)
@@ -202,12 +260,43 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     samplesRef.current = allSamples
     setSamples(allSamples)
 
-    const modeLimit = cfg.mode === 'time' ? cfg.timeLimit : cfg.mode === 'words' ? cfg.wordLimit : 0
+    const consistency = computeConsistency(allSamples, accuracy)
+    const maxStreak = maxStreakRef.current
+
+    // Collect unique missed words in the order they appeared
+    const missedWords: string[] = []
+    const seenMissed = new Set<string>()
+    const sortedIndices = Array.from(missedWordIndicesRef.current).sort((a, b) => a - b)
+    for (const idx of sortedIndices) {
+      const rawWord = wordsRef.current[idx]
+      if (!rawWord) continue
+      const key = rawWord.toLowerCase()
+      if (!seenMissed.has(key)) {
+        seenMissed.add(key)
+        missedWords.push(rawWord)
+      }
+    }
+
+    const missedKeys: MissedKeyEntry[] = Array.from(keyStatsRef.current.entries())
+      .filter(([, counts]) => counts.misses > 0)
+      .map(([key, counts]) => ({ key, misses: counts.misses }))
+      .sort((a, b) => b.misses - a.misses || a.key.localeCompare(b.key))
+      .slice(0, 8)
+
+    const modeLimit =
+      cfg.mode === 'time' ? cfg.timeLimit : cfg.mode === 'words' ? wordsRef.current.length : 0
+
+    const promptWords =
+      cfg.mode === 'time'
+        ? wordsRef.current.slice(0, Math.max(activeRef.current + 1, 20))
+        : [...wordsRef.current]
 
     const finished: FinishedResult = {
       wpm,
       rawWpm,
       accuracy,
+      consistency,
+      maxStreak,
       errors: errorsRef.current,
       duration,
       samples: allSamples,
@@ -215,7 +304,11 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       modeLimit,
       correctChars: totalCorrect,
       incorrectChars: totalTyped - totalCorrect,
-      totalChars: totalTyped
+      totalChars: totalTyped,
+      missedWords,
+      missedKeys,
+      promptWords,
+      isPersonalBest: false
     }
 
     setElapsed(duration)
@@ -228,11 +321,21 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
         wpm,
         raw_wpm: rawWpm,
         accuracy,
+        consistency,
+        max_streak: maxStreak,
         mode: cfg.mode,
         mode_limit: modeLimit,
         errors: errorsRef.current,
         duration: Math.round(duration * 10) / 10
-      }).catch(() => undefined)
+      })
+        .then((saved) => {
+          if (saved.is_personal_best && runIdRef.current === currentRunId) {
+            setResult((current) =>
+              current ? { ...current, isPersonalBest: true } : current
+            )
+          }
+        })
+        .catch(() => undefined)
 
       if (keyStatsRef.current.size > 0) {
         const deltas: KeyStatDelta[] = Array.from(keyStatsRef.current.entries()).map(
@@ -243,6 +346,10 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
           })
         )
         void recordKeyStats(deltas).catch(() => undefined)
+      }
+
+      if (missedWords.length > 0) {
+        void recordMissedWords(missedWords).catch(() => undefined)
       }
     }
   }, [])
@@ -297,7 +404,9 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
 
     let nextWords: string[] = []
     try {
-      if (cfg.weakKeys && cfg.weakKeys.length > 0) {
+      if (cfg.customWords && cfg.customWords.length > 0) {
+        nextWords = [...cfg.customWords]
+      } else if (cfg.weakKeys && cfg.weakKeys.length > 0) {
         const pool = await getWeakKeyWords(cfg.weakKeys, cfg.wordLimit)
         nextWords = decorateWords(pool, { punctuation: false, numbers: false })
       } else if (cfg.mode === 'quote') {
@@ -321,36 +430,27 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     if (generation !== loadGenerationRef.current) return
 
     if (!nextWords.length) nextWords = ['the', 'quick', 'brown', 'fox.']
-    nextWords = applySentenceCase(nextWords, capsLockRef.current)
+    if (!cfg.preserveCase) {
+      nextWords = applySentenceCase(nextWords, capsLockRef.current)
+    }
 
-    const empty = new Array(nextWords.length).fill('')
-    wordsRef.current = nextWords
-    typedRef.current = empty
-    activeRef.current = 0
-    statusRef.current = 'idle'
-    startRef.current = null
-    totalTypedRef.current = 0
-    totalCorrectRef.current = 0
-    errorsRef.current = 0
-    samplesRef.current = []
-    keyStatsRef.current.clear()
-
-    setWords(nextWords)
-    setTypedWords(empty)
-    setActiveIndex(0)
-    setStatus('idle')
-    setElapsed(0)
-    setResult(null)
-    setSamples([])
-    setLoading(false)
-    setSwitching(false)
-  }, [])
+    resetRunState(nextWords)
+  }, [resetRunState])
 
   const restart = useCallback(() => {
     void loadTest()
   }, [loadTest])
 
-  const configKey = `${config.mode}|${config.timeLimit}|${config.wordLimit}|${config.mode === 'quote' ? config.quoteLength : ''}|${config.difficulty}|${config.punctuation}|${config.numbers}|${weakKeySignature}|${overrides?.key ?? ''}`
+  const repeatSame = useCallback(() => {
+    if (!wordsRef.current.length) {
+      void loadTest()
+      return
+    }
+    const copy = [...wordsRef.current]
+    resetRunState(copy)
+  }, [loadTest, resetRunState])
+
+  const configKey = `${config.mode}|${config.timeLimit}|${config.wordLimit}|${config.mode === 'quote' ? config.quoteLength : ''}|${config.difficulty}|${config.punctuation}|${config.numbers}|${weakKeySignature}|${customWordsSignature}|${overrides?.key ?? ''}`
 
   useEffect(() => {
     if (!loaded) return
@@ -380,6 +480,9 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       if (current.length >= target.length) {
         totalTypedRef.current += 1
         errorsRef.current += 1
+        streakRef.current = 0
+        missedWordIndicesRef.current.add(idx)
+        setLastCorrect(false)
         if (configRef.current.sound) {
           playClick('error', configRef.current.soundVolume, configRef.current.soundProfile)
         }
@@ -391,10 +494,8 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       let isCorrect = expected !== undefined && char === expected
       let storedChar = char
 
-      // Feed the live keyboard: did this press match what was expected?
-      setLastCorrect(isCorrect)
-
       if (
+        !configRef.current.preserveCase &&
         capsLockRef.current &&
         expected !== undefined &&
         ASCII_LETTER_RE.test(char) &&
@@ -404,13 +505,26 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
         storedChar = isCorrect ? expected : char.toLowerCase()
       }
 
+      // Feed the live keyboard: did this press match what was expected?
+      setLastCorrect(isCorrect)
+
       if (expected !== undefined) {
         trackKeyOutcome(expected, isCorrect)
       }
 
       totalTypedRef.current += 1
-      if (isCorrect) totalCorrectRef.current += 1
-      else errorsRef.current += 1
+      if (isCorrect) {
+        totalCorrectRef.current += 1
+        streakRef.current += 1
+        if (streakRef.current > maxStreakRef.current) {
+          maxStreakRef.current = streakRef.current
+        }
+      } else {
+        errorsRef.current += 1
+        streakRef.current = 0
+        missedWordIndicesRef.current.add(idx)
+      }
+
       if (configRef.current.sound) {
         playClick(
           isCorrect ? 'key' : 'error',
@@ -427,6 +541,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
 
       const isLast = idx === wordsRef.current.length - 1
       if (configRef.current.mode !== 'time' && isLast && next.length >= target.length) {
+        if (next !== target) missedWordIndicesRef.current.add(idx)
         finish(performance.now())
       } else {
         forceRender((n) => n + 1)
@@ -447,8 +562,18 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     if (statusRef.current === 'idle') startClock()
 
     totalTypedRef.current += 1
-    if (current === target) totalCorrectRef.current += 1
-    else errorsRef.current += 1
+    if (current === target) {
+      totalCorrectRef.current += 1
+      streakRef.current += 1
+      if (streakRef.current > maxStreakRef.current) {
+        maxStreakRef.current = streakRef.current
+      }
+    } else {
+      errorsRef.current += 1
+      streakRef.current = 0
+      missedWordIndicesRef.current.add(idx)
+    }
+
     if (configRef.current.sound) {
       playClick('space', configRef.current.soundVolume, configRef.current.soundProfile)
     }
@@ -602,6 +727,19 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     }
   }, [elapsed, status, typedWords])
 
+  const streak = streakRef.current
+  const maxStreak = maxStreakRef.current
+  const flowLevel: FlowLevel =
+    status !== 'running'
+      ? 0
+      : streak >= 65 && accuracy >= 98
+        ? 3
+        : streak >= 35 && accuracy >= 97
+          ? 2
+          : streak >= 15 && accuracy >= 96
+            ? 1
+            : 0
+
   const timeLeft = config.mode === 'time' ? Math.max(0, config.timeLimit - elapsed) : 0
 
   const progress = {
@@ -630,6 +768,9 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     rawWpm,
     accuracy,
     errors: errorsRef.current,
+    streak,
+    maxStreak,
+    flowLevel,
     progress,
     result,
     samples,
@@ -642,6 +783,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     lastCorrect,
     pressId,
     expectedChar,
-    restart
+    restart,
+    repeatSame
   }
 }

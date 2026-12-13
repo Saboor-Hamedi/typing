@@ -7,7 +7,9 @@ import type {
   LevelAttempt,
   LevelRecord,
   KeyStatDelta,
-  KeyStatRecord
+  KeyStatRecord,
+  LessonProgressRecord,
+  MissedWordRecord
 } from '../types'
 import { emitIssue } from './issueBus.ts'
 import { LEVELS, LEVEL_COUNT, getLevel } from './levels.ts'
@@ -49,6 +51,8 @@ const LS_RESULTS = 'tz.results'
 const LS_SETTINGS = 'tz.settings'
 const LS_LEVELS = 'tz.levels'
 const LS_KEY_STATS = 'tz.keyStats'
+const LS_LESSONS = 'tz.lessons'
+const LS_MISSED_WORDS = 'tz.missedWords'
 
 function readLocalResults(): TestResult[] {
   try {
@@ -61,6 +65,46 @@ function readLocalResults(): TestResult[] {
 
 function writeLocalResults(results: TestResult[]) {
   localStorage.setItem(LS_RESULTS, JSON.stringify(results))
+}
+
+function utcDayKey(date: Date = new Date()): string {
+  return date.toISOString().slice(0, 10)
+}
+
+function computeLocalStreaks(days: string[], todayKey: string = utcDayKey()): {
+  current_streak: number
+  longest_streak: number
+} {
+  const unique = Array.from(new Set(days.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))).sort()
+  if (!unique.length) return { current_streak: 0, longest_streak: 0 }
+
+  const toDayNum = (day: string) => Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000)
+  const nums = unique.map(toDayNum)
+  const numSet = new Set(nums)
+
+  let longest = 1
+  let run = 1
+  for (let i = 1; i < nums.length; i += 1) {
+    if (nums[i] === nums[i - 1] + 1) {
+      run += 1
+      if (run > longest) longest = run
+    } else {
+      run = 1
+    }
+  }
+
+  const todayNum = toDayNum(todayKey)
+  let cursor = numSet.has(todayNum)
+    ? todayNum
+    : numSet.has(todayNum - 1)
+      ? todayNum - 1
+      : null
+  let current = 0
+  while (cursor !== null && numSet.has(cursor)) {
+    current += 1
+    cursor -= 1
+  }
+  return { current_streak: current, longest_streak: longest }
 }
 
 export async function getWords(difficulty: Difficulty, count: number): Promise<string[]> {
@@ -165,6 +209,8 @@ export interface SaveResultPayload {
   wpm: number
   raw_wpm: number
   accuracy: number
+  consistency?: number
+  max_streak?: number
   mode: string
   mode_limit: number
   errors: number
@@ -172,10 +218,12 @@ export interface SaveResultPayload {
 }
 
 export async function saveResult(payload: SaveResultPayload): Promise<TestResult> {
-  const sanitized: SaveResultPayload = {
+  const sanitized = {
     wpm: Math.max(0, Math.min(500, finiteOr(payload.wpm))),
     raw_wpm: Math.max(0, Math.min(600, finiteOr(payload.raw_wpm))),
     accuracy: Math.max(0, Math.min(100, finiteOr(payload.accuracy))),
+    consistency: Math.max(0, Math.min(100, finiteOr(payload.consistency ?? 0))),
+    max_streak: Math.max(0, Math.min(100_000, Math.round(finiteOr(payload.max_streak ?? 0)))),
     mode: payload.mode,
     mode_limit: Math.max(0, Math.round(finiteOr(payload.mode_limit))),
     errors: Math.max(0, Math.round(finiteOr(payload.errors))),
@@ -191,10 +239,13 @@ export async function saveResult(payload: SaveResultPayload): Promise<TestResult
     }
   }
   const results = readLocalResults()
+  const prevBest = results.length ? Math.max(...results.map((r) => r.wpm)) : 0
+  const isPersonalBest = sanitized.wpm > 0 && (results.length === 0 || sanitized.wpm > prevBest)
   const record: TestResult = {
     id: Date.now(),
     ...sanitized,
-    created_at: new Date().toISOString()
+    created_at: new Date().toISOString(),
+    is_personal_best: isPersonalBest
   }
   writeLocalResults([record, ...results].slice(0, 500))
   return record
@@ -283,19 +334,36 @@ export async function getStats(): Promise<HistoryStats> {
       avg_wpm: 0,
       best_wpm: 0,
       avg_accuracy: 0,
+      avg_consistency: 0,
       total_seconds: 0,
-      total_words: 0
+      total_words: 0,
+      current_streak: 0,
+      longest_streak: 0,
+      today_tests: 0
     }
   }
   const avg_wpm = results.reduce((s, r) => s + r.wpm, 0) / results.length
   const avg_accuracy = results.reduce((s, r) => s + r.accuracy, 0) / results.length
+  const withConsistency = results.filter((r) => (r.consistency ?? 0) > 0)
+  const avg_consistency = withConsistency.length
+    ? withConsistency.reduce((s, r) => s + (r.consistency ?? 0), 0) / withConsistency.length
+    : 0
+  const today = utcDayKey()
+  const days = results.map((r) => r.created_at.slice(0, 10))
+  const { current_streak, longest_streak } = computeLocalStreaks(days, today)
+  const today_tests = days.filter((d) => d === today).length
+
   return {
     total_tests: results.length,
     avg_wpm,
     best_wpm: Math.max(...results.map((r) => r.wpm)),
     avg_accuracy,
+    avg_consistency,
     total_seconds: results.reduce((s, r) => s + r.duration, 0),
-    total_words: Math.round(results.reduce((s, r) => s + (r.wpm * r.duration) / 60, 0))
+    total_words: Math.round(results.reduce((s, r) => s + (r.wpm * r.duration) / 60, 0)),
+    current_streak,
+    longest_streak,
+    today_tests
   }
 }
 
@@ -544,3 +612,151 @@ export async function clearKeyStats(): Promise<void> {
   }
   localStorage.removeItem(LS_KEY_STATS)
 }
+
+/* ── Guided Lesson Progress ─────────────────────────────────────────────────── */
+
+function readLocalLessons(): Record<string, LessonProgressRecord> {
+  try {
+    const raw = localStorage.getItem(LS_LESSONS)
+    const parsed = raw ? (JSON.parse(raw) as Record<string, LessonProgressRecord>) : {}
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+export async function getLessonProgress(): Promise<LessonProgressRecord[]> {
+  if (isTauri()) {
+    try {
+      return await invokeCommand<LessonProgressRecord[]>('get_lesson_progress')
+    } catch (error) {
+      reportInvokeFailure('Failed to load lesson progress', error)
+      throw error
+    }
+  }
+  return Object.values(readLocalLessons()).sort((a, b) => a.lesson_id.localeCompare(b.lesson_id))
+}
+
+export async function saveLessonAttempt(attempt: {
+  lessonId: string
+  wpm: number
+  accuracy: number
+  consistency: number
+  passed: boolean
+}): Promise<LessonProgressRecord> {
+  const lessonId = attempt.lessonId.trim().toLowerCase()
+  if (!/^[a-z0-9-]{1,64}$/.test(lessonId)) {
+    throw new Error(`Invalid lesson id: ${attempt.lessonId}`)
+  }
+  const wpm = Math.max(0, Math.min(500, finiteOr(attempt.wpm)))
+  const accuracy = Math.max(0, Math.min(100, finiteOr(attempt.accuracy)))
+  const consistency = Math.max(0, Math.min(100, finiteOr(attempt.consistency)))
+  const passed = Boolean(attempt.passed)
+
+  if (isTauri()) {
+    return invokeCommand<LessonProgressRecord>('save_lesson_attempt', {
+      lessonId,
+      wpm,
+      accuracy,
+      consistency,
+      passed
+    })
+  }
+
+  const now = new Date().toISOString()
+  const map = readLocalLessons()
+  const prev = map[lessonId]
+  const next: LessonProgressRecord = {
+    lesson_id: lessonId,
+    best_wpm: Math.max(prev?.best_wpm ?? 0, wpm),
+    best_accuracy: Math.max(prev?.best_accuracy ?? 0, accuracy),
+    best_consistency: Math.max(prev?.best_consistency ?? 0, consistency),
+    attempts: (prev?.attempts ?? 0) + 1,
+    completed_at: prev?.completed_at ?? (passed ? now : null),
+    updated_at: now
+  }
+  map[lessonId] = next
+  localStorage.setItem(LS_LESSONS, JSON.stringify(map))
+  return next
+}
+
+/* ── Persistent Missed Words ────────────────────────────────────────────────── */
+
+function readLocalMissedWords(): Record<string, MissedWordRecord> {
+  try {
+    const raw = localStorage.getItem(LS_MISSED_WORDS)
+    const parsed = raw ? (JSON.parse(raw) as Record<string, MissedWordRecord>) : {}
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function sanitizeMissedWord(raw: string): string | null {
+  const trimmed = raw
+    .trim()
+    .replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '')
+    .toLowerCase()
+  if (!trimmed || trimmed.length > 32) return null
+  if (!/^[a-z'-]+$/.test(trimmed) || !/[a-z]/.test(trimmed)) return null
+  return trimmed
+}
+
+export async function recordMissedWords(words: string[]): Promise<void> {
+  const clean = words
+    .map(sanitizeMissedWord)
+    .filter((w): w is string => w !== null)
+    .slice(0, 100)
+  if (!clean.length) return
+
+  if (isTauri()) {
+    try {
+      await invokeCommand<void>('record_missed_words', { words: clean })
+      return
+    } catch (error) {
+      reportInvokeFailure('Failed to record missed words', error)
+      return
+    }
+  }
+
+  const now = new Date().toISOString()
+  const map = readLocalMissedWords()
+  for (const word of clean) {
+    const prev = map[word]
+    map[word] = {
+      word,
+      misses: (prev?.misses ?? 0) + 1,
+      last_missed_at: now
+    }
+  }
+  localStorage.setItem(LS_MISSED_WORDS, JSON.stringify(map))
+}
+
+export async function getMissedWords(limit = 30): Promise<MissedWordRecord[]> {
+  const clamped = Math.max(1, Math.min(200, Math.round(limit)))
+  if (isTauri()) {
+    try {
+      return await invokeCommand<MissedWordRecord[]>('get_missed_words', { limit: clamped })
+    } catch (error) {
+      reportInvokeFailure('Failed to load missed words', error)
+      throw error
+    }
+  }
+  return Object.values(readLocalMissedWords())
+    .sort((a, b) => b.misses - a.misses || b.last_missed_at.localeCompare(a.last_missed_at))
+    .slice(0, clamped)
+}
+
+export async function clearMissedWords(): Promise<void> {
+  if (isTauri()) {
+    try {
+      await invokeCommand<void>('clear_missed_words')
+      return
+    } catch (error) {
+      reportInvokeFailure('Failed to clear missed words', error)
+      throw error
+    }
+  }
+  localStorage.removeItem(LS_MISSED_WORDS)
+}
+

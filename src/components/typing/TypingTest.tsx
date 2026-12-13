@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   Check,
   Crosshair,
   Eye,
   EyeOff,
+  Flame,
+  GraduationCap,
+  Hand,
   Target,
   TextCursor,
   Volume1,
@@ -15,8 +18,14 @@ import {
 import { useLevelProgress } from '../../context/LevelProgressContext'
 import { useSettings } from '../../context/SettingsContext'
 import { useTypingEngine } from '../../hooks/useTypingEngine'
-import { isTauri } from '../../lib/api'
+import { isTauri, saveLessonAttempt } from '../../lib/api'
 import { CARET_STYLES } from '../../lib/carets'
+import {
+  buildLessonWords,
+  buildMissedWordsDrill,
+  getNextLesson,
+  type LessonDefinition
+} from '../../lib/lessons'
 import { LEVEL_COUNT, getLevel, levelTier, type LevelDefinition } from '../../lib/levels'
 import { SOUND_PROFILES, playClick } from '../../lib/sound'
 import { cn } from '../../lib/utils'
@@ -34,8 +43,14 @@ interface TypingTestProps {
   level?: LevelDefinition | null
   onExitLevel?: () => void
   onStartLevel?: (level: LevelDefinition) => void
+  lesson?: LessonDefinition | null
+  onExitLesson?: () => void
+  onStartLesson?: (lesson: LessonDefinition) => void
   weakKeys?: string[] | null
   onExitWeakKeys?: () => void
+  missedWordsDrill?: string[] | null
+  onDrillMissedWords?: (words: string[]) => void
+  onExitMissedWordsDrill?: () => void
   zen?: boolean
 }
 
@@ -119,17 +134,101 @@ function LevelObjective({
   )
 }
 
+function LessonObjective({
+  lesson,
+  outcome,
+  onExit,
+  onNext
+}: {
+  lesson: LessonDefinition
+  outcome: { passed: boolean } | null
+  onExit?: () => void
+  onNext?: () => void
+}) {
+  const nextLesson = getNextLesson(lesson.id)
+  return (
+    <div className="typing-level-objective mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/60 bg-surface/80 px-4 py-2.5 sm:mb-5">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+          <GraduationCap size={17} />
+        </span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-accent">
+              lesson {lesson.order} · {lesson.stage}
+            </span>
+            <span className="text-xs font-semibold text-text">{lesson.title}</span>
+            <span className="tnum inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">
+              <Target size={10} /> {lesson.targetWpm} wpm · {lesson.targetAccuracy}%
+            </span>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-sub">
+            <Hand size={11} className="shrink-0 text-accent/80" />
+            <span className="truncate">{lesson.fingerTip}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2">
+        {outcome && (
+          <span
+            className={cn(
+              'flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em]',
+              outcome.passed ? 'bg-accent-soft text-accent' : 'bg-red-500/10 text-red-300'
+            )}
+          >
+            {outcome.passed ? <Check size={12} /> : <X size={12} />}
+            {outcome.passed ? 'cleared' : 'retry'}
+          </span>
+        )}
+        {outcome?.passed && nextLesson && onNext && (
+          <button type="button" className="btn btn-accent !px-3 !py-1.5 !text-xs" onClick={onNext}>
+            Next lesson <ArrowRight size={13} />
+          </button>
+        )}
+        {onExit && (
+          <button
+            type="button"
+            className="text-[11px] font-medium text-sub transition-colors hover:text-text"
+            onClick={onExit}
+          >
+            All lessons
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function TypingTest({
   onNavigateHistory,
   level,
   onExitLevel,
   onStartLevel,
+  lesson,
+  onExitLesson,
+  onStartLesson,
   weakKeys,
   onExitWeakKeys,
+  missedWordsDrill,
+  onDrillMissedWords,
+  onExitMissedWordsDrill,
   zen = false
 }: TypingTestProps) {
   const { settings, update } = useSettings()
   const { recordAttempt } = useLevelProgress()
+  const [lessonSeed, setLessonSeed] = useState(0)
+
+  const lessonWords = useMemo(
+    () => (lesson ? buildLessonWords(lesson) : undefined),
+    [lesson, lessonSeed]
+  )
+
+  const missedWordsList = useMemo(
+    () => (missedWordsDrill && missedWordsDrill.length > 0 ? buildMissedWordsDrill(missedWordsDrill, 24) : undefined),
+    [missedWordsDrill]
+  )
+
   const engine = useTypingEngine(
     true,
     level
@@ -141,25 +240,48 @@ export default function TypingTest({
           numbers: level.numbers,
           key: `level-${level.level}`
         }
-      : weakKeys && weakKeys.length > 0
+      : lesson && lessonWords
         ? {
             mode: 'words',
-            wordLimit: 35,
+            wordLimit: lessonWords.length,
             difficulty: 'mixed',
             punctuation: false,
             numbers: false,
-            weakKeys,
-            key: `weak-${weakKeys.join('')}`
+            customWords: lessonWords,
+            preserveCase: lesson.id === 'shift-capitals',
+            key: `lesson-${lesson.id}-${lessonSeed}`
           }
-        : undefined
+        : missedWordsList && missedWordsList.length > 0
+          ? {
+              mode: 'words',
+              wordLimit: missedWordsList.length,
+              difficulty: 'mixed',
+              punctuation: false,
+              numbers: false,
+              customWords: missedWordsList,
+              key: `missed-${missedWordsDrill?.join(',')}`
+            }
+          : weakKeys && weakKeys.length > 0
+            ? {
+                mode: 'words',
+                wordLimit: 35,
+                difficulty: 'mixed',
+                punctuation: false,
+                numbers: false,
+                weakKeys,
+                key: `weak-${weakKeys.join('')}`
+              }
+            : undefined
   )
   const inputRef = useRef<HTMLInputElement>(null)
   const volumeRef = useRef<HTMLDivElement>(null)
   const caretRef = useRef<HTMLDivElement>(null)
   const savedLevelResult = useRef<object | null>(null)
+  const savedLessonResult = useRef<object | null>(null)
   const [volumeOpen, setVolumeOpen] = useState(false)
   const [caretOpen, setCaretOpen] = useState(false)
   const [levelOutcome, setLevelOutcome] = useState<{ passed: boolean } | null>(null)
+  const [lessonOutcome, setLessonOutcome] = useState<{ passed: boolean } | null>(null)
   const finished = engine.status === 'finished' && !!engine.result
 
   const focusTyping = useCallback(() => {
@@ -195,9 +317,16 @@ export default function TypingTest({
   }, [level?.level])
 
   useEffect(() => {
+    savedLessonResult.current = null
+    setLessonOutcome(null)
+  }, [lesson?.id])
+
+  useEffect(() => {
     if (engine.status !== 'finished') {
       savedLevelResult.current = null
+      savedLessonResult.current = null
       setLevelOutcome(null)
+      setLessonOutcome(null)
     }
   }, [engine.status])
 
@@ -226,6 +355,25 @@ export default function TypingTest({
   }, [engine.result, engine.status, level, recordAttempt])
 
   useEffect(() => {
+    if (!lesson || !engine.result || engine.status !== 'finished') return
+    if (savedLessonResult.current === engine.result) return
+    savedLessonResult.current = engine.result
+
+    const result = engine.result
+    const passed = result.wpm >= lesson.targetWpm && result.accuracy >= lesson.targetAccuracy
+
+    void saveLessonAttempt({
+      lessonId: lesson.id,
+      wpm: result.wpm,
+      accuracy: result.accuracy,
+      consistency: result.consistency,
+      passed
+    })
+      .then(() => setLessonOutcome({ passed }))
+      .catch(() => setLessonOutcome({ passed }))
+  }, [engine.result, engine.status, lesson])
+
+  useEffect(() => {
     if (!volumeOpen && !caretOpen) return
     const onPointerDown = (event: PointerEvent) => {
       if (volumeOpen && !volumeRef.current?.contains(event.target as Node)) setVolumeOpen(false)
@@ -250,9 +398,18 @@ export default function TypingTest({
   }
 
   const restart = useCallback(() => {
-    engine.restart()
+    if (lesson) {
+      setLessonSeed((s) => s + 1)
+    } else {
+      engine.restart()
+    }
     focusTyping()
-  }, [engine.restart, focusTyping])
+  }, [engine.restart, focusTyping, lesson])
+
+  const repeatSame = useCallback(() => {
+    engine.repeatSame()
+    focusTyping()
+  }, [engine.repeatSame, focusTyping])
 
   return (
     <div
@@ -287,6 +444,12 @@ export default function TypingTest({
                 <>
                   level {level.level} · {level.difficulty} · {level.wordCount} words
                 </>
+              ) : lesson ? (
+                <>
+                  lesson {lesson.order} · {lesson.stage} · {lesson.wordCount} words
+                </>
+              ) : missedWordsDrill && missedWordsDrill.length > 0 ? (
+                <>missed-words drill · {missedWordsList?.length ?? 24} words</>
               ) : weakKeys && weakKeys.length > 0 ? (
                 <>weak-key drill · 35 words</>
               ) : (
@@ -310,6 +473,47 @@ export default function TypingTest({
               onExit={onExitLevel}
               onNext={() => onStartLevel?.(getLevel(level.level + 1))}
             />
+          ) : lesson ? (
+            <LessonObjective
+              lesson={lesson}
+              outcome={lessonOutcome}
+              onExit={onExitLesson}
+              onNext={() => {
+                const next = getNextLesson(lesson.id)
+                if (next) onStartLesson?.(next)
+              }}
+            />
+          ) : missedWordsDrill && missedWordsDrill.length > 0 ? (
+            <div className="typing-level-objective mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/60 bg-surface/80 px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <Flame size={15} />
+                </span>
+                <span className="text-xs font-semibold text-text">Drilling missed words</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {missedWordsDrill.slice(0, 6).map((word) => (
+                    <span
+                      key={word}
+                      className="rounded-md border border-accent/35 bg-accent-soft px-2 py-0.5 font-mono text-[11px] font-medium text-accent"
+                    >
+                      {word}
+                    </span>
+                  ))}
+                  {missedWordsDrill.length > 6 && (
+                    <span className="text-[10px] text-faint">+{missedWordsDrill.length - 6}</span>
+                  )}
+                </div>
+              </div>
+              {onExitMissedWordsDrill && (
+                <button
+                  type="button"
+                  onClick={onExitMissedWordsDrill}
+                  className="text-[11px] font-medium text-sub transition-colors hover:text-text"
+                >
+                  Back to free typing
+                </button>
+              )}
+            </div>
           ) : weakKeys && weakKeys.length > 0 ? (
             <div className="typing-level-objective mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/60 bg-surface/80 px-4 py-3">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -347,8 +551,27 @@ export default function TypingTest({
       )}
 
       {finished && engine.result ? (
-        <div className="flex flex-1 items-center justify-center">
-          <ResultsPanel result={engine.result} onRestart={restart} onHistory={onNavigateHistory} />
+        <div className="flex flex-1 flex-col items-center justify-center gap-3">
+          {lesson && (
+            <div className="w-full max-w-[960px]">
+              <LessonObjective
+                lesson={lesson}
+                outcome={lessonOutcome}
+                onExit={onExitLesson}
+                onNext={() => {
+                  const next = getNextLesson(lesson.id)
+                  if (next) onStartLesson?.(next)
+                }}
+              />
+            </div>
+          )}
+          <ResultsPanel
+            result={engine.result}
+            onRestart={restart}
+            onRepeat={repeatSame}
+            onHistory={onNavigateHistory}
+            onDrillMissedWords={onDrillMissedWords}
+          />
         </div>
       ) : (
         <>
@@ -356,6 +579,7 @@ export default function TypingTest({
             className="typing-canvas cursor-text"
             data-running={engine.status === 'running'}
             data-caps={engine.capsLock}
+            data-flow={engine.flowLevel}
             onClick={focusTyping}
           >
             <div className="typing-spotlight" />
@@ -376,8 +600,8 @@ export default function TypingTest({
 
           {!zen && <TypingStats engine={engine} />}
 
-          {!zen && !finished && settings.showKeyboard && (
-            <div className="typing-keyboard mt-3 pb-10 hidden sm:block">
+          {!zen && !finished && (settings.showKeyboard || Boolean(lesson)) && (
+            <div className="typing-keyboard mt-3 pb-8 hidden sm:block">
               <VirtualKeyboard
                 expectedChar={engine.expectedChar ?? undefined}
                 lastCode={engine.lastCode}
@@ -386,13 +610,13 @@ export default function TypingTest({
                 capsLock={engine.capsLock}
                 typingActive={engine.status === 'running'}
                 showHands
-                showFingers={settings.showFingerColors}
+                showFingers={settings.showFingerColors || Boolean(lesson)}
               />
             </div>
           )}
 
           {!zen && (
-            <div className="typing-footer mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-faint sm:mt-5">
+            <div className="typing-footer relative z-20 mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-faint sm:mt-5">
               <span className="hidden sm:inline">
                 <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">tab</kbd> restart
                 <span className="mx-2 opacity-40">·</span>
