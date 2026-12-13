@@ -433,35 +433,15 @@ body {
 .typing-canvas {
   position: relative;
   overflow: hidden;
-  border-radius: 22px;
-  padding: clamp(16px, 2.4vw, 30px) clamp(18px, 3.6vw, 44px);
-  background: color-mix(in srgb, var(--c-surface) 52%, transparent);
-  border: 1px solid color-mix(in srgb, var(--c-line) 68%, transparent);
-  box-shadow: 0 4px 16px -14px rgba(0, 0, 0, 0.25);
-  transition:
-    border-color 0.25s ease,
-    background 0.25s ease,
-    box-shadow 0.25s ease;
+  border-radius: 16px;
+  padding: clamp(10px, 1.4vw, 18px) 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  transition: opacity 0.2s ease;
 }
 .typing-canvas[data-running='true'] {
-  border-color: color-mix(in srgb, var(--c-accent) 26%, var(--c-line));
-  background: color-mix(in srgb, var(--c-surface) 64%, transparent);
-  box-shadow: 0 8px 24px -18px rgba(0, 0, 0, 0.34);
-}
-.typing-canvas[data-caps='true'] {
-  border-left-color: color-mix(in srgb, var(--c-accent) 55%, var(--c-line));
-}
-.typing-canvas[data-flow='2'] {
-  border-color: color-mix(in srgb, var(--c-accent) 42%, var(--c-line));
-  box-shadow:
-    0 10px 28px -18px rgba(0, 0, 0, 0.36),
-    0 0 0 1px color-mix(in srgb, var(--c-accent) 18%, transparent);
-}
-.typing-canvas[data-flow='3'] {
-  border-color: color-mix(in srgb, var(--c-accent) 62%, var(--c-line));
-  box-shadow:
-    0 12px 34px -16px color-mix(in srgb, var(--c-accent) 34%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--c-accent) 28%, transparent);
+  background: transparent;
 }
 .typing-canvas[data-flow='2'] .typing-spotlight {
   background: radial-gradient(
@@ -483,24 +463,24 @@ body {
     margin-bottom: 4px;
   }
   .typing-test-layout .typing-level-objective {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
   }
   .typing-test-layout .typing-config {
-    min-height: 32px;
-    margin-bottom: 8px;
+    min-height: 30px;
+    margin-bottom: 6px;
   }
   .typing-test-layout .typing-stats {
-    margin-top: 12px;
+    margin-top: 6px;
   }
   .typing-test-layout .typing-progress {
-    margin-top: 8px;
+    margin-bottom: 8px;
   }
   .typing-test-layout .typing-keyboard {
-    margin-top: 8px;
+    margin-top: 10px;
     padding-bottom: 24px;
   }
   .typing-test-layout .typing-footer {
-    margin-top: 12px;
+    margin-top: 10px;
   }
 }
 
@@ -597,9 +577,9 @@ body {
 
 .typing-window {
   position: relative;
-  height: calc(1.78em * 4);
+  height: calc(1.78em * 3);
   font-family: var(--font-mono);
-  font-size: clamp(1.22rem, 2.15vw, 1.92rem);
+  font-size: clamp(1.26rem, 2vw, 1.78rem);
   line-height: 1.78;
   letter-spacing: 0.012em;
   overflow: hidden;
@@ -615,12 +595,23 @@ body {
   position: relative;
   z-index: 1;
   width: 100%;
-  text-align: center;
-  padding-inline: clamp(8px, 1.8vw, 22px);
+  text-align: left;
+  padding-inline: clamp(4px, 0.8vw, 12px);
   transition:
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 140ms ease;
-  will-change: transform;
+    opacity 150ms ease;
+  will-change: transform, opacity;
+}
+.typing-track-swap {
+  animation: stream-fade-in 160ms ease-out both;
+}
+@keyframes stream-fade-in {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .focus-lane {
   pointer-events: none;
@@ -631,8 +622,7 @@ body {
   opacity: 0;
   background: linear-gradient(
     90deg,
-    transparent 0%,
-    color-mix(in srgb, var(--c-accent) 5.5%, transparent) 16%,
+    color-mix(in srgb, var(--c-accent) 5.5%, transparent) 0%,
     color-mix(in srgb, var(--c-accent) 5.5%, transparent) 84%,
     transparent 100%
   );
@@ -656,7 +646,8 @@ body {
 .word {
   position: relative;
   display: inline-block;
-  margin-inline: 0.3ch;
+  margin-left: 0;
+  margin-right: 0.6ch;
   white-space: nowrap;
 }
 .char {
@@ -863,7 +854,7 @@ body {
 
 .vk-stage {
   width: 100%;
-  max-width: 620px;
+  max-width: 820px;
   margin-inline: auto;
 }
 
@@ -890,6 +881,11 @@ body {
   stroke: var(--c-hand-line);
   stroke-linejoin: round;
   stroke-linecap: round;
+}
+
+.vk-hand-active-fill {
+  fill: var(--c-accent);
+  stroke: none;
 }
 
 .vk-hand-active-glow,
@@ -933,7 +929,7 @@ body {
 }
 
 .vk-hand-nail {
-  fill: var(--c-hand-nail-fill);
+  fill: none;
   stroke: var(--c-hand-nail-stroke);
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -974,20 +970,20 @@ body {
 .vk-board {
   display: flex;
   flex-direction: column;
-  gap: clamp(2px, 0.45vw, 5px);
+  gap: clamp(3px, 0.5vw, 6px);
   width: 100%;
-  max-width: 620px;
+  max-width: 820px;
   margin-inline: auto;
-  padding: clamp(4px, 0.8vw, 9px);
-  border-radius: 12px;
-  border: 1px solid var(--c-line);
-  background: color-mix(in srgb, var(--c-surface) 70%, transparent);
+  padding: clamp(6px, 0.95vw, 12px);
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--c-line) 75%, transparent);
+  background: color-mix(in srgb, var(--c-surface) 62%, transparent);
   user-select: none;
 }
 
 .vk-row {
   display: flex;
-  gap: clamp(2px, 0.45vw, 5px);
+  gap: clamp(3px, 0.5vw, 6px);
 }
 
 .vk-key {
@@ -995,14 +991,14 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: clamp(20px, 3.1vw, 34px);
+  height: clamp(24px, min(3.4vw, 5.2vh), 44px);
   min-width: 0;
-  border-radius: clamp(3px, 0.4vw, 6px);
+  border-radius: clamp(4px, 0.45vw, 7px);
   border: 1px solid var(--c-line);
   background: var(--c-elevated);
   color: var(--c-sub);
   font-family: var(--font-mono);
-  font-size: clamp(7px, 0.95vw, 11px);
+  font-size: clamp(8px, 0.95vw, 12px);
   font-weight: 500;
   line-height: 1;
   overflow: hidden;
@@ -1085,8 +1081,13 @@ body {
 }
 
 @media (max-height: 820px) {
+  .vk-stage,
+  .vk-board {
+    max-width: 680px;
+  }
   .vk-key {
-    height: clamp(18px, 2.4vw, 26px);
+    height: clamp(21px, 3.2vh, 30px);
+    font-size: clamp(7.5px, 0.85vw, 10.5px);
   }
 }
 

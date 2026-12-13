@@ -52,8 +52,19 @@ export default function TypingStats({ engine }: { engine: TypingEngine }) {
   const comboLabel = engine.flowLevel >= 3 ? 'blazing' : engine.flowLevel >= 2 ? 'flow' : 'combo'
 
   return (
-    <div className="typing-stats mt-3 flex flex-col items-center sm:mt-3.5">
-      <div className="mx-auto flex w-fit items-end justify-center gap-5 sm:gap-8">
+    <div className="typing-stats mt-2 flex flex-col items-center sm:mt-3">
+      <div className="typing-progress mb-3 h-[2px] w-full overflow-hidden rounded-full bg-line/35">
+        <div
+          className={`h-full rounded-full bg-gradient-to-r from-accent/70 to-accent transition-[width] duration-150 ease-out ${
+            engine.flowLevel >= 2
+              ? 'shadow-[0_0_16px_color-mix(in_srgb,var(--c-accent)_75%,transparent)]'
+              : 'shadow-[0_0_12px_color-mix(in_srgb,var(--c-accent)_45%,transparent)]'
+          }`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+
+      <div className="mx-auto flex w-fit items-end justify-center gap-6 sm:gap-9">
         {settings.liveWpm ? (
           <Stat label="wpm" value={engine.wpm} accent big glow={engine.flowLevel >= 2} />
         ) : (
@@ -71,17 +82,6 @@ export default function TypingStats({ engine }: { engine: TypingEngine }) {
             glow={engine.flowLevel >= 2}
           />
         )}
-      </div>
-
-      <div className="typing-progress mx-auto mt-2.5 h-[2.5px] w-full max-w-md overflow-hidden rounded-full bg-line/40 sm:mt-3">
-        <div
-          className={`h-full rounded-full bg-gradient-to-r from-accent/70 to-accent transition-[width] duration-150 ease-out ${
-            engine.flowLevel >= 2
-              ? 'shadow-[0_0_16px_color-mix(in_srgb,var(--c-accent)_75%,transparent)]'
-              : 'shadow-[0_0_12px_color-mix(in_srgb,var(--c-accent)_45%,transparent)]'
-          }`}
-          style={{ width: `${pct}%` }}
-        />
       </div>
     </div>
   )

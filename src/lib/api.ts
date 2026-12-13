@@ -161,6 +161,7 @@ export interface QuoteImport {
   time_total: number
   words_total: number
   quotes_total: number
+  updated?: boolean
 }
 
 export async function getQuoteCount(): Promise<number> {

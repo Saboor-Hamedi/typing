@@ -62,6 +62,8 @@ export default function WordStream({ engine }: WordStreamProps) {
   const caretRef = useRef<HTMLSpanElement>(null)
   const wordNodesRef = useRef<(HTMLSpanElement | null)[]>([])
   const lineHeightRef = useRef(0)
+  const prevWordsRef = useRef<string[]>(words)
+  const swapCountRef = useRef(0)
   const [resizeTick, setResizeTick] = useState(0)
 
   const registerWord = useCallback((index: number, node: HTMLSpanElement | null) => {
@@ -92,6 +94,13 @@ export default function WordStream({ engine }: WordStreamProps) {
     }
   }, [])
 
+  const wordsChanged = prevWordsRef.current !== words
+  if (wordsChanged) {
+    prevWordsRef.current = words
+    wordNodesRef.current.length = words.length
+    swapCountRef.current += 1
+  }
+
   useLayoutEffect(() => {
     const win = windowRef.current
     const track = trackRef.current
@@ -108,6 +117,18 @@ export default function WordStream({ engine }: WordStreamProps) {
     if (!active) {
       hide()
       return
+    }
+
+    const isFreshReset =
+      status === 'idle' && activeIndex === 0 && (typedWords[0] ?? '').length === 0
+
+    // Snap track/lane/caret immediately on fresh prompt swaps so changing modes or restarting
+    // never slides, shakes, or jumps from the previous scroll/caret position.
+    let restoreFrame = 0
+    if (isFreshReset) {
+      track.style.transition = 'none'
+      lane.style.transition = 'none'
+      caret.style.transition = 'none'
     }
 
     const chars = active.children as HTMLCollectionOf<HTMLElement>
@@ -173,6 +194,20 @@ export default function WordStream({ engine }: WordStreamProps) {
       caret.style.width = ''
     }
     caret.style.opacity = status === 'finished' ? '0' : '1'
+
+    if (isFreshReset) {
+      // Force layout commit before re-enabling smooth transitions on the next frame
+      void track.offsetHeight
+      restoreFrame = window.requestAnimationFrame(() => {
+        track.style.transition = ''
+        lane.style.transition = ''
+        caret.style.transition = ''
+      })
+    }
+
+    return () => {
+      if (restoreFrame) window.cancelAnimationFrame(restoreFrame)
+    }
   }, [typedWords, activeIndex, words, status, resizeTick, settings.caretStyle])
 
   const isFreshStart = status === 'idle' && activeIndex === 0 && (typedWords[0] ?? '').length === 0
@@ -193,9 +228,11 @@ export default function WordStream({ engine }: WordStreamProps) {
       <span ref={laneRef} className="focus-lane" aria-hidden="true" />
       <div
         ref={trackRef}
+        key={swapCountRef.current}
         className={cn(
-          'typing-track transition-opacity duration-150',
-          switching && 'opacity-50',
+          'typing-track',
+          swapCountRef.current > 0 && 'typing-track-swap',
+          switching && 'opacity-65',
           settings.blindMode && 'stream-blind'
         )}
       >

@@ -35,157 +35,154 @@ const QUOTE_LENGTHS: { id: QuoteLength; label: string }[] = [
 export default function ConfigBar({ onRestart, dim }: ConfigBarProps) {
   const { settings, update } = useSettings()
 
+  const itemClass = (active: boolean) =>
+    cn(
+      'cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 text-[11px] font-medium tracking-[0.01em] shadow-none transition-colors duration-150 whitespace-nowrap',
+      active ? 'font-semibold text-accent' : 'text-sub/75 hover:text-text'
+    )
+
   return (
     <div
       className={cn(
-        'flex max-w-full flex-col items-center gap-1.5 transition-opacity duration-200 md:flex-row md:flex-nowrap md:gap-2',
-        'rounded-xl border border-line/50 bg-surface/65 px-2 py-1.5 backdrop-blur-sm md:px-2.5 md:py-1',
+        'flex max-w-full flex-wrap items-center justify-center gap-x-3.5 gap-y-1 border-0 bg-transparent px-1 py-0.5 shadow-none transition-opacity duration-200 md:flex-nowrap',
         dim ? 'pointer-events-none opacity-0' : 'opacity-100'
       )}
     >
-      {/* Row 1 on compact screens: Mode + Limit/Quote length + Restart */}
-      <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 md:flex-nowrap">
-        <div className="seg shrink-0">
-          {MODES.map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              className="pill !px-2 !py-0.5 !text-[10px] sm:!px-2.5 sm:!py-1 sm:!text-[11px]"
-              data-active={settings.mode === mode.id}
-              onClick={(event) => {
-                update({ mode: mode.id })
-                event.currentTarget.blur()
-              }}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
+      {/* Mode */}
+      <div className="flex shrink-0 items-center gap-0.5">
+        {MODES.map((mode) => (
+          <button
+            key={mode.id}
+            type="button"
+            className={itemClass(settings.mode === mode.id)}
+            data-active={settings.mode === mode.id}
+            onClick={(event) => {
+              update({ mode: mode.id })
+              event.currentTarget.blur()
+            }}
+          >
+            {mode.label}
+          </button>
+        ))}
+      </div>
 
-        {settings.mode !== 'quote' && (
-          <>
-            <span className="h-3.5 w-px shrink-0 bg-line/70" />
-            <div className="flex shrink-0 items-center gap-0.5">
-              {settings.mode === 'time'
-                ? TIME_LIMITS.map((limit) => (
-                    <button
-                      key={limit}
-                      type="button"
-                      className="pill tnum !px-2 !py-0.5 !text-[10px] sm:!px-2.5 sm:!py-1 sm:!text-[11px]"
-                      data-active={settings.timeLimit === limit}
-                      onClick={(event) => {
-                        update({ timeLimit: limit })
-                        event.currentTarget.blur()
-                      }}
-                    >
-                      {limit}s
-                    </button>
-                  ))
-                : WORD_LIMITS.map((limit) => (
-                    <button
-                      key={limit}
-                      type="button"
-                      className="pill tnum !px-2 !py-0.5 !text-[10px] sm:!px-2.5 sm:!py-1 sm:!text-[11px]"
-                      data-active={settings.wordLimit === limit}
-                      onClick={(event) => {
-                        update({ wordLimit: limit })
-                        event.currentTarget.blur()
-                      }}
-                    >
-                      {limit}
-                    </button>
-                  ))}
-            </div>
-          </>
-        )}
+      <span className="h-3 w-px shrink-0 bg-line/45" />
 
-        {settings.mode === 'quote' && (
-          <>
-            <span className="h-3.5 w-px shrink-0 bg-line/70" />
-            <div className="seg shrink-0" role="group" aria-label="Quote length">
-              {QUOTE_LENGTHS.map((length) => (
+      {/* Limit or quote length */}
+      {settings.mode !== 'quote' ? (
+        <div className="flex shrink-0 items-center gap-0.5">
+          {settings.mode === 'time'
+            ? TIME_LIMITS.map((limit) => (
                 <button
-                  key={length.id}
+                  key={limit}
                   type="button"
-                  className="pill !px-2 !py-0.5 !text-[10px] sm:!px-2.5 sm:!py-1 sm:!text-[11px]"
-                  data-active={settings.quoteLength === length.id}
+                  className={cn('tnum', itemClass(settings.timeLimit === limit))}
+                  data-active={settings.timeLimit === limit}
                   onClick={(event) => {
-                    update({ quoteLength: length.id })
+                    update({ timeLimit: limit })
                     event.currentTarget.blur()
                   }}
                 >
-                  {length.label}
+                  {limit}s
+                </button>
+              ))
+            : WORD_LIMITS.map((limit) => (
+                <button
+                  key={limit}
+                  type="button"
+                  className={cn('tnum', itemClass(settings.wordLimit === limit))}
+                  data-active={settings.wordLimit === limit}
+                  onClick={(event) => {
+                    update({ wordLimit: limit })
+                    event.currentTarget.blur()
+                  }}
+                >
+                  {limit}
                 </button>
               ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      <span className="hidden h-4 w-px shrink-0 bg-line md:block" />
-
-      {/* Row 2 on compact screens: Difficulty + Modifiers + Restart */}
-      <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 md:flex-nowrap">
-        <div className="flex shrink-0 items-center gap-0.5">
-          {DIFFICULTIES.map((diff) => (
+        </div>
+      ) : (
+        <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Quote length">
+          {QUOTE_LENGTHS.map((length) => (
             <button
-              key={diff.id}
+              key={length.id}
               type="button"
-              className="pill !px-2 !py-0.5 !text-[10px] sm:!px-2.5 sm:!py-1 sm:!text-[11px]"
-              data-active={settings.difficulty === diff.id}
+              className={itemClass(settings.quoteLength === length.id)}
+              data-active={settings.quoteLength === length.id}
               onClick={(event) => {
-                update({ difficulty: diff.id })
+                update({ quoteLength: length.id })
                 event.currentTarget.blur()
               }}
             >
-              {diff.label}
+              {length.label}
             </button>
           ))}
         </div>
+      )}
 
-        {settings.mode !== 'quote' && (
-          <>
-            <span className="h-3.5 w-px shrink-0 bg-line/70" />
-            <div className="flex shrink-0 items-center gap-0.5">
-              <button
-                type="button"
-                className="pill !px-2 !py-0.5 !text-[10px] sm:!px-2.5 sm:!py-1 sm:!text-[11px]"
-                data-active={settings.punctuation}
-                onClick={(event) => {
-                  update({ punctuation: !settings.punctuation })
-                  event.currentTarget.blur()
-                }}
-              >
-                punctuation
-              </button>
-              <button
-                type="button"
-                className="pill !px-2 !py-0.5 !text-[10px] sm:!px-2.5 sm:!py-1 sm:!text-[11px]"
-                data-active={settings.numbers}
-                onClick={(event) => {
-                  update({ numbers: !settings.numbers })
-                  event.currentTarget.blur()
-                }}
-              >
-                numbers
-              </button>
-            </div>
-          </>
-        )}
+      <span className="h-3 w-px shrink-0 bg-line/45" />
 
-        <button
-          type="button"
-          className="icon-btn ml-0.5 hidden shrink-0 md:flex"
-          onClick={(event) => {
-            onRestart()
-            event.currentTarget.blur()
-          }}
-          title="Restart test (Tab)"
-          aria-label="Restart test"
-        >
-          <RotateCcw size={14} />
-        </button>
+      {/* Difficulty */}
+      <div className="flex shrink-0 items-center gap-0.5">
+        {DIFFICULTIES.map((diff) => (
+          <button
+            key={diff.id}
+            type="button"
+            className={itemClass(settings.difficulty === diff.id)}
+            data-active={settings.difficulty === diff.id}
+            onClick={(event) => {
+              update({ difficulty: diff.id })
+              event.currentTarget.blur()
+            }}
+          >
+            {diff.label}
+          </button>
+        ))}
       </div>
+
+      {/* Modifiers */}
+      {settings.mode !== 'quote' && (
+        <>
+          <span className="h-3 w-px shrink-0 bg-line/45" />
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              className={itemClass(settings.punctuation)}
+              data-active={settings.punctuation}
+              onClick={(event) => {
+                update({ punctuation: !settings.punctuation })
+                event.currentTarget.blur()
+              }}
+            >
+              punctuation
+            </button>
+            <button
+              type="button"
+              className={itemClass(settings.numbers)}
+              data-active={settings.numbers}
+              onClick={(event) => {
+                update({ numbers: !settings.numbers })
+                event.currentTarget.blur()
+              }}
+            >
+              numbers
+            </button>
+          </div>
+        </>
+      )}
+
+      <button
+        type="button"
+        className="hidden h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-sub/70 shadow-none transition-colors hover:text-text md:inline-flex"
+        onClick={(event) => {
+          onRestart()
+          event.currentTarget.blur()
+        }}
+        title="Restart test (Tab)"
+        aria-label="Restart test"
+      >
+        <RotateCcw size={13} />
+      </button>
     </div>
   )
 }

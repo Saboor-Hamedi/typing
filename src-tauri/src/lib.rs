@@ -2,6 +2,7 @@ mod crypto;
 mod validation;
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -22,14 +23,25 @@ use crate::validation::{
     MAX_GUTENBERG_BOOK_BYTES, MAX_MODE_LIMIT, MAX_RAW_WPM, MAX_STREAK, MAX_WPM,
 };
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 const DEFAULT_PER_METHOD_IMPORT: usize = 500;
 const MAX_GUTENBERG_PAGES: usize = 4;
+const MAX_GUTENBERG_CATALOG_PAGES: usize = 20;
 const MAX_GUTENBERG_BOOKS: usize = 24;
+const GUTENBERG_PAGE_SETTING_KEY: &str = "gutenberg_sync_page";
 
 struct AppState {
     db: Mutex<Connection>,
     vault: LevelVault,
+    syncing_gutenberg: AtomicBool,
+}
+
+struct SyncFlagGuard<'a>(&'a AtomicBool);
+
+impl<'a> Drop for SyncFlagGuard<'a> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -105,6 +117,7 @@ struct QuoteImport {
     time_total: i64,
     words_total: i64,
     quotes_total: i64,
+    updated: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -640,7 +653,7 @@ fn collect_strings(value: &Value, out: &mut Vec<String>) {
     }
 }
 
-fn seed_words(conn: &Connection) -> rusqlite::Result<()> {
+fn insert_seed_words(conn: &Connection) -> rusqlite::Result<()> {
     let data: Value =
         serde_json::from_str(include_str!("../resources/words.json")).unwrap_or(Value::Null);
 
@@ -649,22 +662,25 @@ fn seed_words(conn: &Connection) -> rusqlite::Result<()> {
     collect_strings(&data["intermediate"], &mut lists[1]);
     collect_strings(&data["advanced"], &mut lists[2]);
 
-    let tx = conn.unchecked_transaction()?;
-    {
-        let mut insert_word =
-            tx.prepare("INSERT OR IGNORE INTO words (word, difficulty) VALUES (?1, ?2)")?;
-        for (difficulty, list) in [
-            ("beginner", &lists[0]),
-            ("intermediate", &lists[1]),
-            ("advanced", &lists[2]),
-        ] {
-            for raw in list {
-                if let Some(word) = clean_single_word(raw) {
-                    insert_word.execute(params![word, difficulty])?;
-                }
+    let mut insert_word = conn
+        .prepare("INSERT OR IGNORE INTO words (word, difficulty, source) VALUES (?1, ?2, 'seed')")?;
+    for (difficulty, list) in [
+        ("beginner", &lists[0]),
+        ("intermediate", &lists[1]),
+        ("advanced", &lists[2]),
+    ] {
+        for raw in list {
+            if let Some(word) = clean_single_word(raw) {
+                insert_word.execute(params![word, difficulty])?;
             }
         }
     }
+    Ok(())
+}
+
+fn seed_words(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    insert_seed_words(&tx)?;
     tx.commit()
 }
 
@@ -672,10 +688,11 @@ fn insert_seed_quotes_and_time(conn: &Connection) -> rusqlite::Result<()> {
     let data: Value =
         serde_json::from_str(include_str!("../../src/data/texts.json")).unwrap_or(Value::Null);
 
-    let mut insert_quote =
-        conn.prepare("INSERT OR IGNORE INTO quotes (text, difficulty) VALUES (?1, ?2)")?;
-    let mut insert_time =
-        conn.prepare("INSERT OR IGNORE INTO time_texts (text, difficulty) VALUES (?1, ?2)")?;
+    let mut insert_quote = conn
+        .prepare("INSERT OR IGNORE INTO quotes (text, difficulty, source) VALUES (?1, ?2, 'seed')")?;
+    let mut insert_time = conn.prepare(
+        "INSERT OR IGNORE INTO time_texts (text, difficulty, source) VALUES (?1, ?2, 'seed')",
+    )?;
 
     for (difficulty, time_diff, key) in [
         ("easy", "beginner", "easy"),
@@ -1085,6 +1102,7 @@ fn init_db(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             word TEXT NOT NULL,
             difficulty TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'seed',
             UNIQUE(word, difficulty)
          );
          CREATE INDEX IF NOT EXISTS idx_words_difficulty ON words(difficulty);
@@ -1092,14 +1110,16 @@ fn init_db(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
          CREATE TABLE IF NOT EXISTS quotes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             text TEXT NOT NULL UNIQUE,
-            difficulty TEXT NOT NULL
+            difficulty TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'seed'
          );
          CREATE INDEX IF NOT EXISTS idx_quotes_difficulty ON quotes(difficulty);
 
          CREATE TABLE IF NOT EXISTS time_texts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             text TEXT NOT NULL UNIQUE,
-            difficulty TEXT NOT NULL
+            difficulty TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'seed'
          );
          CREATE INDEX IF NOT EXISTS idx_time_texts_difficulty ON time_texts(difficulty);
 
@@ -1166,6 +1186,28 @@ fn init_db(conn: &Connection, vault: &LevelVault) -> rusqlite::Result<()> {
 
     if user_version < 3 {
         normalize_existing_libraries_to_lowercase(conn)?;
+    }
+
+    let word_cols = table_columns(conn, "words")?;
+    if !word_cols.contains("source") {
+        conn.execute(
+            "ALTER TABLE words ADD COLUMN source TEXT NOT NULL DEFAULT 'seed'",
+            [],
+        )?;
+    }
+    let quote_cols = table_columns(conn, "quotes")?;
+    if !quote_cols.contains("source") {
+        conn.execute(
+            "ALTER TABLE quotes ADD COLUMN source TEXT NOT NULL DEFAULT 'seed'",
+            [],
+        )?;
+    }
+    let time_cols = table_columns(conn, "time_texts")?;
+    if !time_cols.contains("source") {
+        conn.execute(
+            "ALTER TABLE time_texts ADD COLUMN source TEXT NOT NULL DEFAULT 'seed'",
+            [],
+        )?;
     }
 
     let result_cols = table_columns(conn, "results")?;
@@ -1413,14 +1455,158 @@ async fn read_bounded_text(mut response: reqwest::Response, max_bytes: usize) ->
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
+fn read_gutenberg_start_page(conn: &Connection) -> usize {
+    conn.query_row(
+        "SELECT value FROM settings WHERE key = ?1",
+        params![GUTENBERG_PAGE_SETTING_KEY],
+        |row| row.get::<_, String>(0),
+    )
+    .optional()
+    .ok()
+    .flatten()
+    .and_then(|raw| raw.trim().parse::<usize>().ok())
+    .map(|page| page.clamp(1, MAX_GUTENBERG_CATALOG_PAGES))
+    .unwrap_or(1)
+}
+
+fn apply_gutenberg_sync(
+    conn: &Connection,
+    collected_quotes: &[String],
+    collected_time: &[String],
+    collected_words: &[String],
+    next_page: usize,
+) -> Result<QuoteImport, String> {
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+
+    let prev_gutenberg_quotes: i64 = tx
+        .query_row(
+            "SELECT COUNT(*) FROM quotes WHERE source = 'gutenberg'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    let prev_gutenberg_time: i64 = tx
+        .query_row(
+            "SELECT COUNT(*) FROM time_texts WHERE source = 'gutenberg'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    let prev_gutenberg_words: i64 = tx
+        .query_row(
+            "SELECT COUNT(*) FROM words WHERE source = 'gutenberg'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+
+    let had_tagged_gutenberg =
+        prev_gutenberg_quotes > 0 || prev_gutenberg_time > 0 || prev_gutenberg_words > 0;
+
+    // Detect legacy v1-v4 databases that had untagged Gutenberg rows imported before `source` existed
+    let total_quotes_before: i64 = tx
+        .query_row("SELECT COUNT(*) FROM quotes", [], |row| row.get(0))
+        .map_err(|e| e.to_string())?;
+    let had_legacy_gutenberg = !had_tagged_gutenberg && total_quotes_before > 350;
+
+    let updated = had_tagged_gutenberg || had_legacy_gutenberg;
+
+    if had_tagged_gutenberg {
+        tx.execute("DELETE FROM quotes WHERE source = 'gutenberg'", [])
+            .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM time_texts WHERE source = 'gutenberg'", [])
+            .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM words WHERE source = 'gutenberg'", [])
+            .map_err(|e| e.to_string())?;
+    } else if had_legacy_gutenberg {
+        tx.execute("DELETE FROM quotes", [])
+            .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM time_texts", [])
+            .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM words", [])
+            .map_err(|e| e.to_string())?;
+        insert_seed_quotes_and_time(&tx).map_err(|e| e.to_string())?;
+        insert_seed_words(&tx).map_err(|e| e.to_string())?;
+    }
+
+    let mut quotes_imported = 0i64;
+    for quote in collected_quotes {
+        quotes_imported += tx
+            .execute(
+                "INSERT INTO quotes (text, difficulty, source) VALUES (?1, ?2, 'gutenberg')
+                 ON CONFLICT(text) DO UPDATE SET difficulty = excluded.difficulty",
+                params![quote, classify_quote(quote)],
+            )
+            .map_err(|e| e.to_string())? as i64;
+    }
+
+    let mut time_imported = 0i64;
+    for passage in collected_time {
+        time_imported += tx
+            .execute(
+                "INSERT INTO time_texts (text, difficulty, source) VALUES (?1, ?2, 'gutenberg')
+                 ON CONFLICT(text) DO UPDATE SET difficulty = excluded.difficulty",
+                params![passage, classify_time_difficulty(passage)],
+            )
+            .map_err(|e| e.to_string())? as i64;
+    }
+
+    let mut words_imported = 0i64;
+    for word in collected_words {
+        words_imported += tx
+            .execute(
+                "INSERT OR IGNORE INTO words (word, difficulty, source) VALUES (?1, ?2, 'gutenberg')",
+                params![word, classify_word_difficulty(word)],
+            )
+            .map_err(|e| e.to_string())? as i64;
+    }
+
+    let clamped_next_page = next_page.clamp(1, MAX_GUTENBERG_CATALOG_PAGES);
+    tx.execute(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![GUTENBERG_PAGE_SETTING_KEY, clamped_next_page.to_string()],
+    )
+    .map_err(|e| e.to_string())?;
+
+    tx.commit().map_err(|e| e.to_string())?;
+    let counts = read_library_counts(conn)?;
+
+    Ok(QuoteImport {
+        imported: quotes_imported + time_imported + words_imported,
+        total: counts.quotes + counts.time + counts.words,
+        time_imported,
+        words_imported,
+        quotes_imported,
+        time_total: counts.time,
+        words_total: counts.words,
+        quotes_total: counts.quotes,
+        updated,
+    })
+}
+
 #[tauri::command]
 async fn import_gutenberg_quotes(
     state: State<'_, AppState>,
     count: Option<i64>,
 ) -> Result<QuoteImport, String> {
+    if state
+        .syncing_gutenberg
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err("Project Gutenberg sync is already in progress.".into());
+    }
+    let _guard = SyncFlagGuard(&state.syncing_gutenberg);
+
     let target = count
         .unwrap_or(DEFAULT_PER_METHOD_IMPORT as i64)
         .clamp(50, 500) as usize;
+
+    let start_page = {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        read_gutenberg_start_page(&conn)
+    };
 
     let redirect_policy = reqwest::redirect::Policy::custom(|attempt| {
         if attempt.previous().len() >= 3 {
@@ -1449,14 +1635,18 @@ async fn import_gutenberg_quotes(
     let mut seen_words: HashSet<String> = HashSet::new();
 
     let mut fetched_books = 0usize;
+    let mut last_page_used = start_page;
 
-    'pages: for page_num in 1..=MAX_GUTENBERG_PAGES {
+    'pages: for offset in 0..MAX_GUTENBERG_PAGES {
         if collected_quotes.len() >= target
             && collected_time.len() >= target
             && collected_words.len() >= target
         {
             break;
         }
+
+        let page_num = ((start_page - 1 + offset) % MAX_GUTENBERG_CATALOG_PAGES) + 1;
+        last_page_used = page_num;
 
         let catalog_url = format!(
             "https://gutendex.com/books/?languages=en&mime_type=text%2Fplain&sort=popular&page={page_num}"
@@ -1465,13 +1655,13 @@ async fn import_gutenberg_quotes(
             Ok(resp) => match resp.error_for_status() {
                 Ok(ok) => match ok.json().await {
                     Ok(parsed) => parsed,
-                    Err(_) if page_num > 1 => break,
+                    Err(_) if offset > 0 => break,
                     Err(e) => return Err(e.to_string()),
                 },
-                Err(_) if page_num > 1 => break,
+                Err(_) if offset > 0 => break,
                 Err(e) => return Err(e.to_string()),
             },
-            Err(_) if page_num > 1 => break,
+            Err(_) if offset > 0 => break,
             Err(e) => return Err(format!("Could not reach Project Gutenberg: {e}")),
         };
 
@@ -1528,56 +1718,28 @@ async fn import_gutenberg_quotes(
         return Err("Project Gutenberg returned no clean passages. Try again later.".into());
     }
 
+    let next_page = (last_page_used % MAX_GUTENBERG_CATALOG_PAGES) + 1;
     let conn = state.db.lock().map_err(|e| e.to_string())?;
-    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
-
-    let mut quotes_imported = 0i64;
-    for quote in &collected_quotes {
-        quotes_imported += tx
-            .execute(
-                "INSERT OR IGNORE INTO quotes (text, difficulty) VALUES (?1, ?2)",
-                params![quote, classify_quote(quote)],
-            )
-            .map_err(|e| e.to_string())? as i64;
-    }
-
-    let mut time_imported = 0i64;
-    for passage in &collected_time {
-        time_imported += tx
-            .execute(
-                "INSERT OR IGNORE INTO time_texts (text, difficulty) VALUES (?1, ?2)",
-                params![passage, classify_time_difficulty(passage)],
-            )
-            .map_err(|e| e.to_string())? as i64;
-    }
-
-    let mut words_imported = 0i64;
-    for word in &collected_words {
-        words_imported += tx
-            .execute(
-                "INSERT OR IGNORE INTO words (word, difficulty) VALUES (?1, ?2)",
-                params![word, classify_word_difficulty(word)],
-            )
-            .map_err(|e| e.to_string())? as i64;
-    }
-
-    tx.commit().map_err(|e| e.to_string())?;
-    let counts = read_library_counts(&conn)?;
-
-    Ok(QuoteImport {
-        imported: quotes_imported + time_imported + words_imported,
-        total: counts.quotes + counts.time + counts.words,
-        time_imported,
-        words_imported,
-        quotes_imported,
-        time_total: counts.time,
-        words_total: counts.words,
-        quotes_total: counts.quotes,
-    })
+    apply_gutenberg_sync(
+        &conn,
+        &collected_quotes,
+        &collected_time,
+        &collected_words,
+        next_page,
+    )
 }
 
 #[tauri::command]
 fn reset_quote_library(state: State<'_, AppState>) -> Result<LibraryCounts, String> {
+    if state
+        .syncing_gutenberg
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err("Cannot reset library while Project Gutenberg sync is running.".into());
+    }
+    let _guard = SyncFlagGuard(&state.syncing_gutenberg);
+
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
     tx.execute("DELETE FROM quotes", [])
@@ -1586,9 +1748,14 @@ fn reset_quote_library(state: State<'_, AppState>) -> Result<LibraryCounts, Stri
         .map_err(|e| e.to_string())?;
     tx.execute("DELETE FROM words", [])
         .map_err(|e| e.to_string())?;
+    tx.execute(
+        "DELETE FROM settings WHERE key = ?1",
+        params![GUTENBERG_PAGE_SETTING_KEY],
+    )
+    .map_err(|e| e.to_string())?;
     insert_seed_quotes_and_time(&tx).map_err(|e| e.to_string())?;
+    insert_seed_words(&tx).map_err(|e| e.to_string())?;
     tx.commit().map_err(|e| e.to_string())?;
-    seed_words(&conn).map_err(|e| e.to_string())?;
     read_library_counts(&conn)
 }
 
@@ -2484,6 +2651,7 @@ pub fn run() {
             app.manage(AppState {
                 db: Mutex::new(conn),
                 vault,
+                syncing_gutenberg: AtomicBool::new(false),
             });
             Ok(())
         })
@@ -2948,5 +3116,74 @@ mod tests {
         assert_eq!(stats.current_streak, 3);
         assert_eq!(stats.longest_streak, 3);
         assert_eq!(stats.today_tests, 1);
+    }
+
+    #[test]
+    fn gutenberg_sync_replaces_existing_without_duplicates() {
+        let conn = Connection::open_in_memory().unwrap();
+        let vault = test_vault();
+        init_db(&conn, &vault).unwrap();
+
+        let seed_counts = read_library_counts(&conn).unwrap();
+
+        let batch_a_quotes = vec![
+            "a quiet morning reveals the steady cadence of careful practice.".to_string(),
+            "clear light moves across the wooden desk as pages turn slowly.".to_string(),
+        ];
+        let batch_a_time = vec![
+            "steady hands glide over the home row while calm breath guides every keystroke."
+                .to_string(),
+        ];
+        let batch_a_words = vec!["cadencex".to_string(), "glidex".to_string()];
+
+        let first =
+            apply_gutenberg_sync(&conn, &batch_a_quotes, &batch_a_time, &batch_a_words, 2).unwrap();
+        assert!(!first.updated);
+        assert_eq!(first.quotes_total, seed_counts.quotes + 2);
+        assert_eq!(first.time_total, seed_counts.time + 1);
+        assert_eq!(first.words_total, seed_counts.words + 2);
+        assert_eq!(read_gutenberg_start_page(&conn), 2);
+
+        // Re-syncing the exact same batch never duplicates rows
+        let repeat =
+            apply_gutenberg_sync(&conn, &batch_a_quotes, &batch_a_time, &batch_a_words, 3).unwrap();
+        assert!(repeat.updated);
+        assert_eq!(repeat.quotes_total, seed_counts.quotes + 2);
+        assert_eq!(repeat.time_total, seed_counts.time + 1);
+        assert_eq!(repeat.words_total, seed_counts.words + 2);
+
+        // Re-syncing with a new batch replaces the old Gutenberg rows cleanly while keeping seeds
+        let batch_b_quotes = vec![
+            "fresh chapters arrive from classic shelves with crisp rhythm and tone.".to_string(),
+        ];
+        let batch_b_time = vec![
+            "new passages replace earlier synced entries while built in pools remain intact."
+                .to_string(),
+        ];
+        let batch_b_words = vec!["chapterx".to_string()];
+
+        let second =
+            apply_gutenberg_sync(&conn, &batch_b_quotes, &batch_b_time, &batch_b_words, 4).unwrap();
+        assert!(second.updated);
+        assert_eq!(second.quotes_total, seed_counts.quotes + 1);
+        assert_eq!(second.time_total, seed_counts.time + 1);
+        assert_eq!(second.words_total, seed_counts.words + 1);
+
+        let old_exists: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM quotes WHERE text = ?1",
+                params![&batch_a_quotes[0]],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let new_exists: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM quotes WHERE text = ?1",
+                params![&batch_b_quotes[0]],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(old_exists, 0);
+        assert_eq!(new_exists, 1);
     }
 }

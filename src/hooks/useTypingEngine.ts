@@ -396,10 +396,15 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     const cfg = configRef.current
     const isInitialLoad = wordsRef.current.length === 0
 
+    let switchTimer: number | null = null
     if (isInitialLoad) {
       setLoading(true)
     } else {
-      setSwitching(true)
+      switchTimer = window.setTimeout(() => {
+        if (generation === loadGenerationRef.current) {
+          setSwitching(true)
+        }
+      }, 100)
     }
 
     let nextWords: string[] = []
@@ -425,6 +430,10 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       }
     } catch {
       nextWords = ['the', 'quick', 'brown', 'fox', 'jumps', 'over', 'the', 'lazy', 'dog.']
+    } finally {
+      if (switchTimer !== null) {
+        window.clearTimeout(switchTimer)
+      }
     }
 
     if (generation !== loadGenerationRef.current) return

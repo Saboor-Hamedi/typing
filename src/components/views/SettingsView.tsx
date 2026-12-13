@@ -114,7 +114,7 @@ export default function SettingsView() {
   const handleGutenbergSync = async () => {
     if (syncing) return
     setSyncing(true)
-    setStatus('Fetching up to 500 clean lowercase entries per mode from Project Gutenberg...')
+    setStatus('Syncing fresh clean lowercase entries from Project Gutenberg...')
     try {
       const result = await importGutenbergQuotes(500)
       setCounts({
@@ -122,11 +122,19 @@ export default function SettingsView() {
         words: result.words_total,
         quotes: result.quotes_total
       })
-      setStatus(
-        result.imported > 0
-          ? `Imported +${result.time_imported} time · +${result.words_imported} words · +${result.quotes_imported} quotes.`
-          : `Library is already up to date (${result.time_total} time · ${result.words_total} words · ${result.quotes_total} quotes).`
-      )
+      if (result.updated) {
+        setStatus(
+          `Updated Gutenberg library with fresh ${result.time_imported} time · ${result.words_imported} words · ${result.quotes_imported} quotes.`
+        )
+      } else if (result.imported > 0) {
+        setStatus(
+          `Synced ${result.time_imported} time · ${result.words_imported} words · ${result.quotes_imported} quotes.`
+        )
+      } else {
+        setStatus(
+          `Library is up to date (${result.time_total} time · ${result.words_total} words · ${result.quotes_total} quotes).`
+        )
+      }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Project Gutenberg import failed.')
     } finally {
@@ -398,7 +406,7 @@ export default function SettingsView() {
               <div>
                 <div className="text-xs font-medium text-text">Project Gutenberg sync</div>
                 <div className="text-[11px] text-sub">
-                  Fetches 500 clean lowercase items for each mode
+                  Replaces previous sync with fresh passages — never duplicates
                 </div>
               </div>
             </div>
@@ -408,12 +416,12 @@ export default function SettingsView() {
               onClick={() => void handleGutenbergSync()}
               title={
                 isTauri()
-                  ? 'Fetch up to 500 clean lowercase items for Time, Words, and Quotes'
+                  ? 'Sync or refresh up to 500 clean lowercase items for Time, Words, and Quotes'
                   : 'Only available in the desktop app'
               }
             >
               <RefreshCw size={14} className={syncing ? 'animate-spin' : undefined} />
-              {syncing ? 'Syncing' : 'Sync 500 each'}
+              {syncing ? 'Syncing' : 'Sync & update'}
             </button>
           </div>
           <button

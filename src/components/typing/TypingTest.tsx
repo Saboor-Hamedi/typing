@@ -411,10 +411,14 @@ export default function TypingTest({
     focusTyping()
   }, [engine.repeatSame, focusTyping])
 
+  const showModeRibbon = Boolean(
+    level || lesson || (missedWordsDrill && missedWordsDrill.length > 0) || (weakKeys && weakKeys.length > 0)
+  )
+
   return (
     <div
       className={`typing-test-layout relative mx-auto flex h-full min-h-0 w-full flex-col justify-center ${
-        zen ? 'max-w-[1320px]' : 'max-w-[1160px]'
+        zen ? 'max-w-[960px]' : 'max-w-[840px]'
       }`}
     >
       <input
@@ -432,39 +436,32 @@ export default function TypingTest({
 
       {!zen && !finished && (
         <>
-          <div className="typing-status relative mb-2 flex h-6 items-center justify-center gap-3 text-[10px] font-medium uppercase tracking-[0.22em] text-faint sm:mb-3">
-            <span className="h-px w-8 bg-gradient-to-r from-transparent to-line" />
-            <span className="flex items-center gap-2">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  engine.status === 'running' ? 'animate-pulse bg-accent' : 'bg-faint/50'
-                }`}
-              />
-              {level ? (
-                <>
-                  level {level.level} · {level.difficulty} · {level.wordCount} words
-                </>
-              ) : lesson ? (
-                <>
-                  lesson {lesson.order} · {lesson.stage} · {lesson.wordCount} words
-                </>
-              ) : missedWordsDrill && missedWordsDrill.length > 0 ? (
-                <>missed-words drill · {missedWordsList?.length ?? 24} words</>
-              ) : weakKeys && weakKeys.length > 0 ? (
-                <>weak-key drill · 35 words</>
-              ) : (
-                <>
-                  {settings.mode} · {settings.difficulty} ·{' '}
-                  {settings.mode === 'time'
-                    ? `${settings.timeLimit}s`
-                    : settings.mode === 'words'
-                      ? `${settings.wordLimit} words`
-                      : 'quote'}
-                </>
-              )}
-            </span>
-            <span className="h-px w-8 bg-gradient-to-l from-transparent to-line" />
-          </div>
+          {showModeRibbon && (
+            <div className="typing-status relative mb-2 flex h-6 items-center justify-center gap-3 text-[10px] font-medium uppercase tracking-[0.22em] text-faint sm:mb-2.5">
+              <span className="h-px w-8 bg-gradient-to-r from-transparent to-line" />
+              <span className="flex items-center gap-2">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    engine.status === 'running' ? 'animate-pulse bg-accent' : 'bg-faint/50'
+                  }`}
+                />
+                {level ? (
+                  <>
+                    level {level.level} · {level.difficulty} · {level.wordCount} words
+                  </>
+                ) : lesson ? (
+                  <>
+                    lesson {lesson.order} · {lesson.stage} · {lesson.wordCount} words
+                  </>
+                ) : missedWordsDrill && missedWordsDrill.length > 0 ? (
+                  <>missed-words drill · {missedWordsList?.length ?? 24} words</>
+                ) : (
+                  <>weak-key drill · 35 words</>
+                )}
+              </span>
+              <span className="h-px w-8 bg-gradient-to-l from-transparent to-line" />
+            </div>
+          )}
 
           {level ? (
             <LevelObjective
@@ -601,7 +598,7 @@ export default function TypingTest({
           {!zen && <TypingStats engine={engine} />}
 
           {!zen && !finished && (settings.showKeyboard || Boolean(lesson)) && (
-            <div className="typing-keyboard mt-3 pb-8 hidden sm:block">
+            <div className="typing-keyboard mt-4 pb-9 hidden sm:block">
               <VirtualKeyboard
                 expectedChar={engine.expectedChar ?? undefined}
                 lastCode={engine.lastCode}
