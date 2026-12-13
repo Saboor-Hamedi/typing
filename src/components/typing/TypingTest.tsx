@@ -301,19 +301,6 @@ export default function TypingTest({
               )}
             </span>
             <span className="h-px w-8 bg-gradient-to-l from-transparent to-line" />
-            <div className="absolute right-0 top-1/2 hidden -translate-y-1/2 items-center gap-2 sm:flex">
-              {settings.liveWpm && (
-                <span className="flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[9px] font-semibold tracking-[0.14em] text-accent">
-                  <span
-                    className={`h-1 w-1 rounded-full ${
-                      engine.status === 'running' ? 'animate-pulse bg-accent' : 'bg-accent/40'
-                    }`}
-                  />
-                  <span className="tnum text-[10px]">{engine.wpm}</span>
-                  wpm
-                </span>
-              )}
-            </div>
           </div>
 
           {level ? (
@@ -390,12 +377,14 @@ export default function TypingTest({
           {!zen && <TypingStats engine={engine} />}
 
           {!zen && !finished && settings.showKeyboard && (
-            <div className="typing-keyboard mt-3 pb-7 hidden sm:block">
+            <div className="typing-keyboard mt-3 pb-10 hidden sm:block">
               <VirtualKeyboard
                 expectedChar={engine.expectedChar ?? undefined}
                 lastCode={engine.lastCode}
                 lastCorrect={engine.lastCorrect}
                 pressId={engine.pressId}
+                capsLock={engine.capsLock}
+                typingActive={engine.status === 'running'}
                 showHands
                 showFingers={settings.showFingerColors}
               />

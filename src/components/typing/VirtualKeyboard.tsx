@@ -117,8 +117,56 @@ const HOME_KEYS = new Set(['KeyF', 'KeyJ'])
 
 export type KeyState = 'idle' | 'expected' | 'hit' | 'miss'
 
+/** Shifted US ANSI symbol -> base key char mapping. */
+const SHIFTED_SYMBOLS: Record<string, string> = {
+  '~': '`',
+  '!': '1',
+  '@': '2',
+  '#': '3',
+  $: '4',
+  '%': '5',
+  '^': '6',
+  '&': '7',
+  '*': '8',
+  '(': '9',
+  ')': '0',
+  _: '-',
+  '+': '=',
+  '{': '[',
+  '}': ']',
+  '|': '\\',
+  ':': ';',
+  '"': "'",
+  '<': ',',
+  '>': '.',
+  '?': '/'
+}
+
+const FLAT_KEYS: KeyDef[] = ROWS.flat()
+
+function resolveExpectedKeys(
+  expectedChar: string | undefined,
+  capsLock = false
+): { key?: KeyDef; shiftCode?: 'ShiftLeft' | 'ShiftRight' } {
+  if (!expectedChar) return {}
+  const shiftedBase = SHIFTED_SYMBOLS[expectedChar]
+  const isUpperLetter = /^[A-Z]$/.test(expectedChar)
+  const baseChar = shiftedBase ?? expectedChar.toLowerCase()
+  const key = FLAT_KEYS.find((item) => item.char === baseChar)
+  if (!key) return {}
+
+  const needsShift = Boolean(shiftedBase) || (isUpperLetter && !capsLock)
+  if (!needsShift || !key.finger || key.finger === 'thumb') {
+    return { key }
+  }
+  const shiftCode: 'ShiftLeft' | 'ShiftRight' = key.finger.startsWith('l-')
+    ? 'ShiftRight'
+    : 'ShiftLeft'
+  return { key, shiftCode }
+}
+
 interface VirtualKeyboardProps {
-  /** Lowercase char the user is expected to type next. */
+  /** Character the user is expected to type next. */
   expectedChar?: string
   /** KeyboardEvent.code of the last physical key pressed. */
   lastCode?: string | null
@@ -126,6 +174,10 @@ interface VirtualKeyboardProps {
   lastCorrect?: boolean
   /** Incremented per key press to replay animations on repeated same-finger keys. */
   pressId?: number
+  /** Whether Caps Lock is currently active. */
+  capsLock?: boolean
+  /** Whether the user has started actively typing (keeps hands on home row when idle). */
+  typingActive?: boolean
   /** Show per-finger colouring instead of neutral keys. */
   showFingers?: boolean
   /** Per-key accuracy 0-100 for the heat overlay. */
@@ -146,21 +198,30 @@ export function getFingerForCode(code: string): Finger | undefined {
 function Hands({
   geometry,
   expectedChar,
+  capsLock,
+  typingActive,
   pressedCode,
+  pressedCorrect,
   pressId
 }: {
   geometry: KeyboardGeometry
   expectedChar?: string
+  capsLock?: boolean
+  typingActive?: boolean
   pressedCode?: string | null
+  pressedCorrect?: boolean
   pressId: number
 }) {
-  const expectedKey = ROWS.flat().find((key) => key.char === expectedChar?.toLowerCase())
+  const { key: expectedKey, shiftCode } = resolveExpectedKeys(expectedChar, capsLock)
   return (
     <KeyboardHandsOverlay
       geometry={geometry}
       expectedCode={expectedKey?.code}
       expectedFinger={expectedKey?.finger}
+      shiftCode={shiftCode}
+      typingActive={typingActive}
       pressedCode={pressedCode}
+      pressedCorrect={pressedCorrect}
       pressId={pressId}
     />
   )
@@ -168,14 +229,15 @@ function Hands({
 
 function keyStateFor(
   key: KeyDef,
-  expectedChar: string | undefined,
+  expectedCode: string | undefined,
+  shiftCode: 'ShiftLeft' | 'ShiftRight' | undefined,
   lastCode: string | null | undefined,
   lastCorrect: boolean | undefined
 ): KeyState {
   if (lastCode && key.code === lastCode) {
     return lastCorrect ? 'hit' : 'miss'
   }
-  if (expectedChar && key.char && key.char === expectedChar.toLowerCase()) {
+  if (expectedCode && (key.code === expectedCode || key.code === shiftCode)) {
     return 'expected'
   }
   return 'idle'
@@ -219,12 +281,18 @@ export default function VirtualKeyboard({
   lastCode,
   lastCorrect,
   pressId = 0,
+  capsLock = false,
+  typingActive = false,
   showFingers = false,
   heat,
   className,
   showHands = false
 }: VirtualKeyboardProps) {
   const rows = useMemo(() => ROWS, [])
+  const expectedTarget = useMemo(
+    () => resolveExpectedKeys(expectedChar, capsLock),
+    [expectedChar, capsLock]
+  )
   const boardRef = useRef<HTMLDivElement>(null)
   const [geometry, setGeometry] = useState<KeyboardGeometry | null>(null)
   const { reportError } = useGlobalErrors()
@@ -302,7 +370,13 @@ export default function VirtualKeyboard({
               <Key
                 key={def.code}
                 def={def}
-                state={keyStateFor(def, expectedChar, lastCode, lastCorrect)}
+                state={keyStateFor(
+                  def,
+                  expectedTarget.key?.code,
+                  expectedTarget.shiftCode,
+                  lastCode,
+                  lastCorrect
+                )}
                 showFingers={showFingers}
                 heat={heat?.get(def.code)}
               />
@@ -314,7 +388,10 @@ export default function VirtualKeyboard({
             <Hands
               geometry={geometry}
               expectedChar={expectedChar}
+              capsLock={capsLock}
+              typingActive={typingActive}
               pressedCode={lastCode}
+              pressedCorrect={lastCorrect}
               pressId={pressId}
             />
           </ErrorBoundary>

@@ -43,6 +43,14 @@
   --c-finger-middle: #4fb3a5;
   --c-finger-index: #d9a441;
   --c-finger-thumb: #8b91a3;
+
+  /* Clean line-art translucent hand palette (matches crisp dark keyboard overlay) */
+  --c-hand-fill: rgba(228, 208, 196, 0.085);
+  --c-hand-line: rgba(235, 212, 198, 0.86);
+  --c-hand-crease: rgba(235, 212, 198, 0.52);
+  --c-hand-nail-stroke: rgba(242, 222, 210, 0.78);
+  --c-hand-nail-fill: rgba(235, 212, 198, 0.09);
+  --c-hand-opacity: 0.94;
 }
 
 [data-theme='carbon'] {
@@ -129,6 +137,12 @@
   --c-warn: #a16207;
   --c-warn-soft: rgba(161, 98, 7, 0.12);
   --c-correct: #2a2620;
+  --c-hand-fill: rgba(96, 68, 52, 0.065);
+  --c-hand-line: rgba(92, 64, 48, 0.72);
+  --c-hand-crease: rgba(92, 64, 48, 0.42);
+  --c-hand-nail-stroke: rgba(92, 64, 48, 0.64);
+  --c-hand-nail-fill: rgba(96, 68, 52, 0.07);
+  --c-hand-opacity: 0.92;
 }
 
 [data-theme='ocean'] {
@@ -830,19 +844,35 @@ body {
 .vk-hands {
   position: absolute;
   inset: 0 auto auto 0;
-  z-index: 2;
+  z-index: 10;
   display: block;
   width: 100%;
   overflow: visible;
   pointer-events: none;
 }
 
-.vk-hand-shape,
-.vk-hand-finger {
-  fill: rgba(182, 134, 112, 0.48);
-  stroke: rgba(235, 190, 165, 0.55);
-  stroke-width: 1.5;
+.vk-hands-layer {
+  opacity: var(--c-hand-opacity);
+}
+
+.vk-hand-veil {
+  stroke: none;
+}
+
+.vk-hand-outline {
+  fill: none;
+  stroke: var(--c-hand-line);
   stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.vk-hand-active-glow,
+.vk-hand-active-outline,
+.vk-hand-active-nail {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
 .vk-board[data-hands='true'] {
@@ -858,41 +888,60 @@ body {
 
 .vk-hand-crease {
   fill: none;
-  stroke: rgba(104, 60, 48, 0.42);
-  stroke-width: 1;
+  stroke: var(--c-hand-crease);
   stroke-linecap: round;
 }
 
-.vk-hand-palm-crease {
+.vk-hand-crease-soft {
   fill: none;
-  stroke: rgba(104, 60, 48, 0.38);
-  stroke-width: 1.1;
+  stroke: var(--c-hand-crease);
+  stroke-opacity: 0.6;
+  stroke-linecap: round;
+}
+
+.vk-hand-tick {
+  fill: none;
+  stroke: var(--c-hand-crease);
+  stroke-opacity: 0.45;
   stroke-linecap: round;
 }
 
 .vk-hand-nail {
-  fill: rgba(255, 218, 196, 0.72);
-  stroke: rgba(126, 74, 57, 0.58);
-  stroke-width: 0.8;
+  fill: var(--c-hand-nail-fill);
+  stroke: var(--c-hand-nail-stroke);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.vk-hand-nail-rim {
+  fill: none;
+  stroke: var(--c-hand-nail-stroke);
+  stroke-opacity: 0.55;
+  stroke-linecap: round;
 }
 
 .vk-press-target circle {
   fill: var(--c-accent);
-  fill-opacity: 0.12;
+  fill-opacity: 0.16;
   stroke: var(--c-accent);
-  stroke-opacity: 0.72;
-  stroke-width: 1.5;
-  animation: vk-key-tap 220ms ease-out both;
+  stroke-opacity: 0.82;
+  stroke-width: 1.6;
+  animation: vk-key-tap 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.vk-press-target.vk-press-miss circle {
+  fill: var(--c-error);
+  stroke: var(--c-error);
 }
 
 @keyframes vk-key-tap {
   from {
     opacity: 0.95;
-    transform: scale(0.55);
+    transform: scale(0.5);
   }
   to {
     opacity: 0;
-    transform: scale(1.7);
+    transform: scale(1.75);
   }
 }
 

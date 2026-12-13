@@ -16,16 +16,18 @@ function Stat({
   big?: boolean
 }) {
   return (
-    <div className="flex flex-col items-center gap-1 sm:items-start">
+    <div className="flex flex-col items-center gap-0.5 text-center">
       <span
         className={`tnum font-semibold leading-none ${
-          big ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'
+          big ? 'text-base sm:text-xl' : 'text-sm sm:text-base'
         } ${accent ? 'text-accent' : 'text-text'}`}
       >
         {value}
-        {suffix && <span className="ml-0.5 text-[9px] font-normal text-sub sm:ml-1 sm:text-xs">{suffix}</span>}
+        {suffix && (
+          <span className="ml-0.5 text-[9px] font-normal text-sub sm:text-[11px]">{suffix}</span>
+        )}
       </span>
-      <span className="text-[8px] font-medium uppercase tracking-[0.16em] text-faint sm:text-[10px] sm:tracking-[0.2em]">
+      <span className="text-[8px] font-medium uppercase tracking-[0.16em] text-faint sm:text-[9px] sm:tracking-[0.18em]">
         {label}
       </span>
     </div>
@@ -44,9 +46,8 @@ export default function TypingStats({ engine }: { engine: TypingEngine }) {
   const pct = Math.min(100, Math.max(0, ratio * 100))
 
   return (
-    <div className="typing-stats mt-4 sm:mt-6">
-      {/* One compact row on phones so the whole view stays on a single page. */}
-      <div className="grid grid-cols-4 items-end gap-x-2 gap-y-0 sm:gap-x-8 sm:gap-y-5">
+    <div className="typing-stats mt-3.5 flex flex-col items-center sm:mt-4">
+      <div className="mx-auto flex w-fit items-end justify-center gap-6 sm:gap-9">
         {settings.liveWpm ? (
           <Stat label="wpm" value={engine.wpm} accent big />
         ) : (
@@ -57,7 +58,7 @@ export default function TypingStats({ engine }: { engine: TypingEngine }) {
         <Stat label="errors" value={engine.errors} />
       </div>
 
-      <div className="typing-progress mt-3 h-[3px] w-full overflow-hidden rounded-full bg-line/40 sm:mt-4">
+      <div className="typing-progress mx-auto mt-2.5 h-[2.5px] w-full max-w-md overflow-hidden rounded-full bg-line/40 sm:mt-3">
         <div
           className="h-full rounded-full bg-gradient-to-r from-accent/70 to-accent shadow-[0_0_12px_color-mix(in_srgb,var(--c-accent)_45%,transparent)] transition-[width] duration-150 ease-out"
           style={{ width: `${pct}%` }}
