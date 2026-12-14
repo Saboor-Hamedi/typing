@@ -128,6 +128,19 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       ctx.stroke()
     }
 
+    // Warm drifting paper-lantern bokeh glow along upper dojo eaves
+    for (let i = 0; i < 4; i += 1) {
+      const lx = width * (0.14 + i * 0.24)
+      const ly = height * 0.12 + Math.sin(t * 1.4 + i) * 4
+      const lanternGrad = ctx.createRadialGradient(lx, ly, 2, lx, ly, 26)
+      lanternGrad.addColorStop(0, 'rgba(251, 191, 36, 0.32)')
+      lanternGrad.addColorStop(1, 'rgba(251, 191, 36, 0)')
+      ctx.fillStyle = lanternGrad
+      ctx.beginPath()
+      ctx.arc(lx, ly, 26, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
     // Drifting moonlit sakura petals
     for (const p of DOJO_PETALS) {
       const px = ((p.x / 100) * width + t * p.spdX + width * 10) % width
@@ -139,6 +152,29 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       ctx.fill()
     }
     ctx.globalAlpha = 1
+
+    // Electric Golden Dragon Chi Ring when finisher is charged
+    if (chiRef.current >= 100) {
+      ctx.save()
+      const px = width * 0.33
+      const py = floorY - 40
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.62)'
+      ctx.lineWidth = 2.2
+      ctx.beginPath()
+      ctx.ellipse(px, floorY + 2, 42 + Math.sin(t * 9) * 4, 11, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      for (let i = 0; i < 6; i += 1) {
+        const a = t * 4.5 + (Math.PI * 2 * i) / 6
+        const wx = px + Math.cos(a) * 32
+        const wy = py - ((t * 48 + i * 16) % 58)
+        ctx.fillStyle = '#fde047'
+        ctx.globalAlpha = 0.65
+        ctx.beginPath()
+        ctx.arc(wx, wy, 2.2, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.restore()
+    }
 
     // Ground contact shadows & subtle chi aura beneath both martial artists
     for (const [fxPos, rimColor] of [
@@ -196,28 +232,40 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     ctx.textAlign = 'right'
     ctx.fillStyle = palette.error
     ctx.fillText(`RIVAL · ${oppName.toUpperCase()} (RD ${roundRef.current})`, width - 24, 24)
-    ctx.fillStyle = palette.elevated
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)'
+    ctx.lineWidth = 1
     ctx.beginPath()
-    ctx.roundRect(bx, 32, barW, 9, 4.5)
+    ctx.roundRect(bx, 32, barW, 10, 5)
     ctx.fill()
+    ctx.stroke()
     ctx.fillStyle = palette.error
     ctx.beginPath()
-    ctx.roundRect(bx, 32, barW * Math.max(0, enemyHpRef.current / enemyMaxHpRef.current), 9, 4.5)
+    ctx.roundRect(
+      bx + 1,
+      33,
+      Math.max(0, (barW - 2) * (enemyHpRef.current / enemyMaxHpRef.current)),
+      8,
+      4
+    )
     ctx.fill()
 
     const chiReady = chiRef.current >= 100
     ctx.textAlign = 'left'
-    ctx.fillStyle = chiReady ? '#facc15' : palette.accent
+    ctx.fillStyle = chiReady ? '#facc15' : '#f8fafc'
     ctx.fillText(chiReady ? 'YOU · DRAGON FINISHER READY!' : 'YOU · SHADOW STRIKER', 24, 24)
 
     const chiW = Math.min(180, width * 0.24)
-    ctx.fillStyle = palette.elevated
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'
+    ctx.strokeStyle = chiReady ? 'rgba(250, 204, 21, 0.7)' : 'rgba(148, 163, 184, 0.35)'
+    ctx.lineWidth = 1
     ctx.beginPath()
-    ctx.roundRect(24, 32, chiW, 8, 4)
+    ctx.roundRect(24, 32, chiW, 9, 4.5)
     ctx.fill()
+    ctx.stroke()
     ctx.fillStyle = chiReady ? '#facc15' : palette.accent
     ctx.beginPath()
-    ctx.roundRect(24, 32, chiW * Math.min(1, chiRef.current / 100), 8, 4)
+    ctx.roundRect(25, 33, Math.max(0, (chiW - 2) * Math.min(1, chiRef.current / 100)), 7, 3.5)
     ctx.fill()
 
     if (bannerRef.current) {

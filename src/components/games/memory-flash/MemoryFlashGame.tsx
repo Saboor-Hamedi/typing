@@ -161,6 +161,37 @@ export default function MemoryFlashGame({ onBack }: { onBack: () => void }) {
     }
     ctx.restore()
 
+    // Emerald Thermal Scanner Sweep Wave when Spacebar peek is active
+    if (peeking) {
+      const scanY = ((t * 280) % (height + 80)) - 40
+      const scanGrad = ctx.createLinearGradient(0, scanY - 36, 0, scanY + 36)
+      scanGrad.addColorStop(0, 'rgba(34, 197, 94, 0)')
+      scanGrad.addColorStop(0.5, 'rgba(34, 197, 94, 0.24)')
+      scanGrad.addColorStop(1, 'rgba(34, 197, 94, 0)')
+      ctx.fillStyle = scanGrad
+      ctx.fillRect(0, scanY - 36, width, 72)
+      ctx.strokeStyle = 'rgba(134, 239, 172, 0.8)'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(0, scanY)
+      ctx.lineTo(width, scanY)
+      ctx.stroke()
+    }
+
+    // Subtle security CCTV corner HUD tag
+    ctx.save()
+    ctx.font = '700 9.5px "JetBrains Mono Variable", monospace'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    const recBlink = Math.sin(t * 4.2) > 0
+    ctx.fillStyle = recBlink ? '#ef4444' : 'rgba(239, 68, 68, 0.32)'
+    ctx.beginPath()
+    ctx.arc(20, 22, 3.2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.65)'
+    ctx.fillText('CAM-04 // VAULT B2', 29, 22)
+    ctx.restore()
+
     // Golden unlock burst halo behind vault door
     if (unlockFlashRef.current > 0.02) {
       const halo = ctx.createRadialGradient(cx, dialY, dialR * 0.2, cx, dialY, dialR * 1.85)
@@ -392,7 +423,11 @@ export default function MemoryFlashGame({ onBack }: { onBack: () => void }) {
     ctx.textBaseline = 'top'
     ctx.font = '700 12px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = '#f8fafc'
-    ctx.fillText(`SECTOR B${vaultsCrackedRef.current + 1} · VAULTS: ${vaultsCrackedRef.current}`, 20, 16)
+    ctx.fillText(
+      `SECTOR B${vaultsCrackedRef.current + 1} · VAULTS: ${vaultsCrackedRef.current}`,
+      20,
+      16
+    )
     ctx.font = '700 11px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = '#facc15'
     ctx.fillText(`HAUL: $${haulRef.current.toLocaleString()}`, 20, 34)
@@ -403,7 +438,9 @@ export default function MemoryFlashGame({ onBack }: { onBack: () => void }) {
     ctx.fillStyle = '#7dd3fc'
     ctx.fillText(`STEALTH STREAK ${pureStreakRef.current}×`, width - 20, 16)
     for (let i = 0; i < 5; i += 1) {
-      const filled = i < pureStreakRef.current % 5 || (pureStreakRef.current > 0 && pureStreakRef.current % 5 === 0)
+      const filled =
+        i < pureStreakRef.current % 5 ||
+        (pureStreakRef.current > 0 && pureStreakRef.current % 5 === 0)
       ctx.fillStyle = filled ? '#22c55e' : 'rgba(148, 163, 184, 0.35)'
       ctx.beginPath()
       ctx.roundRect(width - 20 - (5 - i) * 18, 34, 14, 5, 2.5)

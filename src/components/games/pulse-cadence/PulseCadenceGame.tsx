@@ -8,11 +8,7 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import neonStageBgUrl from '../../../assets/images/neon_stage_concert_1797214367067.jpg'
-import {
-  fitCanvasToContainer,
-  useGameEngine,
-  type GameEngineActions
-} from '../../../engine'
+import { fitCanvasToContainer, useGameEngine, type GameEngineActions } from '../../../engine'
 import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
@@ -131,12 +127,12 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
       scrimBottom: 0.45
     })
 
-    // Sweeping overhead concert spotlights
+    // Sweeping overhead concert spotlights (high-contrast cyan, gold & coral arena beams)
     const beamConfigs = [
-      { ox: width * 0.14, sway: Math.sin(t * 1.15) * 0.42, color: 'rgba(236, 72, 153, 0.16)' },
-      { ox: width * 0.34, sway: Math.cos(t * 0.95) * 0.34, color: 'rgba(56, 189, 248, 0.15)' },
-      { ox: width * 0.66, sway: -Math.cos(t * 0.95) * 0.34, color: 'rgba(168, 85, 247, 0.16)' },
-      { ox: width * 0.86, sway: -Math.sin(t * 1.15) * 0.42, color: 'rgba(250, 204, 21, 0.14)' }
+      { ox: width * 0.14, sway: Math.sin(t * 1.15) * 0.42, color: 'rgba(244, 63, 94, 0.16)' },
+      { ox: width * 0.34, sway: Math.cos(t * 0.95) * 0.34, color: 'rgba(56, 189, 248, 0.16)' },
+      { ox: width * 0.66, sway: -Math.cos(t * 0.95) * 0.34, color: 'rgba(45, 212, 191, 0.16)' },
+      { ox: width * 0.86, sway: -Math.sin(t * 1.15) * 0.42, color: 'rgba(250, 204, 21, 0.15)' }
     ]
     for (const b of beamConfigs) {
       ctx.save()
@@ -154,6 +150,34 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
       ctx.closePath()
       ctx.fill()
       ctx.restore()
+    }
+
+    // Cheering concert crowd silhouettes & BPM-synced glowing lightsticks along both wings
+    const crowdBounce = wave * 5 + hitEnergyRef.current * 4
+    const stickPalette = ['#38bdf8', '#facc15', '#fb7185', '#2dd4bf']
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 6; i += 1) {
+        const px = side < 0 ? 22 + i * 24 : width - 22 - i * 24
+        const py = height - 10 - (i % 2) * 5 - Math.sin(t * 5 + i) * (1.8 + crowdBounce * 0.35)
+        ctx.fillStyle = 'rgba(4, 6, 14, 0.88)'
+        ctx.beginPath()
+        ctx.arc(px, py - 14, 7.5, 0, Math.PI * 2)
+        ctx.ellipse(px, py + 2, 12, 14, 0, 0, Math.PI * 2)
+        ctx.fill()
+        // Waving arena lightstick synced to BPM
+        const stickAng = (side < 0 ? -0.35 : 0.35) + Math.sin(phase * Math.PI * 2 + i * 0.7) * 0.42
+        const sx = px + side * 7
+        const sy = py - 12
+        const ex = sx + Math.sin(stickAng) * 16
+        const ey = sy - Math.cos(stickAng) * 16
+        ctx.strokeStyle = stickPalette[(i + (side > 0 ? 2 : 0)) % stickPalette.length]
+        ctx.lineWidth = 2.6
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.moveTo(sx, sy)
+        ctx.lineTo(ex, ey)
+        ctx.stroke()
+      }
     }
 
     // Horizon synthwave sunset / stage LED halo
@@ -191,8 +215,7 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
         const bx = side < 0 ? baseX : baseX + (eqW - barW)
         const by = eqTop + i * (bandH + 4)
 
-        const color =
-          i < 3 ? '#facc15' : i < 7 ? '#ec4899' : '#38bdf8'
+        const color = i < 3 ? '#facc15' : i < 7 ? '#ec4899' : '#38bdf8'
         ctx.fillStyle = color
         ctx.globalAlpha = 0.38 + fillAmt * 0.58
         drawRoundedRect(ctx, bx, by, barW, bandH, 3)
@@ -265,10 +288,7 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
     // Scrolling perspective beat bars synced so a bar crosses Hit Bar right at phase === 0.5!
     // Each beat cycle moves a bar from p=0 (horizon) to p=1.0 (hitY) as (phase + 0.5) % 1 goes 0 -> 1.
     const primaryProgress = (phase + 0.5) % 1
-    const barPositions = [
-      primaryProgress,
-      (primaryProgress + 0.5) % 1
-    ]
+    const barPositions = [primaryProgress, (primaryProgress + 0.5) % 1]
 
     for (let idx = 0; idx < barPositions.length; idx += 1) {
       const p = barPositions[idx]
@@ -277,11 +297,7 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
       const isMain = idx === 0
       const nearHit = p > 0.82
 
-      ctx.strokeStyle = isMain
-        ? nearHit
-          ? '#facc15'
-          : '#ec4899'
-        : 'rgba(56, 189, 248, 0.45)'
+      ctx.strokeStyle = isMain ? (nearHit ? '#facc15' : '#ec4899') : 'rgba(56, 189, 248, 0.45)'
       ctx.lineWidth = isMain ? 2.5 + p * 6 : 1.5 + p * 2.5
       ctx.globalAlpha = Math.min(1, 0.2 + p * 0.85)
       ctx.beginPath()
@@ -354,11 +370,7 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
       ctx.save()
       ctx.fillStyle = missFlashRef.current > 0 ? 'rgba(136, 19, 55, 0.88)' : 'rgba(9, 7, 24, 0.86)'
       ctx.strokeStyle =
-        missFlashRef.current > 0
-          ? '#fb7185'
-          : sweet
-            ? '#facc15'
-            : 'rgba(56, 189, 248, 0.65)'
+        missFlashRef.current > 0 ? '#fb7185' : sweet ? '#facc15' : 'rgba(56, 189, 248, 0.65)'
       ctx.lineWidth = sweet ? 2.8 : 1.8
       drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 16)
       ctx.fill()
@@ -421,11 +433,7 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
       ctx.textBaseline = 'middle'
       ctx.font = '800 20px ui-monospace, SFMono-Regular, Menlo, monospace'
       ctx.fillStyle =
-        banner.grade === 'perfect'
-          ? '#facc15'
-          : banner.grade === 'great'
-            ? '#38bdf8'
-            : '#cbd5e1'
+        banner.grade === 'perfect' ? '#facc15' : banner.grade === 'great' ? '#38bdf8' : '#cbd5e1'
       const label =
         banner.grade === 'perfect'
           ? `PERFECT BEAT +${banner.bonus}!`
@@ -450,13 +458,15 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
     ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace'
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText(`${bpmRef.current} BPM  ·  ${sweet ? 'DROP NOW!' : 'HOLD BEAT'}`, cx - hudW / 2 + 14, 29)
+    ctx.fillText(
+      `${bpmRef.current} BPM  ·  ${sweet ? 'DROP NOW!' : 'HOLD BEAT'}`,
+      cx - hudW / 2 + 14,
+      29
+    )
 
     // 5-dot on-beat streak meter
     const mod =
-      beatStreakRef.current > 0 && beatStreakRef.current % 5 === 0
-        ? 5
-        : beatStreakRef.current % 5
+      beatStreakRef.current > 0 && beatStreakRef.current % 5 === 0 ? 5 : beatStreakRef.current % 5
     for (let i = 0; i < 5; i += 1) {
       ctx.fillStyle = i < mod ? '#ec4899' : 'rgba(148, 163, 184, 0.3)'
       ctx.beginPath()

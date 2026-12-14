@@ -233,8 +233,8 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
     ctx.stroke()
     ctx.restore()
 
-    // Cardinal approach corridors & concentric range rings
-    ctx.strokeStyle = `${palette.line}75`
+    // Cardinal approach corridors & concentric tactical range rings
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)'
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(0, cy)
@@ -243,18 +243,27 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
     ctx.lineTo(cx, height)
     ctx.stroke()
 
-    for (const rScale of [0.35, 0.65, 0.95]) {
+    ctx.font = '600 9px "JetBrains Mono Variable", monospace'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    for (const [rScale, label] of [
+      [0.35, '100M'],
+      [0.65, '200M'],
+      [0.95, '300M']
+    ] as const) {
       ctx.save()
-      ctx.strokeStyle = `${palette.line}55`
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.24)'
       ctx.setLineDash(rScale < 0.7 ? [4, 6] : [])
       ctx.beginPath()
       ctx.arc(cx, cy, maxR * rScale, 0, Math.PI * 2)
       ctx.stroke()
       ctx.restore()
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.55)'
+      ctx.fillText(label, cx + 6, cy - maxR * rScale + 9)
     }
 
     ctx.font = '700 10px "JetBrains Mono Variable", monospace'
-    ctx.fillStyle = `${palette.sub}88`
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.7)'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText('N', cx, 14)
@@ -262,14 +271,37 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
     ctx.fillText('W', 16, cy)
     ctx.fillText('E', width - 16, cy)
 
-    // Central Reactor Shield Dome & Rotating Twin-Autocannon Turret
-    const coreColor = coreHitRef.current > 0 ? palette.error : palette.accent
+    // Central Reactor Shield Dome, Counter-Rotating Containment Rings & Twin-Autocannon Turret
+    const coreColor = coreHitRef.current > 0 ? palette.error : '#38bdf8'
     const kick = recoilRef.current * 4.8
     ctx.save()
-    ctx.fillStyle = `${coreColor}18`
+    ctx.fillStyle = coreHitRef.current > 0 ? 'rgba(239, 68, 68, 0.16)' : 'rgba(56, 189, 248, 0.14)'
     ctx.beginPath()
-    ctx.arc(cx, cy, 42 + Math.sin(t * 4) * 2, 0, Math.PI * 2)
+    ctx.arc(cx, cy, 44 + Math.sin(t * 4) * 2, 0, Math.PI * 2)
     ctx.fill()
+
+    // Counter-rotating segmented plasma containment arcs
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(t * 0.9)
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'
+    ctx.lineWidth = 2
+    for (let a = 0; a < 3; a += 1) {
+      const start = (Math.PI * 2 * a) / 3
+      ctx.beginPath()
+      ctx.arc(0, 0, 39, start, start + 0.85)
+      ctx.stroke()
+    }
+    ctx.rotate(-t * 1.9)
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)'
+    ctx.lineWidth = 1.4
+    for (let a = 0; a < 4; a += 1) {
+      const start = (Math.PI * 2 * a) / 4
+      ctx.beginPath()
+      ctx.arc(0, 0, 31, start, start + 0.55)
+      ctx.stroke()
+    }
+    ctx.restore()
 
     ctx.strokeStyle = coreColor
     ctx.lineWidth = coreHitRef.current > 0 ? 3 : 1.8
