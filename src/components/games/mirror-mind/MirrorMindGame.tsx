@@ -305,7 +305,9 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
       kind = 'jet'
     }
 
-    const busyLanes = new Set(active.filter((t) => t.x < 160 || t.x > width - 160).map((t) => t.lane))
+    const busyLanes = new Set(
+      active.filter((t) => t.x < 160 || t.x > width - 160).map((t) => t.lane)
+    )
     const openLanes = ([0, 1, 2] as const).filter((l) => !busyLanes.has(l))
     const lanePool = openLanes.length > 0 ? openLanes : ([0, 1, 2] as const)
     const lane = lanePool[Math.floor(Math.random() * lanePool.length)]
@@ -313,7 +315,8 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
 
     const text = actions.nextWord({
       minLength: kind === 'bomber' || kind === 'gunship' ? 5 : kind === 'jet' ? 3 : 4,
-      maxLength: kind === 'bomber' || kind === 'gunship' ? 9 : kind === 'jet' ? 5 : Math.min(8, 5 + level),
+      maxLength:
+        kind === 'bomber' || kind === 'gunship' ? 9 : kind === 'jet' ? 5 : Math.min(8, 5 + level),
       excludeFirstLetters: active.map((t) => t.text[0] ?? ''),
       excludeWords: active.map((t) => t.text)
     })
@@ -384,7 +387,13 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
       lockedIdRef.current = null
       fxRef.current.triggerShake(0.92)
       fxRef.current.triggerHitStop(0.05)
-      fxRef.current.popup(width * 0.5, height * 0.36, `FLAK STORM · +${totalGained}`, '#facc15', true)
+      fxRef.current.popup(
+        width * 0.5,
+        height * 0.36,
+        `FLAK STORM · +${totalGained}`,
+        '#facc15',
+        true
+      )
       actions.playSfx('powerup')
       actions.announce('Flak Storm — Harbor Airspace Cleared!', 'powerup')
       spawnTarget(actions)
@@ -551,11 +560,7 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
         word: target.text,
         typed: target.typed,
         borderColor:
-          target.kind === 'bomber'
-            ? target.hp < target.maxHp
-              ? '#fb923c'
-              : '#facc15'
-            : borderCol,
+          target.kind === 'bomber' ? (target.hp < target.maxHp ? '#fb923c' : '#facc15') : borderCol,
         typedColor: target.kind === 'supply' || target.kind === 'bomber' ? '#facc15' : '#fbbf24',
         restColor: isLocked ? '#ffffff' : isDanger ? '#fca5a5' : '#e2e8f0',
         bgColor: 'rgba(7, 11, 20, 0.96)',
@@ -684,7 +689,9 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
       const active = targetsRef.current
 
       let target =
-        lockedIdRef.current !== null ? active.find((item) => item.id === lockedIdRef.current) : undefined
+        lockedIdRef.current !== null
+          ? active.find((item) => item.id === lockedIdRef.current)
+          : undefined
       if (!target) {
         target = active
           .filter((item) => item.text[0] === char)
@@ -761,7 +768,8 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
         killsRef.current += 1
         deadeyeStreakRef.current += 1
         ultChargeRef.current = Math.min(ULT_CHARGE_MAX, ultChargeRef.current + 1)
-        const heavy = target.kind === 'bomber' || target.kind === 'gunship' || target.kind === 'supply'
+        const heavy =
+          target.kind === 'bomber' || target.kind === 'gunship' || target.kind === 'supply'
         const bonus =
           (target.kind === 'bomber'
             ? 55

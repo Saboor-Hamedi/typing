@@ -1,5 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { BookOpen, Check, Database, RefreshCw, SlidersHorizontal, Trash2, Volume2 } from 'lucide-react'
+import {
+  BookOpen,
+  Check,
+  Database,
+  RefreshCw,
+  SlidersHorizontal,
+  Trash2,
+  Volume2
+} from 'lucide-react'
 import appPackage from '../../../package.json'
 import { useSettings } from '../../context/SettingsContext'
 import { CARET_STYLES } from '../../lib/carets'
@@ -621,10 +629,7 @@ export default function SettingsView() {
                 >
                   Confirm reset library
                 </button>
-                <button
-                  className="btn btn-ghost"
-                  onClick={() => setConfirmResetLibrary(false)}
-                >
+                <button className="btn btn-ghost" onClick={() => setConfirmResetLibrary(false)}>
                   Cancel
                 </button>
               </div>
@@ -662,18 +667,12 @@ export default function SettingsView() {
                   >
                     Confirm clear history
                   </button>
-                  <button
-                    className="btn btn-ghost"
-                    onClick={() => setConfirmClearHistory(false)}
-                  >
+                  <button className="btn btn-ghost" onClick={() => setConfirmClearHistory(false)}>
                     Cancel
                   </button>
                 </div>
               ) : (
-                <button
-                  className="btn justify-start"
-                  onClick={() => setConfirmClearHistory(true)}
-                >
+                <button className="btn justify-start" onClick={() => setConfirmClearHistory(true)}>
                   Clear test history
                 </button>
               )}

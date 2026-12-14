@@ -56,11 +56,7 @@ interface FloatPopup {
 
 const ISLAND_SPACING = 320
 
-function buildIsland(
-  id: number,
-  index: number,
-  word: string
-): SkyIsland {
+function buildIsland(id: number, index: number, word: string): SkyIsland {
   const isSanctuary = index > 0 && index % 10 === 0
   return {
     id,
@@ -100,7 +96,6 @@ export default function WordChainGame({ onBack }: { onBack: () => void }) {
 
   const particlesRef = useRef<Particle[]>([])
   const popupsRef = useRef<FloatPopup[]>([])
-
 
   const spawnBurst = useCallback(
     (x: number, y: number, colors: string[], count = 14, gravity = 180) => {
@@ -194,9 +189,7 @@ export default function WordChainGame({ onBack }: { onBack: () => void }) {
       const halfW = w / 2
       const bob = Math.sin(t * 2.1 + island.seed * 0.1) * 4.5
       const tremble =
-        isCurrent && stabilityFrac < 0.34
-          ? Math.sin(t * 48) * (1 - stabilityFrac / 0.34) * 3.5
-          : 0
+        isCurrent && stabilityFrac < 0.34 ? Math.sin(t * 48) * (1 - stabilityFrac / 0.34) * 3.5 : 0
       const ix = screenX + tremble
       const iy = deckY + bob
 
@@ -401,7 +394,7 @@ export default function WordChainGame({ onBack }: { onBack: () => void }) {
       const scale = Math.max((width * 1.12) / bgImg.naturalWidth, height / bgImg.naturalHeight)
       const dw = bgImg.naturalWidth * scale
       const dh = bgImg.naturalHeight * scale
-      const parallax = ((camX * 0.04) % Math.max(1, dw - width))
+      const parallax = (camX * 0.04) % Math.max(1, dw - width)
       ctx.drawImage(bgImg, -parallax, (height - dh) / 2, dw, dh)
     } else {
       const skyGrad = ctx.createLinearGradient(0, 0, 0, height)
@@ -505,7 +498,8 @@ export default function WordChainGame({ onBack }: { onBack: () => void }) {
     if (currentIsland) {
       const progressRatio =
         currentIsland.word.length > 0 ? typedRef.current / currentIsland.word.length : 0
-      const targetLocalX = -currentIsland.width * 0.34 + progressRatio * (currentIsland.width * 0.68)
+      const targetLocalX =
+        -currentIsland.width * 0.34 + progressRatio * (currentIsland.width * 0.68)
       const lp = leapProgressRef.current
 
       let runnerX = currentSurface.ix + runnerLocalXRef.current
@@ -584,11 +578,7 @@ export default function WordChainGame({ onBack }: { onBack: () => void }) {
     ctx.font = '600 10px "JetBrains Mono Variable", monospace'
     ctx.textAlign = 'left'
     ctx.fillStyle = 'rgba(248, 250, 252, 0.86)'
-    ctx.fillText(
-      `ISLANDS ${chainCountRef.current}   ·   SANCTUARY IN ${nextSanctuary}`,
-      20,
-      26
-    )
+    ctx.fillText(`ISLANDS ${chainCountRef.current}   ·   SANCTUARY IN ${nextSanctuary}`, 20, 26)
   }, [drawIsland])
 
   useEffect(() => {
@@ -641,12 +631,28 @@ export default function WordChainGame({ onBack }: { onBack: () => void }) {
         actions.completeWord(prevIsland.word, bonus)
 
         const takeoffScreenX = (rect?.width ?? 900) * 0.34 + prevIsland.width * 0.34
-        spawnBurst(takeoffScreenX, baseDeckY + prevIsland.yOffset - 6, ['#fde047', '#34d399', '#ffffff'], 16, 120)
-        spawnPopup(takeoffScreenX, baseDeckY + prevIsland.yOffset - 56, `LEAP +${10 + bonus}`, '#fde047')
+        spawnBurst(
+          takeoffScreenX,
+          baseDeckY + prevIsland.yOffset - 6,
+          ['#fde047', '#34d399', '#ffffff'],
+          16,
+          120
+        )
+        spawnPopup(
+          takeoffScreenX,
+          baseDeckY + prevIsland.yOffset - 56,
+          `LEAP +${10 + bonus}`,
+          '#fde047'
+        )
 
         if (activeIsl.isSanctuary) {
           actions.gainLife(1, 'SKY SANCTUARY +1')
-          spawnPopup((rect?.width ?? 900) * 0.5, baseDeckY - 90, 'SKY SANCTUARY +1 SHIELD', '#fef08a')
+          spawnPopup(
+            (rect?.width ?? 900) * 0.5,
+            baseDeckY - 90,
+            'SKY SANCTUARY +1 SHIELD',
+            '#fef08a'
+          )
         }
       }
     },

@@ -38,10 +38,7 @@ export function ComputerThumb({
   if (failed || !src) {
     return (
       <span
-        className={cn(
-          'flex h-full w-full items-center justify-center',
-          className
-        )}
+        className={cn('flex h-full w-full items-center justify-center', className)}
         style={{
           background: `linear-gradient(135deg, ${preset.swatches[0]} 0%, ${preset.swatches[1]} 100%)`
         }}

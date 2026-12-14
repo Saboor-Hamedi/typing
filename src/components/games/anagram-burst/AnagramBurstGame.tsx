@@ -422,59 +422,68 @@ export default function AnagramBurstGame({ onBack }: { onBack: () => void }) {
     })
   }, [])
 
-  const triggerBroadsideBarrage = useCallback((actions: GameEngineActions) => {
-    if (barrageChargeRef.current < BARRAGE_CHARGE_MAX) return
-    const active = targetsRef.current
-    if (active.length === 0) return
+  const triggerBroadsideBarrage = useCallback(
+    (actions: GameEngineActions) => {
+      if (barrageChargeRef.current < BARRAGE_CHARGE_MAX) return
+      const active = targetsRef.current
+      if (active.length === 0) return
 
-    barrageChargeRef.current = 0
-    recoilRef.current = 1.4
-    const rect = canvasRef.current?.getBoundingClientRect()
-    const width = rect?.width ?? 860
-    const height = rect?.height ?? 480
-    const shipX = width * 0.12
-    const shipY = height * 0.64
+      barrageChargeRef.current = 0
+      recoilRef.current = 1.4
+      const rect = canvasRef.current?.getBoundingClientRect()
+      const width = rect?.width ?? 860
+      const height = rect?.height ?? 480
+      const shipX = width * 0.12
+      const shipY = height * 0.64
 
-    let totalGained = 0
-    for (const target of active) {
-      const tx = target.xRatio * width
-      const ty = target.yRatio * height
-      fxRef.current.fireBullet({
-        x: shipX + 26,
-        y: shipY - 8,
-        targetX: tx,
-        targetY: ty,
-        speed: 980,
-        color: '#facc15',
-        caliber: 1.45,
-        arcHeight: 75 + Math.random() * 55,
-        impactSparks: 10,
-        impactKind: target.kind === 'missile' ? 'spark' : 'splash'
-      })
-      fxRef.current.burst(tx, ty, ['#fb923c', '#facc15', '#e0f2fe'], {
-        kind: target.kind === 'missile' ? 'spark' : 'splash',
-        count: 16
-      })
-      fxRef.current.ring(tx, ty, '#facc15', { startRadius: 12, expandSpeed: 200 })
+      let totalGained = 0
+      for (const target of active) {
+        const tx = target.xRatio * width
+        const ty = target.yRatio * height
+        fxRef.current.fireBullet({
+          x: shipX + 26,
+          y: shipY - 8,
+          targetX: tx,
+          targetY: ty,
+          speed: 980,
+          color: '#facc15',
+          caliber: 1.45,
+          arcHeight: 75 + Math.random() * 55,
+          impactSparks: 10,
+          impactKind: target.kind === 'missile' ? 'spark' : 'splash'
+        })
+        fxRef.current.burst(tx, ty, ['#fb923c', '#facc15', '#e0f2fe'], {
+          kind: target.kind === 'missile' ? 'spark' : 'splash',
+          count: 16
+        })
+        fxRef.current.ring(tx, ty, '#facc15', { startRadius: 12, expandSpeed: 200 })
 
-      if (target.kind === 'repair') {
-        actions.gainLife(1, 'Broadside Escort · +1 Shield')
-      } else if (target.kind === 'dreadnought') {
-        actions.reportBossKill()
+        if (target.kind === 'repair') {
+          actions.gainLife(1, 'Broadside Escort · +1 Shield')
+        } else if (target.kind === 'dreadnought') {
+          actions.reportBossKill()
+        }
+        totalGained += actions.completeWord(target.text, 25)
+        sunkRef.current += 1
       }
-      totalGained += actions.completeWord(target.text, 25)
-      sunkRef.current += 1
-    }
 
-    targetsRef.current = []
-    lockedIdRef.current = null
-    fxRef.current.triggerShake(0.95, -1, 0)
-    fxRef.current.triggerHitStop(0.05)
-    fxRef.current.popup(width * 0.52, height * 0.36, `BROADSIDE BARRAGE · +${totalGained}`, '#facc15', true)
-    actions.playSfx('powerup')
-    actions.announce('Broadside Artillery Barrage — Fleet Obliterated!', 'powerup')
-    spawnVessel(actions)
-  }, [spawnVessel])
+      targetsRef.current = []
+      lockedIdRef.current = null
+      fxRef.current.triggerShake(0.95, -1, 0)
+      fxRef.current.triggerHitStop(0.05)
+      fxRef.current.popup(
+        width * 0.52,
+        height * 0.36,
+        `BROADSIDE BARRAGE · +${totalGained}`,
+        '#facc15',
+        true
+      )
+      actions.playSfx('powerup')
+      actions.announce('Broadside Artillery Barrage — Fleet Obliterated!', 'powerup')
+      spawnVessel(actions)
+    },
+    [spawnVessel]
+  )
 
   const drawFrame = useCallback(() => {
     const canvas = canvasRef.current
@@ -727,7 +736,9 @@ export default function AnagramBurstGame({ onBack }: { onBack: () => void }) {
 
       const active = targetsRef.current
       let target =
-        lockedIdRef.current !== null ? active.find((item) => item.id === lockedIdRef.current) : undefined
+        lockedIdRef.current !== null
+          ? active.find((item) => item.id === lockedIdRef.current)
+          : undefined
 
       if (!target) {
         // Prioritize urgent airborne missiles first if starting letter matches, otherwise closest vessel

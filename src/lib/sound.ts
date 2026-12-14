@@ -130,7 +130,8 @@ export function playArcadeSfx(kind: ArcadeSfx, volume = 100, combo = 1): void {
   const now = audio.currentTime
 
   if (kind === 'clear') {
-    const step = COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, Math.floor(Math.max(0, combo - 1) / 2))]
+    const step =
+      COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, Math.floor(Math.max(0, combo - 1) / 2))]
     const base = 440 * step
     triggerTone(audio, now, {
       type: 'triangle',

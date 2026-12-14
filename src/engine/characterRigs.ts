@@ -172,7 +172,16 @@ export function drawMartialArtistRig(
   drawTaperedLimb(ctx, shX + 3, shY + 3, fElbowX, fElbowY, 5.4, 4.1, giColor)
   drawTaperedLimb(ctx, fElbowX, fElbowY, fHandX, fHandY, 3.9, 2.9, skinMid)
   // Wrapped forearm bracer
-  drawTaperedLimb(ctx, (fElbowX + fHandX) * 0.5, (fElbowY + fHandY) * 0.5, fHandX, fHandY, 3.9, 3.2, primaryColor)
+  drawTaperedLimb(
+    ctx,
+    (fElbowX + fHandX) * 0.5,
+    (fElbowY + fHandY) * 0.5,
+    fHandX,
+    fHandY,
+    3.9,
+    3.2,
+    primaryColor
+  )
 
   // Katana hilt + curved steel blade
   ctx.save()
@@ -214,10 +223,7 @@ export interface KnightRigOptions {
   clock: number
 }
 
-export function drawMedievalKnightRig(
-  ctx: CanvasRenderingContext2D,
-  opts: KnightRigOptions
-): void {
+export function drawMedievalKnightRig(ctx: CanvasRenderingContext2D, opts: KnightRigOptions): void {
   const { x, floorY, lunge, hit, shieldFlash, bladeColor, bladeGlow, manaFull, clock } = opts
   const bob = Math.sin(clock * 5) * 2.2
   const advance = Math.sin(Math.min(1, lunge) * Math.PI) * 140
@@ -355,7 +361,8 @@ export function drawMedievalKnightRig(
   ctx.restore()
 
   // Armored Sword Arm + Upgradeable Claymore
-  const swing = lunge > 0.05 ? -0.95 + Math.sin(lunge * Math.PI) * 2.15 : -0.35 + Math.sin(clock * 4) * 0.06
+  const swing =
+    lunge > 0.05 ? -0.95 + Math.sin(lunge * Math.PI) * 2.15 : -0.35 + Math.sin(clock * 4) * 0.06
   ctx.save()
   ctx.translate(shX + 6, shY + 4)
   // Pauldron shoulder plate
@@ -695,8 +702,7 @@ export function drawTopDownSurvivorRig(
   ctx.translate(x, y)
 
   // Subtle tactical defensive perimeter ring
-  ctx.strokeStyle =
-    damageFlash > 0.1 ? 'rgba(239, 68, 68, 0.72)' : 'rgba(56, 189, 248, 0.24)'
+  ctx.strokeStyle = damageFlash > 0.1 ? 'rgba(239, 68, 68, 0.72)' : 'rgba(56, 189, 248, 0.24)'
   ctx.lineWidth = 1.5
   ctx.beginPath()
   ctx.arc(0, 0, 32, 0, Math.PI * 2)
@@ -832,7 +838,16 @@ export function drawTopDownZombieRig(
 
   // Articulated reaching undead arms (asymmetrical organic shamble)
   const armW = kind === 'brute' ? 4.8 : 3.4
-  drawTaperedLimb(ctx, 1, -radius * 0.72, radius + 7 + reachL, -radius * 0.42, armW, armW * 0.7, skin)
+  drawTaperedLimb(
+    ctx,
+    1,
+    -radius * 0.72,
+    radius + 7 + reachL,
+    -radius * 0.42,
+    armW,
+    armW * 0.7,
+    skin
+  )
   drawTaperedLimb(ctx, 1, radius * 0.72, radius + 7 + reachR, radius * 0.42, armW, armW * 0.7, skin)
 
   // Broad hunched shoulders & tattered jacket / riot armor

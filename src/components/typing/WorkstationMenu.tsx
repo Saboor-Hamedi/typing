@@ -189,7 +189,9 @@ export default function WorkstationMenu({
                   {activeComputer.screenLabel}
                 </span>
               </div>
-              <div className="mt-0.5 truncate text-[10.5px] text-sub">{activeComputer.subtitle}</div>
+              <div className="mt-0.5 truncate text-[10.5px] text-sub">
+                {activeComputer.subtitle}
+              </div>
               <div className="mt-1 flex items-center gap-1.5 text-[10px] text-faint">
                 <Keyboard size={11} className="shrink-0 text-accent" />
                 <span className="truncate font-medium text-sub">{activeKeyboard.name}</span>
@@ -213,9 +215,7 @@ export default function WorkstationMenu({
                 onClick={() => setTab('computers')}
                 className={cn(
                   'flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold transition-all',
-                  tab === 'computers'
-                    ? 'bg-accent text-bg shadow-sm'
-                    : 'text-sub hover:text-text'
+                  tab === 'computers' ? 'bg-accent text-bg shadow-sm' : 'text-sub hover:text-text'
                 )}
               >
                 <Monitor size={12} />
@@ -228,9 +228,7 @@ export default function WorkstationMenu({
                 onClick={() => setTab('keyboards')}
                 className={cn(
                   'flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold transition-all',
-                  tab === 'keyboards'
-                    ? 'bg-accent text-bg shadow-sm'
-                    : 'text-sub hover:text-text'
+                  tab === 'keyboards' ? 'bg-accent text-bg shadow-sm' : 'text-sub hover:text-text'
                 )}
               >
                 <Keyboard size={12} />

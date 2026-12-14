@@ -731,7 +731,16 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [enabled, restart, finish, handleBackspace, handleSpace, handleChar, syncCapsLock, syncNumLock])
+  }, [
+    enabled,
+    restart,
+    finish,
+    handleBackspace,
+    handleSpace,
+    handleChar,
+    syncCapsLock,
+    syncNumLock
+  ])
 
   useEffect(() => {
     if (status !== 'running') return

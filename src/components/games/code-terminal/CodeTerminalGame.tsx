@@ -185,7 +185,8 @@ const P1_INCIDENTS: DevCommand[] = [
   {
     track: 'docker',
     cmd: 'kubectl rollout undo deploy/api',
-    lesson: 'P1 HOTFIX: Immediately reverts the Kubernetes deployment to its previous healthy revision',
+    lesson:
+      'P1 HOTFIX: Immediately reverts the Kubernetes deployment to its previous healthy revision',
     stdout: 'deployment.apps/api rolled back · 4/4 pods ready',
     incident: true
   },
@@ -442,7 +443,9 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
         trackRef.current === 'all'
           ? P1_INCIDENTS
           : P1_INCIDENTS.filter((item) => item.track === trackRef.current)
-      next = incidentPool[Math.floor(completedCountRef.current / 5) % incidentPool.length] ?? P1_INCIDENTS[0]
+      next =
+        incidentPool[Math.floor(completedCountRef.current / 5) % incidentPool.length] ??
+        P1_INCIDENTS[0]
     } else {
       const pool =
         trackRef.current === 'all'
@@ -641,104 +644,107 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
                 key={entry.id}
                 className="rounded-lg border border-line/50 bg-bg/75 px-3 py-1.5 backdrop-blur-sm"
               >
-              <div className="flex items-center justify-between gap-4 text-text">
-                <span className="truncate">
-                  <span className="mr-2 text-accent">$</span>
-                  {entry.command}
+                <div className="flex items-center justify-between gap-4 text-text">
+                  <span className="truncate">
+                    <span className="mr-2 text-accent">$</span>
+                    {entry.command}
+                  </span>
+                  <span
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1 text-[10px]',
+                      entry.incident ? 'font-semibold text-amber-400' : 'text-accent'
+                    )}
+                  >
+                    <CheckCircle2 size={11} /> {entry.incident ? 'P1 RESOLVED' : entry.track}
+                  </span>
+                </div>
+                <div className="mt-0.5 truncate pl-4 text-[11px] text-faint">{entry.stdout}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Educational Lesson Strip + Active CLI Prompt */}
+          <div className="flex flex-col gap-2">
+            {activeItem && (
+              <div
+                className={cn(
+                  'flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-xs',
+                  activeItem.incident
+                    ? 'border-amber-400/50 bg-amber-400/10'
+                    : 'border-accent/25 bg-accent-soft/45'
+                )}
+              >
+                <span className="flex items-center gap-2 text-text">
+                  {activeItem.incident ? (
+                    <AlertTriangle size={13} className="shrink-0 text-amber-400" />
+                  ) : (
+                    <BookOpen size={13} className="shrink-0 text-accent" />
+                  )}
+                  <span>{activeItem.lesson}</span>
                 </span>
                 <span
                   className={cn(
-                    'inline-flex shrink-0 items-center gap-1 text-[10px]',
-                    entry.incident ? 'font-semibold text-amber-400' : 'text-accent'
+                    'shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em]',
+                    activeItem.incident ? 'text-amber-400' : 'text-accent'
                   )}
                 >
-                  <CheckCircle2 size={11} /> {entry.incident ? 'P1 RESOLVED' : entry.track}
+                  {activeItem.incident ? 'P1 · +1 SHIELD' : activeItem.track}
                 </span>
               </div>
-              <div className="mt-0.5 truncate pl-4 text-[11px] text-faint">{entry.stdout}</div>
-            </div>
-          ))}
-        </div>
+            )}
 
-        {/* Educational Lesson Strip + Active CLI Prompt */}
-        <div className="flex flex-col gap-2">
-          {activeItem && (
             <div
               className={cn(
-                'flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-xs',
-                activeItem.incident
-                  ? 'border-amber-400/50 bg-amber-400/10'
-                  : 'border-accent/25 bg-accent-soft/45'
+                'rounded-2xl border px-4 py-3.5 font-mono transition-colors sm:px-5 sm:py-4',
+                missFlash
+                  ? 'border-error/70 bg-error/10'
+                  : activeItem?.incident
+                    ? 'border-amber-400/60 bg-bg/85 shadow-[0_10px_28px_-14px_rgba(245,158,11,0.3)]'
+                    : 'border-line/75 bg-bg/80 shadow-[0_10px_28px_-14px_var(--c-shadow)]'
               )}
             >
-              <span className="flex items-center gap-2 text-text">
-                {activeItem.incident ? (
-                  <AlertTriangle size={13} className="shrink-0 text-amber-400" />
-                ) : (
-                  <BookOpen size={13} className="shrink-0 text-accent" />
-                )}
-                <span>{activeItem.lesson}</span>
-              </span>
-              <span
-                className={cn(
-                  'shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em]',
-                  activeItem.incident ? 'text-amber-400' : 'text-accent'
-                )}
-              >
-                {activeItem.incident ? 'P1 · +1 SHIELD' : activeItem.track}
-              </span>
-            </div>
-          )}
-
-          <div
-            className={cn(
-              'rounded-2xl border px-4 py-3.5 font-mono transition-colors sm:px-5 sm:py-4',
-              missFlash
-                ? 'border-error/70 bg-error/10'
-                : activeItem?.incident
-                  ? 'border-amber-400/60 bg-bg/85 shadow-[0_10px_28px_-14px_rgba(245,158,11,0.3)]'
-                  : 'border-line/75 bg-bg/80 shadow-[0_10px_28px_-14px_var(--c-shadow)]'
-            )}
-          >
-            <div className="flex items-center gap-3 text-base font-medium tracking-wide sm:text-xl">
-              <Terminal
-                size={17}
-                className={cn('shrink-0', activeItem?.incident ? 'text-amber-400' : 'text-accent')}
-              />
-              <div className="min-w-0 flex-1 break-all">
-                <span className={activeItem?.incident ? 'text-amber-400' : 'text-accent'}>
-                  {command.slice(0, typed)}
+              <div className="flex items-center gap-3 text-base font-medium tracking-wide sm:text-xl">
+                <Terminal
+                  size={17}
+                  className={cn(
+                    'shrink-0',
+                    activeItem?.incident ? 'text-amber-400' : 'text-accent'
+                  )}
+                />
+                <div className="min-w-0 flex-1 break-all">
+                  <span className={activeItem?.incident ? 'text-amber-400' : 'text-accent'}>
+                    {command.slice(0, typed)}
+                  </span>
+                  <span className="rounded-[2px] border-b-2 border-accent bg-accent/20 text-text">
+                    {command[typed] ?? ''}
+                  </span>
+                  <span className="text-sub/65">{command.slice(typed + 1)}</span>
+                </div>
+                <span
+                  className={cn(
+                    'tnum shrink-0 text-xs font-semibold',
+                    timeRatio < 0.25 ? 'text-error' : 'text-sub'
+                  )}
+                >
+                  {timeLeftSec.toFixed(1)}s
                 </span>
-                <span className="rounded-[2px] border-b-2 border-accent bg-accent/20 text-text">
-                  {command[typed] ?? ''}
-                </span>
-                <span className="text-sub/65">{command.slice(typed + 1)}</span>
               </div>
-              <span
-                className={cn(
-                  'tnum shrink-0 text-xs font-semibold',
-                  timeRatio < 0.25 ? 'text-error' : 'text-sub'
-                )}
-              >
-                {timeLeftSec.toFixed(1)}s
-              </span>
-            </div>
 
-            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
-              <div
-                className={cn(
-                  'h-full rounded-full transition-colors',
-                  timeRatio < 0.25
-                    ? 'bg-error'
-                    : activeItem?.incident
-                      ? 'bg-amber-400'
-                      : 'bg-accent'
-                )}
-                style={{ width: `${Math.max(0, Math.min(100, timeRatio * 100))}%` }}
-              />
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-colors',
+                    timeRatio < 0.25
+                      ? 'bg-error'
+                      : activeItem?.incident
+                        ? 'bg-amber-400'
+                        : 'bg-accent'
+                  )}
+                  style={{ width: `${Math.max(0, Math.min(100, timeRatio * 100))}%` }}
+                />
+              </div>
             </div>
           </div>
-        </div>
         </div>
       </div>
     </GameShell>

@@ -295,8 +295,7 @@ const Key = memo(function Key({
   const isSpace = def.code === 'Space'
   const isMod = !def.char && !isSpace
   const isCaps = def.code === 'CapsLock'
-  const isAccentKey =
-    def.code === 'Enter' || def.code === 'Backquote' || def.code === 'Backspace'
+  const isAccentKey = def.code === 'Enter' || def.code === 'Backquote' || def.code === 'Backspace'
   const fingerColor = def.finger ? FINGER_COLORS[def.finger] : undefined
   const rippleColor = state === 'miss' ? 'var(--c-error)' : (ledColor ?? 'var(--c-accent)')
 

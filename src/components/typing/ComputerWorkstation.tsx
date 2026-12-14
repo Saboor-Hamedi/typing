@@ -198,14 +198,7 @@ const CoiledCableBody = memo(function CoiledCableBody({
         stroke="var(--pc-cord-dark)"
         strokeWidth="1"
       />
-      <rect
-        x={topPlugX - 4}
-        y="6.5"
-        width="8"
-        height="4"
-        rx="1.5"
-        fill="var(--pc-cord-dark)"
-      />
+      <rect x={topPlugX - 4} y="6.5" width="8" height="4" rx="1.5" fill="var(--pc-cord-dark)" />
 
       {/* 3D helical spring coil loops with specular highlights */}
       {coils.map((coil, idx) => (
@@ -488,7 +481,9 @@ export default function ComputerWorkstation({
                 />
                 RUN
               </span>
-              <span className={cn('pc-tower-led-row', engine.capsLock && 'pc-chassis-label-active')}>
+              <span
+                className={cn('pc-tower-led-row', engine.capsLock && 'pc-chassis-label-active')}
+              >
                 <span
                   className="pc-led"
                   data-on={engine.capsLock}

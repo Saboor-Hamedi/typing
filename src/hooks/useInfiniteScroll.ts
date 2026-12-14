@@ -58,11 +58,7 @@ export function paginateArray<T>(
   }
 }
 
-function mergeUnique<T>(
-  current: T[],
-  incoming: T[],
-  getKey: (item: T) => string | number
-): T[] {
+function mergeUnique<T>(current: T[], incoming: T[], getKey: (item: T) => string | number): T[] {
   if (!incoming.length) return current
   const known = new Set(current.map(getKey))
   const fresh = incoming.filter((item) => !known.has(getKey(item)))

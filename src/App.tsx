@@ -189,7 +189,9 @@ export default function App() {
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         <main
           className={`relative min-h-0 min-w-0 flex-1 ${
-            zenActive ? 'm-0 rounded-none' : 'island-stage mx-2 mt-1.5 rounded-2xl sm:mx-2.5 sm:mt-2'
+            zenActive
+              ? 'm-0 rounded-none'
+              : 'island-stage mx-2 mt-1.5 rounded-2xl sm:mx-2.5 sm:mt-2'
           } ${view === 'type' || view === 'games' ? 'overflow-hidden' : 'overflow-y-auto overflow-x-hidden'}`}
         >
           <ErrorBoundary

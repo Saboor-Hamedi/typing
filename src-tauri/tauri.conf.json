@@ -33,19 +33,13 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": true,
-    "icon": [
-      "icons/icon.png",
-      "icons/icon.ico",
-      "icons/icon.icns"
-    ],
+    "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],
     "category": "Productivity",
     "shortDescription": "A fast, beautiful typing trainer"
   },
   "plugins": {
     "updater": {
-      "endpoints": [
-        "https://github.com/Saboor-Hamedi/typing/releases/latest/download/latest.json"
-      ],
+      "endpoints": ["https://github.com/Saboor-Hamedi/typing/releases/latest/download/latest.json"],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhDMEI3MEYzRkNGN0UyMEMKUldRTTR2Zjg4M0FMalBEOWVUTFkydnJPTllRb0U0UmFrOXpxNEc3SG9tY2NvbmJMOTF2WEhVdUEK"
     }
   }

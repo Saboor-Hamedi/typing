@@ -78,9 +78,7 @@ export default function HistoryView() {
             ? 'Could not load history.'
             : 'Could not load more history.'
       reportWarning(
-        phase === 'initial'
-          ? 'History could not be loaded.'
-          : 'More history could not be loaded.',
+        phase === 'initial' ? 'History could not be loaded.' : 'More history could not be loaded.',
         'history',
         message
       )

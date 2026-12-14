@@ -2084,7 +2084,9 @@
   height: 4px;
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.22);
-  transition: background-color 120ms ease, box-shadow 120ms ease;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .pc-super-dot[data-lit='true'] {
@@ -2121,7 +2123,9 @@
 .pc-super-bar {
   border-radius: 1px;
   background: rgba(148, 163, 184, 0.14);
-  transition: background-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .pc-super-bar[data-on='true'] {
@@ -2244,10 +2248,14 @@
     linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) top left / 1.5px 12px no-repeat,
     linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) top right / 12px 1.5px no-repeat,
     linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) top right / 1.5px 12px no-repeat,
-    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom left / 12px 1.5px no-repeat,
-    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom left / 1.5px 12px no-repeat,
-    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom right / 12px 1.5px no-repeat,
-    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom right / 1.5px 12px no-repeat;
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom left / 12px 1.5px
+      no-repeat,
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom left / 1.5px 12px
+      no-repeat,
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom right / 12px 1.5px
+      no-repeat,
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom right / 1.5px 12px
+      no-repeat;
   opacity: 0.48;
 }
 

@@ -111,7 +111,9 @@ export function loadUserProfile(): UserProfile {
           ? Math.max(20, Math.min(250, Math.round(parsed.goalWpm)))
           : base.goalWpm,
       coverPreset:
-        parsed.coverPreset === 'slate' || parsed.coverPreset === 'amber' ? parsed.coverPreset : 'desk',
+        parsed.coverPreset === 'slate' || parsed.coverPreset === 'amber'
+          ? parsed.coverPreset
+          : 'desk',
       customCoverUrl:
         typeof parsed.customCoverUrl === 'string' && parsed.customCoverUrl.startsWith('data:image/')
           ? parsed.customCoverUrl
@@ -145,7 +147,8 @@ export function saveUserProfile(patch: Partial<UserProfile>): UserProfile {
         ? Math.max(20, Math.min(250, Math.round(patch.goalWpm)))
         : current.goalWpm,
     coverPreset: patch.coverPreset ?? current.coverPreset,
-    customCoverUrl: patch.customCoverUrl !== undefined ? patch.customCoverUrl : current.customCoverUrl
+    customCoverUrl:
+      patch.customCoverUrl !== undefined ? patch.customCoverUrl : current.customCoverUrl
   }
   try {
     globalThis.localStorage?.setItem(PROFILE_KEY, JSON.stringify(next))

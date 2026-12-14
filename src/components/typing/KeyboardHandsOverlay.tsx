@@ -639,7 +639,15 @@ function buildHandRenderData(
       y: home.y + cfg.mcpOffsetY * rowStep + palm.dy + reachDy * (isThumb ? 0.1 : 0.14)
     }
 
-    bySlot[cfg.slot] = buildFingerGeometry(cfg, base, tip, unit, rowStep, fState.press, fState.active)
+    bySlot[cfg.slot] = buildFingerGeometry(
+      cfg,
+      base,
+      tip,
+      unit,
+      rowStep,
+      fState.press,
+      fState.active
+    )
   }
 
   const pinky = bySlot.pinky
