@@ -19,6 +19,7 @@ import { THEMES } from '../lib/themes'
 import { cn } from '../lib/utils'
 import type { View } from '../types'
 import ProfileMenu from './profile/ProfileMenu'
+import WorkstationMenu from './typing/WorkstationMenu'
 
 interface SidebarProps {
   view: View
@@ -55,10 +56,10 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
   }
 
   return (
-    <footer className="relative z-40 mx-2.5 my-2 shrink-0 select-none">
-      <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
+    <footer className="relative z-40 mx-2 my-1.5 shrink-0 select-none sm:mx-2.5 sm:my-2">
+      <div className="dock-shell">
         {/* Bottom-Left Island: Profile avatar & current rank */}
-        <div className="island-bar flex h-12 items-center gap-2 justify-self-start rounded-2xl px-1.5 pr-2.5 lg:pr-3">
+        <div className="dock-profile island-bar flex h-11 items-center gap-2 rounded-2xl px-1.5 sm:h-12 xl:pr-3">
           <ProfileMenu
             active={view === 'profile'}
             onOpenProfile={() => onChange('profile')}
@@ -69,12 +70,12 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
             onClick={() => onChange('profile')}
             data-tip="Open profile & stats"
             data-tip-align="left"
-            className="hidden flex-col items-start text-left transition-opacity hover:opacity-85 lg:flex"
+            className="hidden flex-col items-start text-left transition-opacity hover:opacity-85 xl:flex"
           >
             <span className="text-[11px] font-semibold leading-tight text-text">
               Lv.{currentLevel.level}
             </span>
-            <span className="max-w-[96px] truncate text-[9px] font-medium uppercase tracking-[0.12em] text-sub">
+            <span className="max-w-[92px] truncate text-[9px] font-medium uppercase tracking-[0.12em] text-sub">
               {currentLevel.name}
             </span>
           </button>
@@ -83,7 +84,7 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
         {/* Bottom-Center Island: Primary navigation dock */}
         <nav
           aria-label="Primary navigation"
-          className="island-bar flex h-12 items-center gap-0.5 justify-self-center rounded-2xl px-1.5 sm:gap-1"
+          className="dock-nav island-bar flex h-11 items-center justify-around gap-0.5 rounded-2xl px-1 sm:h-12 sm:justify-center sm:gap-1 sm:px-1.5"
         >
           {NAV.map((item) => {
             const active = view === item.id
@@ -95,7 +96,7 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
                 onClick={() => onChange(item.id)}
                 data-tip={item.label}
                 className={cn(
-                  'group relative flex h-9 items-center justify-center gap-1.5 rounded-xl px-2.5 transition-colors duration-150 sm:px-3',
+                  'group relative flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 transition-colors duration-150 sm:h-9 sm:flex-none sm:px-2.5 lg:px-3',
                   active
                     ? 'island-nav-active text-accent'
                     : 'text-sub hover:bg-elevated/65 hover:text-text'
@@ -103,7 +104,7 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
                 aria-current={active ? 'page' : undefined}
               >
                 <Icon size={16} strokeWidth={active ? 2.2 : 1.85} className="relative shrink-0" />
-                <span className="relative hidden text-[11px] font-semibold tracking-[0.02em] md:inline">
+                <span className="relative hidden text-[11px] font-semibold tracking-[0.02em] lg:inline">
                   {item.label}
                 </span>
                 {active && (
@@ -114,15 +115,15 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
           })}
         </nav>
 
-        {/* Bottom-Right Island: Quick utilities (Sound, Zen, Shortcuts, Theme) */}
-        <div className="island-bar flex h-12 items-center gap-1 justify-self-end rounded-2xl px-1.5">
+        {/* Bottom-Right Island: Quick utilities (Sound, Zen, Shortcuts, Theme — always visible) */}
+        <div className="dock-utils island-bar flex h-11 items-center gap-0.5 rounded-2xl px-1.5 sm:h-12 sm:gap-1">
           <button
             type="button"
             onClick={toggleSound}
             data-tip={settings.sound ? 'Mute sound (Ctrl+M)' : 'Unmute sound (Ctrl+M)'}
             aria-label={settings.sound ? 'Mute sound' : 'Unmute sound'}
             className={cn(
-              'flex h-9 w-9 items-center justify-center rounded-xl transition-colors',
+              'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors sm:h-9 sm:w-9',
               settings.sound
                 ? 'text-sub hover:bg-elevated/70 hover:text-text'
                 : 'text-faint hover:bg-elevated/70 hover:text-sub'
@@ -137,7 +138,7 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
               onClick={onToggleZen}
               data-tip="Zen mode (Ctrl+.)"
               aria-label="Toggle Zen mode"
-              className="hidden h-9 w-9 items-center justify-center rounded-xl text-sub transition-colors hover:bg-elevated/70 hover:text-text sm:flex"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sub transition-colors hover:bg-elevated/70 hover:text-text sm:h-9 sm:w-9"
             >
               <Maximize2 size={14} />
             </button>
@@ -149,13 +150,15 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
               onClick={onOpenShortcuts}
               data-tip="Shortcuts (Ctrl+?)"
               aria-label="Keyboard shortcuts"
-              className="hidden h-9 w-9 items-center justify-center rounded-xl text-sub transition-colors hover:bg-elevated/70 hover:text-text sm:flex"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sub transition-colors hover:bg-elevated/70 hover:text-text sm:h-9 sm:w-9"
             >
               <Command size={14} />
             </button>
           )}
 
-          <div className="mx-0.5 h-5 w-px bg-line/70" />
+          <div className="mx-0.5 h-5 w-px shrink-0 bg-line/70" />
+
+          <WorkstationMenu align="right" triggerVariant="dock" />
 
           <button
             type="button"
@@ -163,15 +166,15 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
             data-tip={`Theme: ${activeTheme.name}`}
             data-tip-align="right"
             aria-label={`Cycle theme (current: ${activeTheme.name})`}
-            className="group relative flex h-9 items-center gap-1.5 rounded-xl px-2 text-sub transition-colors hover:bg-elevated/70 hover:text-text"
+            className="group relative flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-1.5 text-sub transition-colors hover:bg-elevated/70 hover:text-text sm:h-9 sm:px-2"
           >
             <span
-              className="relative flex h-5 w-5 items-center justify-center rounded-full ring-1 ring-white/20 transition-transform group-hover:scale-105"
+              className="relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full ring-1 ring-white/20 transition-transform group-hover:scale-105"
               style={{ background: activeTheme.accent }}
             >
               <Palette size={11} className="text-black/75" />
             </span>
-            <span className="hidden text-[10px] font-semibold uppercase tracking-[0.08em] xl:inline">
+            <span className="hidden text-[10px] font-semibold uppercase tracking-[0.08em] 2xl:inline">
               {activeTheme.name}
             </span>
           </button>

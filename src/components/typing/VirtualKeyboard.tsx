@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardLightingMode } from '../../types'
+import type { KeyboardLightingMode, KeyboardStyle } from '../../types'
 import { cn } from '../../lib/utils'
 import ErrorBoundary from '../ErrorBoundary'
 import { useGlobalErrors } from '../../context/ErrorContext'
@@ -189,6 +189,8 @@ interface VirtualKeyboardProps {
   showHands?: boolean
   /** Render sculpted 3D mechanical keycaps for the computer workstation. */
   variant?: 'default' | 'workstation'
+  /** Hardware keyboard style preset for workstation mode. */
+  keyboardStyle?: KeyboardStyle
   /** Per-key & ambient lighting preset for workstation mode. */
   lighting?: KeyboardLightingMode
   /** When enabled, suppress red error flash feedback on mistyped keys. */
@@ -293,6 +295,8 @@ const Key = memo(function Key({
   const isSpace = def.code === 'Space'
   const isMod = !def.char && !isSpace
   const isCaps = def.code === 'CapsLock'
+  const isAccentKey =
+    def.code === 'Enter' || def.code === 'Backquote' || def.code === 'Backspace'
   const fingerColor = def.finger ? FINGER_COLORS[def.finger] : undefined
   const rippleColor = state === 'miss' ? 'var(--c-error)' : (ledColor ?? 'var(--c-accent)')
 
@@ -314,6 +318,7 @@ const Key = memo(function Key({
       }}
       data-code={def.code}
       data-mod={isMod || undefined}
+      data-accent-key={isAccentKey || undefined}
       data-caps-on={isCaps && capsActive ? 'true' : undefined}
       role={onKeyPress ? 'button' : undefined}
       tabIndex={onKeyPress ? -1 : undefined}
@@ -363,6 +368,7 @@ const VirtualKeyboard = memo(function VirtualKeyboard({
   className,
   showHands = false,
   variant = 'default',
+  keyboardStyle = 'phosphor-mech',
   lighting = 'accent',
   blindMode = false,
   onKeyPress
@@ -486,6 +492,7 @@ const VirtualKeyboard = memo(function VirtualKeyboard({
     <div
       className={cn('vk-stage', variant === 'workstation' && 'vk-stage-workstation', className)}
       data-lighting={variant === 'workstation' ? lighting : undefined}
+      data-keyboard-style={variant === 'workstation' ? keyboardStyle : undefined}
       aria-hidden={onKeyPress ? undefined : true}
     >
       <div ref={boardRef} className="vk-board" data-hands={showHands}>

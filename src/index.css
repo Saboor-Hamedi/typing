@@ -1,4 +1,4 @@
-﻿@import 'tailwindcss';
+@import 'tailwindcss';
 
 @theme {
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -364,6 +364,49 @@ body {
     inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 34%, transparent),
     0 6px 18px -10px color-mix(in srgb, var(--c-accent) 55%, transparent);
 }
+
+/* Responsive bottom floating dock — keeps Profile, Nav, Sound, Zen, Shortcuts, Theme visible at all widths */
+.dock-shell {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.dock-profile {
+  justify-self: start;
+}
+.dock-nav {
+  justify-self: center;
+  min-width: 0;
+}
+.dock-utils {
+  justify-self: end;
+}
+
+@media (max-width: 600px) {
+  .dock-shell {
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    gap: 6px;
+  }
+  .dock-nav {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+    justify-self: stretch;
+  }
+  .dock-profile {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+  }
+  .dock-utils {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+}
+
 .hairline {
   border-color: var(--c-line);
 }
@@ -559,12 +602,12 @@ body {
   .typing-test-layout .typing-progress {
     margin-bottom: 8px;
   }
-  .typing-test-layout .typing-keyboard {
-    margin-top: 10px;
-    padding-bottom: 24px;
+  .typing-test-layout > .typing-keyboard {
+    margin-top: 8px;
+    padding-bottom: 12px;
   }
   .typing-test-layout .typing-footer {
-    margin-top: 10px;
+    margin-top: 6px;
   }
 }
 

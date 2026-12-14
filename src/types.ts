@@ -6,6 +6,20 @@ export type SoundProfile = 'thock' | 'clicky' | 'typewriter' | 'soft'
 export type KeyboardLightingMode = 'accent' | 'rgb' | 'aurora' | 'ember' | 'off'
 export type CrtPhosphor = 'emerald' | 'amber' | 'ice'
 export type CrtBrightness = 'normal' | 'bright' | 'soft'
+export type ComputerStyle =
+  | 'crt-84'
+  | 'beige-95'
+  | 'studio-pro'
+  | 'cyber-deck'
+  | 'minimal-book'
+  | 'eink-folio'
+export type KeyboardStyle =
+  | 'phosphor-mech'
+  | 'retro-ibm'
+  | 'alu-low'
+  | 'tokyo-pbt'
+  | 'terminal-brass'
+  | 'transparent-ice'
 export type View =
   | 'type'
   | 'games'
@@ -38,6 +52,8 @@ export interface Settings {
   keyboardLighting: KeyboardLightingMode
   crtPhosphor: CrtPhosphor
   crtBrightness: CrtBrightness
+  computerStyle: ComputerStyle
+  keyboardStyle: KeyboardStyle
 }
 
 export interface TestSample {
@@ -167,7 +183,9 @@ export const DEFAULT_SETTINGS: Settings = {
   showHands: true,
   keyboardLighting: 'accent',
   crtPhosphor: 'emerald',
-  crtBrightness: 'normal'
+  crtBrightness: 'normal',
+  computerStyle: 'crt-84',
+  keyboardStyle: 'phosphor-mech'
 }
 
 export const TIME_LIMITS = [15, 30, 60, 120]

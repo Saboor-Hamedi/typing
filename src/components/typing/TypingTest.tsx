@@ -36,6 +36,7 @@ import LevelArt from '../levels/LevelArt'
 import CaretPreview from './CaretPreview'
 import ComputerWorkstation from './ComputerWorkstation'
 import VirtualKeyboard from './VirtualKeyboard'
+import WorkstationMenu from './WorkstationMenu'
 import WordStream from './WordStream'
 import ResultsPanel from './ResultsPanel'
 
@@ -286,6 +287,7 @@ export default function TypingTest({
   const [volumeOpen, setVolumeOpen] = useState(false)
   const [caretOpen, setCaretOpen] = useState(false)
   const [lightingOpen, setLightingOpen] = useState(false)
+  const [hardwareOpen, setHardwareOpen] = useState(false)
   const showHands = settings.showHands
   const [levelOutcome, setLevelOutcome] = useState<{ passed: boolean } | null>(null)
   const [lessonOutcome, setLessonOutcome] = useState<{ passed: boolean } | null>(null)
@@ -316,6 +318,7 @@ export default function TypingTest({
       setVolumeOpen(false)
       setCaretOpen(false)
       setLightingOpen(false)
+      setHardwareOpen(false)
     }
   }, [zen])
 
@@ -644,6 +647,14 @@ export default function TypingTest({
               showPromptBar={!showModeRibbon}
               lighting={settings.keyboardLighting}
               blindMode={settings.blindMode}
+              computerStyle={settings.computerStyle}
+              keyboardStyle={settings.keyboardStyle}
+              onOpenHardwarePicker={() => {
+                setCaretOpen(false)
+                setVolumeOpen(false)
+                setLightingOpen(false)
+                setHardwareOpen(true)
+              }}
               screenContent={
                 <div
                   className="typing-canvas cursor-text"
@@ -660,6 +671,7 @@ export default function TypingTest({
                 <div className={cn('typing-keyboard', showHands && 'pb-2')}>
                   <VirtualKeyboard
                     variant="workstation"
+                    keyboardStyle={settings.keyboardStyle}
                     lighting={settings.keyboardLighting}
                     blindMode={settings.blindMode}
                     expectedChar={engine.expectedChar ?? undefined}
@@ -710,7 +722,7 @@ export default function TypingTest({
                 </kbd>{' '}
                 blind
               </span>
-              <div className="flex items-center gap-1">
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
                 <div ref={caretRef} className="relative">
                   <button
                     className={cn(
@@ -726,6 +738,7 @@ export default function TypingTest({
                     onClick={() => {
                       setVolumeOpen(false)
                       setLightingOpen(false)
+                      setHardwareOpen(false)
                       setCaretOpen((open) => !open)
                     }}
                   >
@@ -804,6 +817,7 @@ export default function TypingTest({
                     onClick={() => {
                       setCaretOpen(false)
                       setLightingOpen(false)
+                      setHardwareOpen(false)
                       const nextOpen = !volumeOpen
                       setVolumeOpen(nextOpen)
                       if (nextOpen) {
@@ -929,6 +943,7 @@ export default function TypingTest({
                     onClick={() => {
                       setCaretOpen(false)
                       setVolumeOpen(false)
+                      setHardwareOpen(false)
                       setLightingOpen((open) => !open)
                     }}
                   >
@@ -1025,6 +1040,20 @@ export default function TypingTest({
                 >
                   {settings.blindMode ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
+                <WorkstationMenu
+                  align="right"
+                  triggerVariant="toolbar"
+                  externalOpen={hardwareOpen}
+                  onExternalOpenChange={(next) => {
+                    if (next) {
+                      setCaretOpen(false)
+                      setVolumeOpen(false)
+                      setLightingOpen(false)
+                    }
+                    setHardwareOpen(next)
+                  }}
+                  onSelectComplete={focusTyping}
+                />
               </div>
             </div>
           )}

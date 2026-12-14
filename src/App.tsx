@@ -189,8 +189,8 @@ export default function App() {
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         <main
           className={`relative min-h-0 min-w-0 flex-1 ${
-            zenActive ? 'm-0 rounded-none' : 'island-stage mx-2.5 mt-2 rounded-2xl'
-          } ${view === 'type' || view === 'games' ? 'overflow-hidden' : 'overflow-y-auto'}`}
+            zenActive ? 'm-0 rounded-none' : 'island-stage mx-2 mt-1.5 rounded-2xl sm:mx-2.5 sm:mt-2'
+          } ${view === 'games' ? 'overflow-hidden' : 'overflow-y-auto overflow-x-hidden'}`}
         >
           <ErrorBoundary
             key={view}
@@ -205,7 +205,7 @@ export default function App() {
                   : view === 'games'
                     ? 'p-2.5 sm:p-3.5'
                     : view === 'type'
-                      ? 'px-3 py-1.5 sm:px-5 sm:py-2 lg:px-7 lg:py-2'
+                      ? 'px-2.5 py-1.5 sm:px-5 sm:py-2 lg:px-7 lg:py-2'
                       : 'px-4 py-5 sm:px-6 sm:py-6 lg:px-9 lg:py-7'
               }`}
             >

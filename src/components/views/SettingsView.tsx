@@ -14,8 +14,10 @@ import {
   type LibraryCounts
 } from '../../lib/api'
 import { SOUND_PROFILES, playClick } from '../../lib/sound'
+import { COMPUTER_PRESETS, KEYBOARD_PRESETS } from '../../lib/workstation'
 import { cn } from '../../lib/utils'
 import CaretPreview from '../typing/CaretPreview'
+import { ComputerThumb, KeyboardPreviewArt } from '../typing/workstationMedia'
 import DataManagerTab from '../settings/DataManagerTab'
 import type { Difficulty } from '../../types'
 
@@ -224,6 +226,103 @@ export default function SettingsView() {
         </div>
       ) : (
         <div className="mt-7 grid gap-4 lg:grid-cols-2">
+          <Section
+            title="Workstation & keyboard"
+            subtitle="Choose your desk computer and keyboard — saved automatically to settings.json."
+          >
+            <div>
+              <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-faint">
+                <span>Computer models</span>
+                <span className="text-accent">
+                  {COMPUTER_PRESETS.find((c) => c.id === settings.computerStyle)?.name ??
+                    'TZ-84 Studio'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {COMPUTER_PRESETS.map((preset) => {
+                  const active = settings.computerStyle === preset.id
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() =>
+                        update({
+                          computerStyle: preset.id,
+                          keyboardStyle: preset.defaultKeyboard
+                        })
+                      }
+                      className={cn(
+                        'group relative overflow-hidden rounded-xl border text-left transition-all',
+                        active
+                          ? 'border-accent ring-1 ring-accent'
+                          : 'border-line/60 hover:border-accent/60'
+                      )}
+                    >
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-bg">
+                        <ComputerThumb
+                          styleId={preset.id}
+                          imgClassName="transition-transform duration-300 group-hover:scale-105"
+                        />
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
+                        <div className="absolute inset-x-2 bottom-1.5 flex items-end justify-between gap-1">
+                          <span className="truncate text-[10.5px] font-semibold text-white">
+                            {preset.name}
+                          </span>
+                          {active && (
+                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent text-bg">
+                              <Check size={9} strokeWidth={3} />
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="mt-1">
+              <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-faint">
+                <span>Keyboard decks</span>
+                <span className="text-accent">
+                  {KEYBOARD_PRESETS.find((k) => k.id === settings.keyboardStyle)?.name ??
+                    'Phosphor 65'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {KEYBOARD_PRESETS.map((kb) => {
+                  const active = settings.keyboardStyle === kb.id
+                  return (
+                    <button
+                      key={kb.id}
+                      type="button"
+                      onClick={() => update({ keyboardStyle: kb.id })}
+                      className={cn(
+                        'relative flex flex-col overflow-hidden rounded-xl border p-1.5 text-left transition-all',
+                        active
+                          ? 'border-accent bg-accent-soft/70 ring-1 ring-accent'
+                          : 'border-line/60 bg-elevated/25 hover:border-accent/55 hover:bg-elevated/45'
+                      )}
+                    >
+                      <div className="relative w-full">
+                        <KeyboardPreviewArt styleId={kb.id} />
+                        {active && (
+                          <span className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-bg">
+                            <Check size={9} strokeWidth={3} />
+                          </span>
+                        )}
+                      </div>
+                      <span className="mt-1.5 truncate px-0.5 text-[10.5px] font-semibold text-text">
+                        {kb.name}
+                      </span>
+                      <span className="truncate px-0.5 text-[9px] text-sub">{kb.tag}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </Section>
+
           <Section title="Theme" subtitle="A palette for every mood.">
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {THEMES.map((theme) => {

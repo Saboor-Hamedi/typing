@@ -1459,21 +1459,719 @@
   stroke: var(--pc-crt-phosphor-bright);
 }
 
-/* ── Responsive & Accessibility ───────────────────────────────────────────── */
+/* ── Smooth Theme & Hardware Switching Transitions ───────────────────────── */
 
-@media (max-height: 860px) {
-  .pc-workstation {
-    padding: 0;
-  }
+.pc-crt-outer-shell,
+.pc-crt-recess,
+.pc-crt-glass,
+.pc-tower-unit,
+.pc-keyboard-chassis,
+.pc-beige-plinth,
+.pc-studio-stand,
+.pc-laptop-hinge {
+  transition:
+    background 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease,
+    border-radius 240ms ease,
+    box-shadow 240ms ease,
+    padding 200ms ease,
+    color 200ms ease;
+}
+
+.pc-crt-model-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--pc-chassis-ink);
+  white-space: nowrap;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.pc-crt-model-btn:hover {
+  color: var(--pc-chassis-ink-hi);
+  background: rgba(128, 138, 155, 0.14);
+  border-color: var(--pc-shell-edge);
+}
+
+.pc-modern-wordmark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: clamp(11px, 1.5vh, 14px);
+  font-weight: 700;
+  letter-spacing: 0.38em;
+  text-indent: 0.38em;
+  color: var(--pc-crt-phosphor);
+  opacity: 0.92;
+}
+
+/* ── Computer 2: Classic 95 Beige Desktop & Molded CRT ───────────────────── */
+
+.pc-workstation[data-computer='beige-95'] {
+  --pc-shell-hi: #ede7d8;
+  --pc-shell-mid: #ded6c3;
+  --pc-shell-lo: #c9bfa9;
+  --pc-shell-edge: #b1a58d;
+  --pc-shell-deep: #8c816c;
+  --pc-recess-top: #a79c86;
+  --pc-recess-bot: #d8d0bc;
+  --pc-chassis-ink: rgba(56, 48, 36, 0.8);
+  --pc-chassis-ink-hi: rgba(24, 20, 14, 0.96);
+  --pc-cord-light: #cfc6b2;
+  --pc-cord-dark: #7d7360;
+  --pc-aviator-metal: #bab09c;
+}
+
+.pc-workstation[data-computer='beige-95'] .pc-crt-outer-shell {
+  padding: 12px 14px 0 14px;
+  border-radius: 14px 14px 6px 6px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    inset 2px 0 0 rgba(255, 255, 255, 0.42),
+    inset -2px 0 0 rgba(0, 0, 0, 0.12),
+    0 18px 34px -16px rgba(0, 0, 0, 0.42);
+}
+
+.pc-workstation[data-computer='beige-95'] .pc-crt-outer-shell::before {
+  opacity: 0.25;
+}
+
+.pc-workstation[data-computer='beige-95'] .pc-crt-controls {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+.pc-vintage-stripes {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pc-vintage-stripes i {
+  display: block;
+  width: 3px;
+  height: 10px;
+  border-radius: 1px;
+  transform: skewX(-14deg);
+}
+
+.pc-vintage-stripes i:nth-child(1) {
+  background: #e11d48;
+}
+.pc-vintage-stripes i:nth-child(2) {
+  background: #16a34a;
+}
+.pc-vintage-stripes i:nth-child(3) {
+  background: #2563eb;
+}
+
+.pc-beige-plinth {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 96%;
+  margin-top: 3px;
+  padding: 5px 14px;
+  border-radius: 5px 5px 7px 7px;
+  background: linear-gradient(180deg, #e5decb 0%, #d4cab4 62%, #bfb49d 100%);
+  border: 1px solid #ada189;
+  border-bottom: 4px solid #8a7f6a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 10px 20px -10px rgba(0, 0, 0, 0.45);
+}
+
+.pc-beige-plinth-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pc-beige-badge {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #3f382b;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(120, 110, 90, 0.35);
+}
+
+.pc-beige-leds {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pc-beige-floppy-35 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: #cbc1ab;
+  border: 1px solid #a89d86;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.pc-beige-floppy-slit {
+  display: block;
+  width: 72px;
+  height: 4px;
+  border-radius: 1px;
+  background: #23201b;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.pc-beige-eject {
+  display: block;
+  width: 10px;
+  height: 5px;
+  border-radius: 1px;
+  background: #ebe4d4;
+  border: 1px solid #9e937d;
+}
+
+.pc-beige-vents {
+  display: flex;
+  gap: 3px;
+}
+
+.pc-beige-vents span {
+  width: 2px;
+  height: 11px;
+  border-radius: 1px;
+  background: rgba(68, 58, 44, 0.42);
+}
+
+/* ── Computer 3: Studio Pro Machined Aluminum OLED Display ───────────────── */
+
+.pc-workstation[data-computer='studio-pro'] {
+  --pc-shell-hi: #3a404d;
+  --pc-shell-mid: #282d37;
+  --pc-shell-lo: #1b1f27;
+  --pc-shell-edge: #4e5668;
+  --pc-shell-deep: #11141a;
+  --pc-recess-top: #07080b;
+  --pc-recess-bot: #0b0d12;
+  --pc-chassis-ink: rgba(215, 224, 240, 0.68);
+  --pc-chassis-ink-hi: rgba(248, 250, 255, 0.96);
+  --pc-cord-light: #64748b;
+  --pc-cord-dark: #1e2430;
+  --pc-aviator-metal: #cbd5e1;
+  --pc-crt-bg-hi: #141822;
+  --pc-crt-bg-mid: #0c0f16;
+  --pc-crt-bg-lo: #080a0f;
+}
+
+[data-theme='white'] .pc-workstation[data-computer='studio-pro'],
+[data-theme='parchment'] .pc-workstation[data-computer='studio-pro'] {
+  --pc-shell-hi: #f2f5fa;
+  --pc-shell-mid: #dfe5ef;
+  --pc-shell-lo: #c9d1df;
+  --pc-shell-edge: #b4bece;
+  --pc-shell-deep: #94a0b4;
+  --pc-chassis-ink: rgba(45, 55, 72, 0.72);
+  --pc-chassis-ink-hi: rgba(15, 23, 42, 0.95);
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-outer-shell {
+  padding: 5px 5px 0 5px;
+  border-radius: 14px 14px 12px 12px;
+  border-bottom-width: 3px;
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-recess {
+  padding: 4px;
+  border-radius: 10px;
+  background: #06070a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-glass {
+  border-radius: 7px;
+  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 0 28px rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-controls {
+  height: 24px;
+  border-top-color: transparent;
+}
+
+.pc-studio-stand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.pc-studio-neck {
+  width: 66px;
+  height: 12px;
+  background: linear-gradient(90deg, var(--pc-shell-lo) 0%, var(--pc-shell-hi) 48%, var(--pc-shell-lo) 100%);
+  border-inline: 1px solid var(--pc-shell-edge);
+  clip-path: polygon(12% 0%, 88% 0%, 100% 100%, 0% 100%);
+}
+
+.pc-studio-foot {
+  width: 168px;
+  height: 5px;
+  border-radius: 3px 3px 5px 5px;
+  background: linear-gradient(180deg, var(--pc-shell-hi) 0%, var(--pc-shell-deep) 100%);
+  border: 1px solid var(--pc-shell-edge);
+  box-shadow: 0 6px 14px -4px rgba(0, 0, 0, 0.45);
+}
+
+/* ── Computer 4: CyberDeck Mk.IV Armored Field Terminal ──────────────────── */
+
+.pc-workstation[data-computer='cyber-deck'] {
+  --pc-shell-hi: #2b303a;
+  --pc-shell-mid: #1c2028;
+  --pc-shell-lo: #12151b;
+  --pc-shell-edge: #464e5f;
+  --pc-shell-deep: #090b0f;
+  --pc-recess-top: #090b10;
+  --pc-recess-bot: #1a1f28;
+  --pc-chassis-ink: rgba(235, 200, 128, 0.72);
+  --pc-chassis-ink-hi: rgba(255, 232, 175, 0.96);
+  --pc-cord-light: #474d5c;
+  --pc-cord-dark: #14171f;
+  --pc-aviator-metal: #d97706;
+}
+
+.pc-workstation[data-computer='cyber-deck'] .pc-crt-outer-shell {
+  padding: 12px 16px 0 16px;
+  border-radius: 6px;
+  border-width: 1.5px;
+  border-bottom-width: 6px;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 3px,
+      transparent 3px,
+      transparent 9px
+    ),
+    linear-gradient(180deg, var(--pc-shell-hi) 0%, var(--pc-shell-mid) 55%, var(--pc-shell-lo) 100%);
+}
+
+.pc-workstation[data-computer='cyber-deck'] .pc-crt-recess {
+  border-radius: 4px;
+  border-color: rgba(var(--pc-crt-phosphor-rgb), 0.25);
+}
+
+.pc-workstation[data-computer='cyber-deck'] .pc-crt-glass {
+  border-radius: 4px;
+}
+
+.pc-deck-bolt {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #8a94a6 0%, #3a404d 70%, #191d24 100%);
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.pc-deck-bolt-tl {
+  top: 5px;
+  left: 5px;
+}
+.pc-deck-bolt-tr {
+  top: 5px;
+  right: 5px;
+}
+.pc-deck-bolt-bl {
+  bottom: 7px;
+  left: 5px;
+}
+.pc-deck-bolt-br {
+  bottom: 7px;
+  right: 5px;
+}
+
+.pc-deck-reticle {
+  pointer-events: none;
+  position: absolute;
+  inset: 7px;
+  z-index: 5;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) top left / 10px 1.5px no-repeat,
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) top left / 1.5px 10px no-repeat,
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) top right / 10px 1.5px no-repeat,
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) top right / 1.5px 10px no-repeat,
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom left / 10px 1.5px no-repeat,
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom left / 1.5px 10px no-repeat,
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom right / 10px 1.5px no-repeat,
+    linear-gradient(var(--pc-crt-phosphor), var(--pc-crt-phosphor)) bottom right / 1.5px 10px no-repeat;
+  opacity: 0.42;
+}
+
+/* ── Computer 5: AeroBook Pro Unibody Laptop Clamshell ───────────────────── */
+
+.pc-workstation[data-computer='minimal-book'] {
+  --pc-shell-hi: #343944;
+  --pc-shell-mid: #232730;
+  --pc-shell-lo: #161920;
+  --pc-shell-edge: #4a5162;
+  --pc-shell-deep: #0e1016;
+  --pc-crt-bg-hi: #111622;
+  --pc-crt-bg-mid: #0a0e17;
+  --pc-crt-bg-lo: #06080e;
+}
+
+[data-theme='white'] .pc-workstation[data-computer='minimal-book'],
+[data-theme='parchment'] .pc-workstation[data-computer='minimal-book'] {
+  --pc-shell-hi: #eceff5;
+  --pc-shell-mid: #dadfe9;
+  --pc-shell-lo: #c4cbd8;
+  --pc-shell-edge: #adb6c7;
+  --pc-shell-deep: #8b95a8;
+  --pc-chassis-ink: rgba(45, 55, 72, 0.72);
+  --pc-chassis-ink-hi: rgba(15, 23, 42, 0.95);
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-outer-shell {
+  padding: 10px 8px 0 8px;
+  border-radius: 16px 16px 4px 4px;
+  border-bottom-width: 2px;
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-recess {
+  padding: 3px;
+  border-radius: 9px;
+  background: #06080d;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-glass {
+  border-radius: 7px;
+  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.42);
+}
+
+.pc-laptop-cam-row {
+  position: absolute;
+  top: 3.5px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 6;
+}
+
+.pc-laptop-cam-dot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #38bdf8 0%, #111827 65%, #000 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.pc-laptop-hinge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96%;
+  height: 9px;
+  margin-block: -1px;
+  z-index: 3;
+}
+
+.pc-laptop-hinge-bar {
+  width: 72%;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    var(--pc-shell-deep) 0%,
+    var(--pc-shell-hi) 42%,
+    var(--pc-shell-mid) 68%,
+    var(--pc-shell-deep) 100%
+  );
+  border: 1px solid var(--pc-shell-edge);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.38);
+}
+
+/* ── Computer 6: PaperSlate Warm E-Ink Writer Deck ───────────────────────── */
+
+.pc-workstation[data-computer='eink-folio'] {
+  --pc-shell-hi: #565047;
+  --pc-shell-mid: #433e37;
+  --pc-shell-lo: #322e29;
+  --pc-shell-edge: #6b6358;
+  --pc-shell-deep: #221f1b;
+  --pc-recess-top: #c8c0b1;
+  --pc-recess-bot: #ded7c9;
+  --pc-chassis-ink: rgba(242, 235, 224, 0.78);
+  --pc-chassis-ink-hi: rgba(255, 250, 242, 0.96);
+  --pc-cord-light: #9e9484;
+  --pc-cord-dark: #4f483f;
+  --pc-aviator-metal: #d97742;
+
+  /* True warm paper E-Ink display tokens */
+  --pc-crt-bg-hi: #f8f4ea;
+  --pc-crt-bg-mid: #f2ece0;
+  --pc-crt-bg-lo: #eae2d3;
+  --pc-crt-phosphor: #b84a27;
+  --pc-crt-phosphor-rgb: 184, 74, 39;
+  --pc-crt-phosphor-bright: #1c1915;
+}
+
+[data-theme='white'] .pc-workstation[data-computer='eink-folio'],
+[data-theme='parchment'] .pc-workstation[data-computer='eink-folio'] {
+  --pc-shell-hi: #e5ddd0;
+  --pc-shell-mid: #d6ccbc;
+  --pc-shell-lo: #c3b7a4;
+  --pc-shell-edge: #aea28e;
+  --pc-shell-deep: #8d826f;
+  --pc-chassis-ink: rgba(60, 52, 42, 0.8);
+  --pc-chassis-ink-hi: rgba(28, 24, 18, 0.95);
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-outer-shell {
+  padding: 10px 12px 0 12px;
+  border-radius: 16px 16px 12px 12px;
+  border-bottom-width: 4px;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-outer-shell::before {
+  opacity: 0;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-recess {
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(60, 52, 42, 0.25);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.16);
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass {
+  border-radius: 7px;
+  border: 1px solid rgba(110, 98, 82, 0.35);
+  background: linear-gradient(180deg, #faf6ed 0%, #f2ecdf 100%);
+  box-shadow: inset 0 0 18px rgba(120, 102, 76, 0.12);
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-status-pill,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-clock,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-subtitle,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-prompt-row,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-footer {
+  color: #5b5348;
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-footer {
+  border-top-color: rgba(90, 80, 66, 0.22);
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-stats strong {
+  color: #1c1915;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-caps-pill {
+  border-color: rgba(90, 80, 66, 0.28);
+  background: rgba(90, 80, 66, 0.06);
+  color: #6b6154;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-caps-pill[data-on='true'] {
+  border-color: #b84a27;
+  background: rgba(184, 74, 39, 0.12);
+  color: #8f3418;
+  text-shadow: none;
+  box-shadow: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-cmdbar {
+  border-color: rgba(90, 80, 66, 0.22);
+  background: rgba(90, 80, 66, 0.05);
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-cmd-prefix {
+  color: #b84a27;
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-cmd-btn {
+  color: #62584c;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-cmd-btn:hover {
+  color: #1c1915;
+  background: rgba(90, 80, 66, 0.1);
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-cmd-btn[data-active='true'] {
+  color: #faf6ed;
+  background: #2b2620;
+  border-color: #2b2620;
+  box-shadow: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .char {
+  color: #93897b;
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .word[data-active='true'] .char {
+  color: #4f483e;
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .char.correct,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .word[data-active='true'] .char.correct {
+  color: #191612;
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .char.incorrect,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .word[data-active='true'] .char.incorrect,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .word[data-done='true'] .char.incorrect {
+  color: #c2362b;
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .caret {
+  background: #b84a27;
+  box-shadow: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-progress-track {
+  border-color: rgba(90, 80, 66, 0.3);
+  background: rgba(90, 80, 66, 0.08);
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-progress-fill {
+  background: #b84a27;
+  box-shadow: none;
+}
+
+/* ── Keyboard Chassis Designs (6 Independent Hardware Keyboards) ─────────── */
+
+/* Keyboard 2: Model M Beige (Vintage Buckling-Spring Stepped Chassis) */
+.pc-keyboard-chassis[data-keyboard='retro-ibm'] {
+  background: linear-gradient(180deg, #ece5d5 0%, #dcd3bf 58%, #c7bda7 100%);
+  border-color: #b1a58d;
+  border-bottom: 10px solid #8f846e;
+  border-radius: 9px 9px 10px 10px;
+  padding: 7px 7px 6px 7px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 18px 30px -12px rgba(0, 0, 0, 0.42);
+}
+
+.pc-keyboard-chassis[data-keyboard='retro-ibm'] .vk-hand-outline {
+  stroke: rgba(34, 28, 22, 0.82);
+}
+.pc-keyboard-chassis[data-keyboard='retro-ibm'] .vk-hand-crease,
+.pc-keyboard-chassis[data-keyboard='retro-ibm'] .vk-hand-crease-soft,
+.pc-keyboard-chassis[data-keyboard='retro-ibm'] .vk-hand-tick {
+  stroke: rgba(58, 48, 38, 0.46);
+}
+.pc-keyboard-chassis[data-keyboard='retro-ibm'] .vk-hand-nail,
+.pc-keyboard-chassis[data-keyboard='retro-ibm'] .vk-hand-nail-rim {
+  stroke: rgba(34, 28, 22, 0.65);
+}
+
+/* Keyboard 3: Chiclet Studio (Ultra-Slim CNC Brushed Aluminum) */
+.pc-keyboard-chassis[data-keyboard='alu-low'] {
+  background: linear-gradient(180deg, #323742 0%, #242832 62%, #191c24 100%);
+  border-color: #4b5263;
+  border-bottom: 4px solid #101319;
+  border-radius: 11px;
+  padding: 6px;
+}
+
+[data-theme='white'] .pc-keyboard-chassis[data-keyboard='alu-low'],
+[data-theme='parchment'] .pc-keyboard-chassis[data-keyboard='alu-low'] {
+  background: linear-gradient(180deg, #eef2f7 0%, #dde3ed 60%, #cad2df 100%);
+  border-color: #b4bece;
+  border-bottom: 4px solid #96a2b5;
+}
+
+[data-theme='white'] .pc-keyboard-chassis[data-keyboard='alu-low'] .vk-hand-outline,
+[data-theme='parchment'] .pc-keyboard-chassis[data-keyboard='alu-low'] .vk-hand-outline {
+  stroke: rgba(24, 32, 46, 0.78);
+}
+
+/* Keyboard 4: Sakura Midnight PBT (Deep Navy CNC) */
+.pc-keyboard-chassis[data-keyboard='tokyo-pbt'] {
+  background: linear-gradient(180deg, #1d2638 0%, #141a28 58%, #0e131e 100%);
+  border-color: #323f5c;
+  border-bottom: 9px solid #090d15;
+}
+
+/* Keyboard 5: Obsidian Brass (Matte Jet Black CNC + Brushed Gold Accent) */
+.pc-keyboard-chassis[data-keyboard='terminal-brass'] {
+  background: linear-gradient(180deg, #1a1b20 0%, #111216 60%, #0a0b0e 100%);
+  border-color: rgba(212, 168, 72, 0.45);
+  border-bottom: 9px solid #6b501a;
+  box-shadow:
+    inset 0 1px 0 rgba(245, 208, 122, 0.35),
+    0 22px 34px -12px rgba(0, 0, 0, 0.65);
+}
+
+.pc-keyboard-chassis[data-keyboard='terminal-brass'] .pc-kb-underglow-bar {
+  background: linear-gradient(90deg, transparent 0%, #d4a848 20%, #f5d07a 50%, #d4a848 80%, transparent 100%);
+}
+
+/* Keyboard 6: Frosted Crystal (Smoked Polycarbonate Translucent Acrylic) */
+.pc-keyboard-chassis[data-keyboard='transparent-ice'] {
+  background: linear-gradient(
+    180deg,
+    rgba(36, 50, 72, 0.78) 0%,
+    rgba(20, 30, 46, 0.84) 60%,
+    rgba(13, 20, 32, 0.9) 100%
+  );
+  border: 1px solid rgba(186, 230, 253, 0.32);
+  border-bottom: 8px solid rgba(56, 189, 248, 0.35);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.32),
+    0 20px 34px -12px rgba(0, 0, 0, 0.55),
+    0 0 24px -8px color-mix(in srgb, var(--pc-led-b) 42%, transparent);
+}
+
+/* ── Comprehensive Responsive Scaling (Height + Width) ───────────────────── */
+
+@media (max-height: 900px) {
   .pc-crt-outer-shell {
     padding: 8px 10px 0 10px;
   }
   .pc-crt-recess {
-    padding: 6px 7px;
+    padding: 5px 6px;
   }
   .pc-crt-glass {
-    min-height: 175px;
-    padding: 8px 16px 8px 16px;
+    min-height: 170px;
+    padding: 9px 16px;
   }
   .pc-crt-wordmark {
     height: 16px;
@@ -1491,9 +2189,9 @@
     font-size: 8.5px;
   }
   .pc-crt-glass .typing-window {
-    font-size: clamp(1.05rem, 1.6vw, 1.34rem);
-    line-height: 1.55;
-    height: calc(1.55em * 3);
+    font-size: clamp(1.05rem, 1.65vw, 1.38rem);
+    line-height: 1.54;
+    height: calc(1.54em * 3);
   }
   .pc-crt-footer {
     margin-top: 4px;
@@ -1502,50 +2200,134 @@
   .pc-crt-controls {
     height: 23px;
   }
-  .pc-crt-riser {
-    height: 5px;
-  }
-  .pc-cpu-faceplate {
-    padding: 5px 11px 6px 11px;
-  }
   .pc-cord-bridge {
-    height: 13px;
+    height: 14px;
   }
   .pc-keyboard-chassis {
     padding: 5px;
     border-bottom-width: 6px;
   }
-  .pc-keyboard-chassis .typing-keyboard {
-    margin-top: 0;
+}
+
+@media (max-height: 760px) {
+  .pc-crt-glass {
+    min-height: 145px;
+    padding: 7px 14px;
+  }
+  .pc-crt-wordmark,
+  .pc-modern-wordmark {
+    display: none;
+  }
+  .pc-crt-banner {
+    margin-bottom: 2px;
+  }
+  .pc-crt-glass .typing-window {
+    font-size: clamp(0.98rem, 1.5vw, 1.24rem);
+    line-height: 1.48;
+    height: calc(1.48em * 3);
+  }
+  .pc-crt-prompt-row {
+    display: none;
+  }
+  .pc-crt-controls {
+    height: 21px;
+  }
+  .pc-beige-plinth {
+    padding: 3px 10px;
+  }
+  .pc-studio-neck {
+    height: 8px;
+  }
+  .pc-cord-bridge {
+    height: 11px;
+  }
+  .pc-keyboard-chassis {
+    padding: 4px;
+    border-bottom-width: 5px;
   }
 }
 
-@media (max-width: 720px) {
+@media (max-height: 640px) {
+  .pc-crt-glass {
+    min-height: 120px;
+    padding: 6px 12px;
+  }
+  .pc-crt-topbar {
+    margin-bottom: 0;
+  }
+  .pc-crt-glass .typing-window {
+    font-size: clamp(0.92rem, 1.4vw, 1.12rem);
+    line-height: 1.42;
+    height: calc(1.42em * 3);
+  }
+  .pc-cord-bridge {
+    height: 8px;
+  }
+  .pc-beige-plinth,
+  .pc-studio-stand {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
   .pc-tower-unit {
     display: none;
   }
   .pc-top-deck {
     gap: 0;
   }
+  .pc-crt-glass {
+    padding: 8px 12px;
+  }
+  .pc-crt-cmd-prefix {
+    display: none;
+  }
+  .pc-crt-cmdbar {
+    gap: 3px;
+    padding: 2px 5px;
+  }
+  .pc-crt-cmd-btn {
+    padding: 1px 4px;
+    font-size: 8.5px;
+  }
+  .pc-beige-floppy-slit {
+    width: 44px;
+  }
 }
 
-@media (max-width: 640px) {
-  .pc-workstation {
-    padding: 0;
-  }
+@media (max-width: 560px) {
   .pc-crt-outer-shell {
-    padding: 7px 7px 0 7px;
+    padding: 6px 6px 0 6px;
   }
   .pc-crt-recess {
-    padding: 5px 6px;
+    padding: 4px;
+  }
+  .pc-crt-glass {
+    padding: 7px 10px;
+    min-height: 145px;
+  }
+  .pc-crt-glass .typing-window {
+    font-size: clamp(0.9rem, 3.6vw, 1.1rem);
+    line-height: 1.46;
+    height: calc(1.46em * 3);
+  }
+  .pc-crt-stats {
+    gap: 5px;
+    font-size: 9px;
+  }
+  .pc-crt-model-btn {
+    letter-spacing: 0.12em;
+    font-size: 7.5px;
   }
   .pc-cord-bridge {
-    height: 12px;
+    height: 10px;
   }
   .pc-keyboard-chassis {
-    padding: 5px;
-    border-bottom-width: 5px;
-    transform: none;
+    padding: 4px;
+    border-bottom-width: 4px;
+  }
+  .pc-beige-vents {
+    display: none;
   }
 }
 

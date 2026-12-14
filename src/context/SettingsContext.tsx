@@ -13,6 +13,7 @@ import { DEFAULT_SETTINGS, type CrtBrightness, type CrtPhosphor, type Settings }
 import { loadAllSettings, persistAllSettings } from '../lib/api'
 import { normalizeLightingMode } from '../lib/lighting'
 import { normalizeThemeId } from '../lib/themes'
+import { normalizeComputerStyle, normalizeKeyboardStyle } from '../lib/workstation'
 
 declare global {
   interface Window {
@@ -45,6 +46,8 @@ function mergeSettings(base: Settings, partial: Partial<Settings>): Settings {
     keyboardLighting: normalizeLightingMode(partial.keyboardLighting ?? base.keyboardLighting),
     crtPhosphor: normalizePhosphor(partial.crtPhosphor ?? base.crtPhosphor),
     crtBrightness: normalizeBrightness(partial.crtBrightness ?? base.crtBrightness),
+    computerStyle: normalizeComputerStyle(partial.computerStyle ?? base.computerStyle),
+    keyboardStyle: normalizeKeyboardStyle(partial.keyboardStyle ?? base.keyboardStyle),
     showHands: typeof partial.showHands === 'boolean' ? partial.showHands : base.showHands
   }
 }
