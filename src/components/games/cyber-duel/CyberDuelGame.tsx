@@ -320,38 +320,89 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     const t = clockRef.current
 
     ctx.clearRect(0, 0, width, height)
-    ctx.fillStyle = palette.bg
+
+    // Dramatic crimson-indigo moonlit twilight dojo sky
+    const dojoSky = ctx.createLinearGradient(0, 0, 0, floorY)
+    dojoSky.addColorStop(0, '#070716')
+    dojoSky.addColorStop(0.52, '#1f1035')
+    dojoSky.addColorStop(0.86, '#4c122e')
+    dojoSky.addColorStop(1, '#7c1d32')
+    ctx.fillStyle = dojoSky
     ctx.fillRect(0, 0, width, height)
 
-    // Moonlit Dojo Backdrop: large luminous moon + torii gate silhouette
+    // Moonlit Dojo Backdrop: large luminous silver-gold full moon + torii gate
     const moonX = width * 0.5
     const moonY = height * 0.42
     const moonR = Math.min(width, height) * 0.22
-    const moonGrad = ctx.createRadialGradient(moonX, moonY, moonR * 0.2, moonX, moonY, moonR * 1.45)
-    moonGrad.addColorStop(0, `${palette.accent}24`)
-    moonGrad.addColorStop(0.6, `${palette.accent}0b`)
+    const moonGrad = ctx.createRadialGradient(moonX, moonY, moonR * 0.2, moonX, moonY, moonR * 1.65)
+    moonGrad.addColorStop(0, 'rgba(254, 243, 199, 0.36)')
+    moonGrad.addColorStop(0.55, 'rgba(244, 63, 94, 0.16)')
     moonGrad.addColorStop(1, 'transparent')
     ctx.fillStyle = moonGrad
     ctx.beginPath()
-    ctx.arc(moonX, moonY, moonR * 1.45, 0, Math.PI * 2)
+    ctx.arc(moonX, moonY, moonR * 1.65, 0, Math.PI * 2)
     ctx.fill()
 
-    ctx.fillStyle = `${palette.surface}cc`
-    ctx.strokeStyle = `${palette.line}99`
-    ctx.lineWidth = 1.5
+    const discGrad = ctx.createRadialGradient(moonX - 10, moonY - 12, 8, moonX, moonY, moonR * 0.68)
+    discGrad.addColorStop(0, '#fef9c3')
+    discGrad.addColorStop(0.75, '#fde68a')
+    discGrad.addColorStop(1, '#f59e0b')
+    ctx.fillStyle = discGrad
+    ctx.globalAlpha = 0.88
     ctx.beginPath()
     ctx.arc(moonX, moonY, moonR * 0.68, 0, Math.PI * 2)
     ctx.fill()
-    ctx.stroke()
+    ctx.globalAlpha = 1
 
-    // Torii gate silhouette behind fighters
-    ctx.fillStyle = `${palette.elevated}cc`
+    // Distant mountain pagodas & mist along dojo horizon
+    ctx.fillStyle = 'rgba(15, 10, 28, 0.72)'
+    ctx.beginPath()
+    ctx.moveTo(0, floorY)
+    ctx.lineTo(width * 0.16, floorY - 52)
+    ctx.lineTo(width * 0.35, floorY - 22)
+    ctx.lineTo(width * 0.68, floorY - 28)
+    ctx.lineTo(width * 0.86, floorY - 58)
+    ctx.lineTo(width, floorY - 20)
+    ctx.lineTo(width, floorY)
+    ctx.closePath()
+    ctx.fill()
+
+    // Vermilion-trimmed Torii gate behind fighters
     const gateW = Math.min(280, width * 0.34)
     const gateTop = floorY - Math.min(185, height * 0.38)
+    ctx.fillStyle = '#7f1d1d'
     ctx.fillRect(moonX - gateW / 2 - 14, gateTop, gateW + 28, 12)
+    ctx.fillStyle = '#0f172a'
+    ctx.fillRect(moonX - gateW / 2 - 18, gateTop - 4, gateW + 36, 5)
+    ctx.fillStyle = '#991b1b'
     ctx.fillRect(moonX - gateW / 2, gateTop + 26, gateW, 8)
     ctx.fillRect(moonX - gateW * 0.36, gateTop + 10, 14, floorY - gateTop - 10)
     ctx.fillRect(moonX + gateW * 0.36 - 14, gateTop + 10, 14, floorY - gateTop - 10)
+
+    // Twin flickering stone dojo lanterns flanking the arena
+    for (const lx of [width * 0.14, width * 0.86]) {
+      const flicker = 0.75 + 0.25 * Math.sin(t * 7 + lx)
+      const lGlow = ctx.createRadialGradient(lx, floorY - 46, 3, lx, floorY - 46, 48)
+      lGlow.addColorStop(0, `rgba(251, 191, 36, ${0.42 * flicker})`)
+      lGlow.addColorStop(1, 'rgba(251, 191, 36, 0)')
+      ctx.fillStyle = lGlow
+      ctx.beginPath()
+      ctx.arc(lx, floorY - 46, 48, 0, Math.PI * 2)
+      ctx.fill()
+
+      ctx.fillStyle = '#334155'
+      ctx.fillRect(lx - 6, floorY - 36, 12, 36)
+      ctx.fillRect(lx - 11, floorY - 56, 22, 20)
+      ctx.beginPath()
+      ctx.moveTo(lx - 16, floorY - 56)
+      ctx.lineTo(lx, floorY - 68)
+      ctx.lineTo(lx + 16, floorY - 56)
+      ctx.closePath()
+      ctx.fill()
+
+      ctx.fillStyle = `rgba(254, 240, 138, ${flicker})`
+      ctx.fillRect(lx - 5, floorY - 51, 10, 11)
+    }
 
     // Dojo timber deck floor with subtle perspective plank lines
     ctx.fillStyle = palette.surface

@@ -1,9 +1,9 @@
 /**
- * Reusable TypingZone Hero Character Renderer (`drawTypingZoneHero`).
- * Shared across Fire Leap, Skyline Parkour, and side-scrolling action games so
- * the platform has one iconic, detailed, expressive protagonist: an armored
- * cyber-runner with shaded parka jacket, glowing angular visor helmet, dual-tail
- * crimson scarf, articulated legs with illuminated sprint soles, and jump jet glow.
+ * Realistic Athletic Human Parkour Runner Renderer (`drawTypingZoneHero`).
+ * Shared across Fire Leap, Skyline Parkour, and Sky Hopper so TypingZone has
+ * an authentic, anatomically proportioned human protagonist with multi-joint
+ * kinematics, natural side-profile head & wind-swept hair, layered athletic
+ * jacket, tapered legs/arms, detailed running shoes, and lifelike jump/slide poses.
  */
 
 export interface HeroRenderOptions {
@@ -19,13 +19,244 @@ export interface HeroRenderOptions {
   alpha?: number
 }
 
+/**
+ * Draw a tapered anatomical limb segment between two points (x1, y1) -> (x2, y2).
+ */
+function drawTaperedLimb(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  r1: number,
+  r2: number,
+  fill: string | CanvasGradient,
+  stroke?: string
+) {
+  const dx = x2 - x1
+  const dy = y2 - y1
+  const len = Math.hypot(dx, dy) || 1
+  const nx = -dy / len
+  const ny = dx / len
+
+  ctx.beginPath()
+  ctx.moveTo(x1 + nx * r1, y1 + ny * r1)
+  ctx.lineTo(x2 + nx * r2, y2 + ny * r2)
+  ctx.arc(x2, y2, r2, Math.atan2(ny, nx), Math.atan2(-ny, -nx), false)
+  ctx.lineTo(x1 - nx * r1, y1 - ny * r1)
+  ctx.arc(x1, y1, r1, Math.atan2(-ny, -nx), Math.atan2(ny, nx), false)
+  ctx.closePath()
+  ctx.fillStyle = fill
+  ctx.fill()
+  if (stroke) {
+    ctx.strokeStyle = stroke
+    ctx.lineWidth = 0.8
+    ctx.stroke()
+  }
+}
+
+/**
+ * Draw a realistic sculpted athletic sneaker at ankle position (ax, ay).
+ */
+function drawRunningShoe(
+  ctx: CanvasRenderingContext2D,
+  ax: number,
+  ay: number,
+  angle: number,
+  accent: string,
+  isFront: boolean
+) {
+  ctx.save()
+  ctx.translate(ax, ay)
+  ctx.rotate(angle)
+
+  // Upper mesh body
+  ctx.fillStyle = isFront ? '#e2e8f0' : '#94a3b8'
+  ctx.beginPath()
+  ctx.moveTo(-4, -2.5)
+  ctx.lineTo(3.5, -2.5)
+  ctx.quadraticCurveTo(9.5, -1.5, 11.5, 2.2)
+  ctx.lineTo(11.2, 4.2)
+  ctx.lineTo(-4.8, 4.2)
+  ctx.quadraticCurveTo(-5.8, 1, -4, -2.5)
+  ctx.closePath()
+  ctx.fill()
+
+  // Heel counter & accent side stripe
+  ctx.fillStyle = isFront ? '#1e293b' : '#0f172a'
+  ctx.beginPath()
+  ctx.roundRect(-4.6, -2.2, 4.2, 5.2, 1.5)
+  ctx.fill()
+
+  ctx.fillStyle = accent
+  ctx.beginPath()
+  ctx.moveTo(0.2, 0.2)
+  ctx.lineTo(6.5, 1.4)
+  ctx.lineTo(5.8, 2.9)
+  ctx.lineTo(-0.4, 1.8)
+  ctx.closePath()
+  ctx.fill()
+
+  // Cushioned curved midsole
+  ctx.fillStyle = '#f8fafc'
+  ctx.beginPath()
+  ctx.roundRect(-5, 3.3, 16.5, 2.1, 1)
+  ctx.fill()
+
+  // Dark rubber tread
+  ctx.fillStyle = '#0f172a'
+  ctx.fillRect(-4.6, 5, 15.6, 1.1)
+
+  ctx.restore()
+}
+
+/**
+ * Draw a realistic human side-profile head with jawline, nose, ear, eye, and wind-swept hair.
+ */
+function drawHumanHead(
+  ctx: CanvasRenderingContext2D,
+  hx: number,
+  hy: number,
+  tilt: number,
+  clock: number,
+  accent: string
+) {
+  ctx.save()
+  ctx.translate(hx, hy)
+  ctx.rotate(tilt)
+
+  const wind = Math.sin(clock * 16) * 1.4
+
+  // Athletic neck
+  ctx.fillStyle = '#d49a74'
+  ctx.beginPath()
+  ctx.moveTo(-3.2, 5.5)
+  ctx.lineTo(2.4, 5.5)
+  ctx.lineTo(1.8, 11.5)
+  ctx.lineTo(-3.6, 11)
+  ctx.closePath()
+  ctx.fill()
+
+  // Neck cast shadow under jaw
+  ctx.fillStyle = 'rgba(88, 42, 22, 0.32)'
+  ctx.beginPath()
+  ctx.moveTo(-2.5, 5.8)
+  ctx.lineTo(2.4, 5.8)
+  ctx.lineTo(1.6, 8.2)
+  ctx.lineTo(-2.6, 7.6)
+  ctx.closePath()
+  ctx.fill()
+
+  // Sculpted human cranium + jawline + subtle nose bridge (facing right)
+  const skinGrad = ctx.createLinearGradient(-5, -6, 7, 7)
+  skinGrad.addColorStop(0, '#efc09b')
+  skinGrad.addColorStop(0.65, '#dfa47e')
+  skinGrad.addColorStop(1, '#c3845e')
+  ctx.fillStyle = skinGrad
+  ctx.beginPath()
+  ctx.moveTo(-1, -7.2)
+  ctx.bezierCurveTo(4.5, -7.2, 7.2, -4.5, 7.4, -1.2)
+  // Nose bridge & tip
+  ctx.lineTo(8.7, 0.8)
+  ctx.lineTo(7.4, 1.8)
+  // Lips & determined chin
+  ctx.lineTo(7.3, 3.6)
+  ctx.quadraticCurveTo(6.8, 6.4, 3.5, 6.8)
+  // Jawline back to ear
+  ctx.quadraticCurveTo(-1.5, 6.6, -4.6, 3.2)
+  ctx.bezierCurveTo(-7.2, 0.5, -7, -6.5, -1, -7.2)
+  ctx.closePath()
+  ctx.fill()
+
+  // Subtle ear
+  ctx.fillStyle = '#d39570'
+  ctx.beginPath()
+  ctx.ellipse(-2.6, 0.8, 1.6, 2.3, -0.15, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Focused eye & dark brow
+  ctx.fillStyle = '#1e1b18'
+  ctx.beginPath()
+  ctx.moveTo(3.4, -2.5)
+  ctx.lineTo(6.5, -2.1)
+  ctx.lineWidth = 1.2
+  ctx.strokeStyle = '#1e1b18'
+  ctx.stroke()
+
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.ellipse(5.2, -0.8, 1.4, 0.9, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#0f172a'
+  ctx.beginPath()
+  ctx.arc(5.6, -0.8, 0.72, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Subtle mouth line
+  ctx.strokeStyle = 'rgba(124, 62, 42, 0.65)'
+  ctx.lineWidth = 0.85
+  ctx.beginPath()
+  ctx.moveTo(5.2, 3.6)
+  ctx.lineTo(7.1, 3.5)
+  ctx.stroke()
+
+  // Athletic sweatband / runner's headband with subtle accent & wind-tail
+  ctx.fillStyle = accent
+  ctx.beginPath()
+  ctx.moveTo(-6.4, -3.5)
+  ctx.quadraticCurveTo(0, -5.2, 6.6, -3.5)
+  ctx.lineTo(6.4, -2.1)
+  ctx.quadraticCurveTo(0, -3.7, -6.2, -2)
+  ctx.closePath()
+  ctx.fill()
+
+  // Flowing headband tail ribbons behind head
+  ctx.fillStyle = accent
+  ctx.beginPath()
+  ctx.moveTo(-6, -3.2)
+  ctx.quadraticCurveTo(-13, -4.5 + wind, -20, -1.2 + wind * 1.4)
+  ctx.lineTo(-18.5, 0.8 + wind * 1.4)
+  ctx.quadraticCurveTo(-12, -2 + wind, -5.8, -1.6)
+  ctx.closePath()
+  ctx.fill()
+
+  // Realistic layered wind-swept dark hair
+  const hairGrad = ctx.createLinearGradient(-8, -9, 6, 1)
+  hairGrad.addColorStop(0, '#0f172a')
+  hairGrad.addColorStop(0.5, '#1e293b')
+  hairGrad.addColorStop(1, '#334155')
+  ctx.fillStyle = hairGrad
+  ctx.beginPath()
+  ctx.moveTo(6.6, -3.8)
+  ctx.bezierCurveTo(6.2, -7.8, 1.8, -9.8, -3.4, -8.8)
+  // Wind-swept hair locks flying back
+  ctx.quadraticCurveTo(-8.5, -8.4 + wind * 0.5, -11.5, -5.4 + wind * 0.8)
+  ctx.quadraticCurveTo(-8.2, -4.6, -7.4, -3.5)
+  ctx.quadraticCurveTo(-10.2, -2.2 + wind * 0.7, -9.6, 0.6 + wind * 0.6)
+  ctx.quadraticCurveTo(-6.5, 1.5, -4.4, 2.4)
+  ctx.lineTo(-3.2, -0.8)
+  ctx.quadraticCurveTo(-2.8, -3.5, 0.5, -4.2)
+  ctx.quadraticCurveTo(3.8, -4.8, 6.6, -3.8)
+  ctx.closePath()
+  ctx.fill()
+
+  // Subtle hair sheen highlight
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(-2.5, -7.4)
+  ctx.quadraticCurveTo(1.5, -8, 4.5, -6.2)
+  ctx.stroke()
+
+  ctx.restore()
+}
+
 export function drawTypingZoneHero(ctx: CanvasRenderingContext2D, opts: HeroRenderOptions): void {
   const {
     x,
     groundY,
     altitude,
     accent,
-    bodyColor,
     clock,
     sliding = false,
     slamming = false,
@@ -36,15 +267,15 @@ export function drawTypingZoneHero(ctx: CanvasRenderingContext2D, opts: HeroRend
   const py = groundY - altitude
   const inAir = altitude > 2
 
-  // Dynamic soft ground contact shadow that scales with altitude
+  // Realistic soft ground contact shadow scaled by height
   if (alpha >= 0.85) {
-    const shadowScale = Math.max(0.24, 1 - altitude / 250)
+    const shadowScale = Math.max(0.24, 1 - altitude / 240)
     const shadowGrad = ctx.createRadialGradient(x, groundY + 2, 2, x, groundY + 2, 22 * shadowScale)
-    shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.36)')
+    shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.42)')
     shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)')
     ctx.fillStyle = shadowGrad
     ctx.beginPath()
-    ctx.ellipse(x, groundY + 2, 22 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2)
+    ctx.ellipse(x, groundY + 2, 22 * shadowScale, 5.5 * shadowScale, 0, 0, Math.PI * 2)
     ctx.fill()
   }
 
@@ -52,310 +283,240 @@ export function drawTypingZoneHero(ctx: CanvasRenderingContext2D, opts: HeroRend
   ctx.globalAlpha = alpha
   ctx.translate(x, py)
 
-  // Fast-slam plasma dive cone
+  // Aerodynamic wind-shear lines on fast-slam dive
   if (slamming && inAir) {
-    const aura = ctx.createLinearGradient(0, -78, 0, 8)
-    aura.addColorStop(0, 'transparent')
-    aura.addColorStop(0.55, `${accent}38`)
-    aura.addColorStop(1, `${accent}95`)
-    ctx.fillStyle = aura
-    ctx.beginPath()
-    ctx.moveTo(-18, -74)
-    ctx.lineTo(18, -74)
-    ctx.lineTo(25, 4)
-    ctx.lineTo(-25, 4)
-    ctx.closePath()
-    ctx.fill()
+    const windGrad = ctx.createLinearGradient(0, -76, 0, 6)
+    windGrad.addColorStop(0, 'transparent')
+    windGrad.addColorStop(0.6, `${accent}30`)
+    windGrad.addColorStop(1, `${accent}88`)
+    ctx.strokeStyle = windGrad
+    ctx.lineWidth = 2
+    for (const ox of [-15, 0, 15]) {
+      ctx.beginPath()
+      ctx.moveTo(ox, -72)
+      ctx.lineTo(ox * 1.15, 4)
+      ctx.stroke()
+    }
   }
 
-  // Optional mid-air parkour somersault rotation around character center
+  // Optional mid-air parkour vault/flip rotation
   if (inAir && flipAngle !== 0) {
-    ctx.translate(0, -28)
+    ctx.translate(0, -32)
     ctx.rotate(flipAngle)
-    ctx.translate(0, 28)
+    ctx.translate(0, 32)
   }
 
-  const cycle = clock * 15
-  const bob = inAir ? 0 : Math.abs(Math.sin(cycle)) * 3.2
-  const darkArmor = '#1e293b'
-  const midArmor = '#334155'
-  const highlight = 'rgba(255, 255, 255, 0.28)'
+  // Palette for realistic athletic sportswear (charcoal joggers, technical jacket, warm skin)
+  const pantsDark = '#111827'
+  const pantsFront = '#1f2937'
+  const jacketBack = '#1e293b'
+  const jacketMain = '#334155'
+  const jacketLight = '#475569'
+  const shirtInner = '#f1f5f9'
+  const skinMid = '#dfa47e'
+  const skinShadow = '#bf815c'
 
-  // Dual-ribbon flowing crimson scarf (back ribbon + front ribbon with specular sheen)
-  const scarfY = sliding ? -20 : -41 - bob
-  const w1 = Math.sin(clock * 13.5) * 5.5
-  const w2 = Math.cos(clock * 13.5) * 7.5
-  const w3 = Math.sin(clock * 13.5 - 1.1) * 6
-
-  // Secondary lower scarf tail
-  ctx.fillStyle = '#b91c1c'
-  ctx.beginPath()
-  ctx.moveTo(-3, scarfY + 3)
-  ctx.quadraticCurveTo(-18, scarfY + 3 + w3, -34, scarfY + 12 + w2 * 0.85)
-  ctx.lineTo(-29, scarfY + 17 + w2 * 0.85)
-  ctx.quadraticCurveTo(-15, scarfY + 9 + w3, -3, scarfY + 8)
-  ctx.closePath()
-  ctx.fill()
-
-  // Main upper scarf tail
-  const scarfGrad = ctx.createLinearGradient(-4, scarfY, -40, scarfY + 8)
-  scarfGrad.addColorStop(0, '#ef4444')
-  scarfGrad.addColorStop(0.65, '#f43f5e')
-  scarfGrad.addColorStop(1, '#991b1b')
-  ctx.fillStyle = scarfGrad
-  ctx.beginPath()
-  ctx.moveTo(-4, scarfY - 1)
-  ctx.quadraticCurveTo(-20, scarfY - 6 + w1, -40, scarfY + 3 + w2)
-  ctx.lineTo(-35, scarfY + 10 + w2)
-  ctx.quadraticCurveTo(-18, scarfY + 3 + w1, -4, scarfY + 6)
-  ctx.closePath()
-  ctx.fill()
-
-  // Low tactical slide pose
+  // ── LOW PARKOUR / BASEBALL SLIDE POSE ──────────────────────────────────────
   if (sliding) {
-    // Trailing leg
-    ctx.fillStyle = midArmor
-    ctx.beginPath()
-    ctx.roundRect(-24, -13, 20, 8, 4)
-    ctx.fill()
+    // Hip at (-4, -10), shoulders leaning back at (-18, -21)
+    const hipX = -4
+    const hipY = -10
+    const shX = -17
+    const shY = -20
 
-    // Forward armored jacket body
-    ctx.fillStyle = darkArmor
+    // Trailing bent back leg tucked under hip
+    drawTaperedLimb(ctx, hipX, hipY, hipX - 11, -5, 4.8, 3.6, pantsDark)
+    drawTaperedLimb(ctx, hipX - 11, -5, hipX - 20, -6.5, 3.4, 2.5, pantsDark)
+    drawRunningShoe(ctx, hipX - 20, -6.5, -0.45, accent, false)
+
+    // Back stabilizing arm reaching toward ground behind runner
+    drawTaperedLimb(ctx, shX, shY, shX - 9, -11, 3.3, 2.5, jacketBack)
+    drawTaperedLimb(ctx, shX - 9, -11, shX - 14, -3.5, 2.4, 2, skinShadow)
+
+    // Reclined athletic jacket torso
+    const torsoGrad = ctx.createLinearGradient(shX, shY - 6, hipX, hipY + 5)
+    torsoGrad.addColorStop(0, jacketLight)
+    torsoGrad.addColorStop(1, jacketMain)
+    drawTaperedLimb(ctx, shX, shY, hipX, hipY, 6.8, 5.4, torsoGrad, 'rgba(15,23,42,0.5)')
+
+    // Jacket accent piping
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 2.2
+    ctx.lineCap = 'round'
     ctx.beginPath()
-    ctx.roundRect(-16, -24, 30, 15, 7)
-    ctx.fill()
-    ctx.strokeStyle = bodyColor
-    ctx.lineWidth = 1.4
+    ctx.moveTo(shX + 3, shY - 3)
+    ctx.lineTo(hipX + 2, hipY - 2)
     ctx.stroke()
 
-    // Accent jacket stripe
-    ctx.fillStyle = accent
-    ctx.fillRect(-6, -22, 14, 3.5)
+    // Extended lead leg sliding forward heel-first
+    drawTaperedLimb(ctx, hipX + 1, hipY, hipX + 15, -8.5, 5.1, 3.7, pantsFront)
+    drawTaperedLimb(ctx, hipX + 15, -8.5, hipX + 28, -5.8, 3.5, 2.6, pantsFront)
+    drawRunningShoe(ctx, hipX + 28, -5.8, -0.55, accent, true)
 
-    // Extended forward boot with glowing sole
-    ctx.fillStyle = bodyColor
-    ctx.beginPath()
-    ctx.roundRect(10, -14, 17, 10, 4.5)
-    ctx.fill()
-    ctx.fillStyle = accent
-    ctx.fillRect(14, -6, 12, 3)
+    // Front balancing arm tucked forward across chest
+    drawTaperedLimb(ctx, shX + 2, shY + 1, shX + 10, -14, 3.4, 2.6, jacketMain)
+    drawTaperedLimb(ctx, shX + 10, -14, shX + 19, -17, 2.5, 2, skinMid)
 
-    // Helmet + angular visor
-    ctx.save()
-    ctx.translate(-9, -27)
-    drawHelmet(ctx, bodyColor, darkArmor, accent, highlight, -0.15)
-    ctx.restore()
+    // Human head tucked forward looking ahead
+    drawHumanHead(ctx, shX + 3, shY - 11, 0.14, clock, accent)
 
     ctx.restore()
     return
   }
 
-  const legA = inAir ? 0.58 : Math.sin(cycle) * 0.78
-  const legB = inAir ? -0.52 : -Math.sin(cycle) * 0.78
+  // ── SPRINT & HURDLE-JUMP KINEMATICS ────────────────────────────────────────
+  const stride = clock * 14.5
+  const bob = inAir ? 0 : Math.abs(Math.sin(stride)) * 3.8
+  const lean = inAir ? 0.2 : 0.28 // natural athletic forward sprint lean
 
-  const drawLeg = (hipAngle: number, thighColor: string, shinColor: string, isFront: boolean) => {
-    ctx.save()
-    ctx.translate(-1, -21 - bob)
-    ctx.rotate(hipAngle)
+  const hipX = 0
+  const hipY = -28 - bob
+  const shX = hipX + Math.sin(lean) * 21
+  const shY = hipY - Math.cos(lean) * 21
 
-    // Thigh + knee pad
-    ctx.fillStyle = thighColor
-    ctx.beginPath()
-    ctx.roundRect(-4.8, 0, 9.6, 13.5, 4.2)
-    ctx.fill()
+  // Compute realistic hip & knee angles for front/back legs
+  const phaseA = Math.sin(stride)
+  const phaseB = Math.sin(stride + Math.PI)
 
-    // Shin & cyber-sprint boot
-    ctx.translate(0, 11.5)
-    const kneeBend = inAir ? (isFront ? 0.45 : 0.85) : hipAngle > 0 ? 0.22 : 0.78
-    ctx.rotate(kneeBend)
-
-    ctx.fillStyle = shinColor
-    ctx.beginPath()
-    ctx.roundRect(-4.2, 0, 8.4, 12.5, 3.8)
-    ctx.fill()
-
-    // Knee cap accent
-    if (isFront) {
-      ctx.fillStyle = accent
-      ctx.beginPath()
-      ctx.roundRect(1.5, -1, 3.5, 4.5, 1.5)
-      ctx.fill()
+  const computeLeg = (phase: number, isFront: boolean) => {
+    if (inAir) {
+      // Classic parkour hurdle jump pose (front knee driven high, rear leg swept back)
+      const thighAng = isFront ? -0.95 : 0.65
+      const kneeAng = isFront ? 1.48 : 0.85
+      const shoeAng = isFront ? 0.35 : 0.55
+      return { thighAng, kneeAng, shoeAng }
     }
-
-    // Boot chassis + glowing energy sole
-    ctx.fillStyle = darkArmor
-    ctx.beginPath()
-    ctx.roundRect(-4, 9, 13.5, 6.2, 2.8)
-    ctx.fill()
-    ctx.fillStyle = accent
-    ctx.beginPath()
-    ctx.roundRect(-3.5, 13, 12.5, 2.4, 1.2)
-    ctx.fill()
-
-    // Mid-air thruster puff under boot sole
-    if (inAir && isFront) {
-      const jet = ctx.createLinearGradient(0, 15, -6, 25)
-      jet.addColorStop(0, `${accent}cc`)
-      jet.addColorStop(1, 'transparent')
-      ctx.fillStyle = jet
-      ctx.beginPath()
-      ctx.moveTo(-2, 15)
-      ctx.lineTo(7, 15)
-      ctx.lineTo(1, 25 + Math.sin(clock * 40) * 3)
-      ctx.closePath()
-      ctx.fill()
-    }
-
-    ctx.restore()
+    const thighAng = -phase * 0.78 - 0.08
+    // Knee flexes strongly during swing recovery, extends on ground push-off
+    const kneeAng = phase > 0 ? 0.24 + (1 - phase) * 0.42 : 0.45 + Math.abs(phase) * 0.92
+    const shoeAng = Math.max(-0.35, Math.min(0.45, thighAng + kneeAng * 0.45))
+    return { thighAng, kneeAng, shoeAng }
   }
 
-  // Back arm (pumping behind torso)
+  const renderLeg = (phase: number, isFront: boolean) => {
+    const { thighAng, kneeAng, shoeAng } = computeLeg(phase, isFront)
+    const thighLen = 14.5
+    const shinLen = 14.2
+    const kneeX = hipX - Math.sin(thighAng) * thighLen
+    const kneeY = hipY + Math.cos(thighAng) * thighLen
+    const shinWorldAng = thighAng + kneeAng
+    const ankleX = kneeX - Math.sin(shinWorldAng) * shinLen
+    const ankleY = kneeY + Math.cos(shinWorldAng) * shinLen
+
+    const col = isFront ? pantsFront : pantsDark
+    drawTaperedLimb(ctx, hipX, hipY, kneeX, kneeY, 5.2, 3.8, col)
+    drawTaperedLimb(ctx, kneeX, kneeY, ankleX, ankleY, 3.6, 2.5, col)
+
+    // Subtle knee fabric highlight on front leg
+    if (isFront) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)'
+      ctx.beginPath()
+      ctx.arc(kneeX + 1.2, kneeY - 0.5, 2.2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    drawRunningShoe(ctx, ankleX, ankleY, shoeAng, accent, isFront)
+  }
+
+  const renderArm = (phase: number, isFront: boolean) => {
+    // Arms counter-swing opposite to legs, with natural ~90deg athletic elbow bend
+    const upperAng = inAir ? (isFront ? -0.95 : 0.75) : phase * 0.72 + 0.06
+    const elbowBend = inAir ? (isFront ? -1.1 : -0.75) : -1.25 - Math.max(0, -phase) * 0.3
+    const upperLen = 11.2
+    const foreLen = 10.4
+
+    const ax = shX + (isFront ? -0.8 : 0.6)
+    const ay = shY + 2.5
+    const elbowX = ax - Math.sin(upperAng) * upperLen
+    const elbowY = ay + Math.cos(upperAng) * upperLen
+    const foreWorldAng = upperAng + elbowBend
+    const handX = elbowX - Math.sin(foreWorldAng) * foreLen
+    const handY = elbowY + Math.cos(foreWorldAng) * foreLen
+
+    // Rolled-sleeve windbreaker upper arm + muscular forearm + hand
+    drawTaperedLimb(ctx, ax, ay, elbowX, elbowY, 3.6, 2.8, isFront ? jacketMain : jacketBack)
+    drawTaperedLimb(ctx, elbowX, elbowY, handX, handY, 2.6, 1.9, isFront ? skinMid : skinShadow)
+
+    // Sculpted closed runner hand
+    ctx.fillStyle = isFront ? skinMid : skinShadow
+    ctx.beginPath()
+    ctx.arc(handX, handY, 2.3, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // 1. Back arm & back leg (behind torso for true depth)
+  renderArm(phaseA, false)
+  renderLeg(phaseB, false)
+
+  // 2. Sculpted Athletic Human Torso (windbreaker jacket over light base tee)
   ctx.save()
-  ctx.translate(-2, -36 - bob)
-  ctx.rotate(inAir ? 0.85 : legA * 0.9)
-  ctx.fillStyle = midArmor
+  ctx.translate(hipX, hipY)
+  ctx.rotate(lean)
+
+  // Subtle fluttering open-jacket hem tail behind back
+  const hemWave = Math.sin(clock * 15) * 1.6
+  ctx.fillStyle = jacketBack
   ctx.beginPath()
-  ctx.roundRect(-3.2, 0, 6.4, 14, 3)
+  ctx.moveTo(-5.5, -5)
+  ctx.lineTo(-10.5, 2 + hemWave)
+  ctx.lineTo(-4.5, 3 + hemWave * 0.5)
+  ctx.closePath()
   ctx.fill()
-  ctx.restore()
 
-  // Back leg
-  drawLeg(legB, midArmor, darkArmor, false)
-
-  // Layered athletic cyber-parka torso
-  ctx.save()
-  ctx.translate(0, -40 - bob)
-  ctx.rotate(inAir ? 0.14 : 0.22)
-
-  // Compact thruster backpack
-  ctx.fillStyle = midArmor
+  // Main athletic torso silhouette (broad shoulders tapering cleanly to waist)
+  const torsoGrad = ctx.createLinearGradient(-7, -21, 8, 2)
+  torsoGrad.addColorStop(0, jacketBack)
+  torsoGrad.addColorStop(0.55, jacketMain)
+  torsoGrad.addColorStop(1, jacketLight)
+  ctx.fillStyle = torsoGrad
   ctx.beginPath()
-  ctx.roundRect(-13.5, 3, 6.5, 13.5, 3)
+  ctx.moveTo(-6.8, -21.5)
+  ctx.quadraticCurveTo(0, -23.5, 6.8, -20.8)
+  ctx.lineTo(5.6, -2.5)
+  ctx.quadraticCurveTo(0, 1.5, -5.6, -2)
+  ctx.closePath()
   ctx.fill()
+
+  // Open front athletic shirt V-glimpse + crisp jacket zipper/accent stripe
+  ctx.fillStyle = shirtInner
+  ctx.beginPath()
+  ctx.moveTo(2.4, -21)
+  ctx.lineTo(6.6, -20.4)
+  ctx.lineTo(5.8, -4)
+  ctx.lineTo(3.2, -4.5)
+  ctx.closePath()
+  ctx.fill()
+
+  // Accent racing stripe along chest/shoulder seam
   ctx.fillStyle = accent
-  ctx.fillRect(-12, 6, 2.5, 7)
-
-  // Main torso jacket
-  ctx.fillStyle = darkArmor
-  ctx.strokeStyle = bodyColor
-  ctx.lineWidth = 1.4
   ctx.beginPath()
-  ctx.roundRect(-8.5, 0, 18.5, 22.5, 7)
-  ctx.fill()
-  ctx.stroke()
-
-  // Upper chest armor plate + bright energy chevron
-  ctx.fillStyle = bodyColor
-  ctx.beginPath()
-  ctx.roundRect(-5.5, 2, 14, 10, 4)
-  ctx.fill()
-  ctx.fillStyle = accent
-  ctx.beginPath()
-  ctx.roundRect(1.5, 4, 6.2, 15, 2)
+  ctx.moveTo(1.2, -21.2)
+  ctx.lineTo(3.4, -21)
+  ctx.lineTo(3.6, -3)
+  ctx.lineTo(1.6, -3)
+  ctx.closePath()
   ctx.fill()
 
-  // Belt buckle
+  // Raised windbreaker collar
   ctx.fillStyle = '#0f172a'
-  ctx.fillRect(-8, 17, 17.5, 3.2)
-  ctx.fillStyle = accent
-  ctx.fillRect(1, 17.4, 5, 2.4)
+  ctx.beginPath()
+  ctx.roundRect(-4.5, -24.2, 9.8, 4.2, 2)
+  ctx.fill()
+
+  // Waist hem band
+  ctx.fillStyle = '#0f172a'
+  ctx.fillRect(-5.6, -3.5, 11.4, 2.8)
+
   ctx.restore()
 
-  // Front leg
-  drawLeg(legA, bodyColor, midArmor, true)
+  // 3. Front leg (closest to camera)
+  renderLeg(phaseA, true)
 
-  // Front pumping arm + gauntlet glove
-  ctx.save()
-  ctx.translate(2, -36 - bob)
-  ctx.rotate(inAir ? -1.05 : -legA * 0.95)
-  ctx.fillStyle = bodyColor
-  ctx.beginPath()
-  ctx.roundRect(-3.6, 0, 7.2, 11.5, 3.4)
-  ctx.fill()
-  ctx.translate(0, 10)
-  ctx.rotate(-0.48)
-  ctx.fillStyle = darkArmor
-  ctx.beginPath()
-  ctx.roundRect(-3.2, 0, 6.4, 8.5, 3)
-  ctx.fill()
-  ctx.fillStyle = accent
-  ctx.beginPath()
-  ctx.arc(0.5, 8.5, 3.6, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
+  // 4. Realistic Human Head (positioned above neck along lean vector)
+  drawHumanHead(ctx, shX + 1.2, shY - 10.5, inAir ? -0.06 : 0.06, clock, accent)
 
-  // Scarf collar wrap around neck
-  ctx.fillStyle = '#ef4444'
-  ctx.beginPath()
-  ctx.roundRect(-5.5, -42.5 - bob, 14, 5.5, 2.5)
-  ctx.fill()
-
-  // Sculpted cyber-runner helmet + glowing angular visor
-  ctx.save()
-  ctx.translate(4.5, -50 - bob)
-  drawHelmet(ctx, bodyColor, darkArmor, accent, highlight, inAir ? -0.05 : 0.08)
-  ctx.restore()
+  // 5. Front arm (over torso for authentic 3D layering)
+  renderArm(phaseB, true)
 
   ctx.restore()
-}
-
-function drawHelmet(
-  ctx: CanvasRenderingContext2D,
-  bodyColor: string,
-  darkArmor: string,
-  accent: string,
-  highlight: string,
-  tilt: number
-) {
-  ctx.rotate(tilt)
-
-  // Rear aerodynamic helmet fin
-  ctx.fillStyle = darkArmor
-  ctx.beginPath()
-  ctx.moveTo(-6, -8)
-  ctx.lineTo(-14, -12)
-  ctx.lineTo(-10, -2)
-  ctx.closePath()
-  ctx.fill()
-
-  // Main helmet dome
-  ctx.fillStyle = bodyColor
-  ctx.beginPath()
-  ctx.arc(0, 0, 11, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Chin guard / jaw contour
-  ctx.fillStyle = darkArmor
-  ctx.beginPath()
-  ctx.moveTo(-2, 4)
-  ctx.lineTo(10.5, 2)
-  ctx.quadraticCurveTo(9, 10, 1, 10.5)
-  ctx.lineTo(-5, 8)
-  ctx.closePath()
-  ctx.fill()
-
-  // Recessed visor bay + glowing accent visor strip
-  ctx.fillStyle = '#090d16'
-  ctx.beginPath()
-  ctx.roundRect(-1, -5.2, 12.2, 7.2, 3)
-  ctx.fill()
-
-  ctx.fillStyle = accent
-  ctx.beginPath()
-  ctx.roundRect(1.5, -3.6, 9.2, 4.2, 2)
-  ctx.fill()
-
-  // Crisp visor glass glint
-  ctx.fillStyle = '#ffffff'
-  ctx.globalAlpha *= 0.85
-  ctx.beginPath()
-  ctx.roundRect(3, -3.1, 4.2, 1.4, 0.7)
-  ctx.fill()
-  ctx.globalAlpha = Math.min(1, ctx.globalAlpha / 0.85)
-
-  // Dome top specular highlight
-  ctx.fillStyle = highlight
-  ctx.beginPath()
-  ctx.ellipse(-2.5, -6.5, 5.2, 2.2, -0.32, 0, Math.PI * 2)
-  ctx.fill()
 }

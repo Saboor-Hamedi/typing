@@ -158,19 +158,62 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
 
     ctx.clearRect(0, 0, width, height)
 
-    // Subtle stormy atmospheric gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, waterY)
-    skyGrad.addColorStop(0, `${palette.elevated}88`)
-    skyGrad.addColorStop(0.55, `${palette.bg}10`)
-    skyGrad.addColorStop(1, `${palette.accent}0c`)
+    // Rich stormy twilight sky gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, height)
+    skyGrad.addColorStop(0, '#070d1f')
+    skyGrad.addColorStop(0.42, '#11203b')
+    skyGrad.addColorStop(0.8, '#1b3556')
+    skyGrad.addColorStop(1, '#0e223d')
     ctx.fillStyle = skyGrad
     ctx.fillRect(0, 0, width, height)
 
-    // Distant sheet lightning glow
+    // Distant layered mountain ridges & coastal city lights along the horizon
+    const ridgeBase = Math.min(waterY + 12, height - 48)
+    ctx.save()
+    ctx.fillStyle = 'rgba(9, 17, 34, 0.72)'
+    ctx.beginPath()
+    ctx.moveTo(0, ridgeBase)
+    ctx.lineTo(width * 0.14, ridgeBase - 68)
+    ctx.lineTo(width * 0.29, ridgeBase - 32)
+    ctx.lineTo(width * 0.46, ridgeBase - 84)
+    ctx.lineTo(width * 0.63, ridgeBase - 38)
+    ctx.lineTo(width * 0.8, ridgeBase - 76)
+    ctx.lineTo(width, ridgeBase - 26)
+    ctx.lineTo(width, height)
+    ctx.lineTo(0, height)
+    ctx.closePath()
+    ctx.fill()
+
+    // Warm distant harbor lights glowing above the waterline
+    for (let i = 0; i < 16; i += 1) {
+      const lx = ((i * 67 + 28) % 94) * (width / 100)
+      const ly = ridgeBase - 6 - (i % 3) * 4
+      const flicker = 0.45 + 0.35 * Math.sin(t * 2.5 + i)
+      ctx.fillStyle = i % 3 === 0 ? `rgba(251, 191, 36, ${flicker})` : `rgba(125, 211, 252, ${flicker})`
+      ctx.fillRect(lx, ly, 2.5, 2.5)
+    }
+    ctx.restore()
+
+    // Dramatic forked lightning bolt + sheet lightning illumination
     if (lightningRef.current > 0) {
-      ctx.fillStyle = palette.accent
-      ctx.globalAlpha = lightningRef.current * 0.14
+      ctx.fillStyle = '#7dd3fc'
+      ctx.globalAlpha = lightningRef.current * 0.16
       ctx.fillRect(0, 0, width, waterY)
+      ctx.globalAlpha = Math.min(1, lightningRef.current * 1.15)
+      const boltX = width * (0.25 + ((Math.floor(t) * 37) % 50) / 100)
+      ctx.strokeStyle = '#e0f2fe'
+      ctx.lineWidth = 2.4
+      ctx.beginPath()
+      ctx.moveTo(boltX, 18)
+      ctx.lineTo(boltX - 18, waterY * 0.34)
+      ctx.lineTo(boltX + 10, waterY * 0.52)
+      ctx.lineTo(boltX - 14, waterY * 0.85)
+      ctx.stroke()
+      ctx.lineWidth = 1.2
+      ctx.beginPath()
+      ctx.moveTo(boltX - 18, waterY * 0.34)
+      ctx.lineTo(boltX - 42, waterY * 0.56)
+      ctx.stroke()
       ctx.globalAlpha = 1
     }
 

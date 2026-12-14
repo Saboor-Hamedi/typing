@@ -167,6 +167,44 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
 
     ctx.clearRect(0, 0, width, height)
 
+    // Deep space orbital defense backdrop
+    const spaceGrad = ctx.createRadialGradient(cx, cy, 24, cx, cy, Math.max(width, height) * 0.72)
+    spaceGrad.addColorStop(0, '#0f203c')
+    spaceGrad.addColorStop(0.55, '#081124')
+    spaceGrad.addColorStop(1, '#040712')
+    ctx.fillStyle = spaceGrad
+    ctx.fillRect(0, 0, width, height)
+
+    // Subtle deep-space stars
+    for (let i = 0; i < 42; i += 1) {
+      const sx = ((i * 73 + 19) % 100) * (width / 100)
+      const sy = ((i * 41 + 11) % 100) * (height / 100)
+      const alpha = 0.2 + 0.45 * (0.5 + 0.5 * Math.sin(t * 1.8 + i))
+      ctx.fillStyle = `rgba(186, 230, 253, ${alpha})`
+      ctx.beginPath()
+      ctx.arc(sx, sy, 0.8 + (i % 3) * 0.45, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    // Armored hexagonal station superstructure rings
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)'
+    ctx.lineWidth = 1.4
+    for (const hexR of [maxR * 0.48, maxR * 0.86]) {
+      ctx.beginPath()
+      for (let i = 0; i < 6; i += 1) {
+        const a = (Math.PI / 3) * i + Math.PI / 6
+        const hx = Math.cos(a) * hexR
+        const hy = Math.sin(a) * hexR
+        if (i === 0) ctx.moveTo(hx, hy)
+        else ctx.lineTo(hx, hy)
+      }
+      ctx.closePath()
+      ctx.stroke()
+    }
+    ctx.restore()
+
     // Rotating tactical radar sweep wedge
     ctx.save()
     ctx.translate(cx, cy)

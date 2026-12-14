@@ -1,378 +1,612 @@
 /**
- * Speed Blitz — High-Voltage Fuse Defusal Sprint.
- * A live sparking braided fuse burns steadily toward the detonator core.
- * Disarm each word cleanly to slice the circuit, inspect real split times &
- * burst WPM, and read ahead through the 2-word conveyor queue.
+ * Zombie Outbreak (id: 'speed-blitz') — Top-Down 2D Survival Horde Shooter on Canvas 2D.
+ * Defend a rain-slicked moonlit city intersection with a 360° tactical survivor,
+ * volumetric flashlight beam, animated Walkers, Sprinters, Armored Brutes, and
+ * Golden Grenade Crates that blast back the horde and restore +1 shield.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Flame, Zap } from 'lucide-react'
-import { readCanvasPalette, useGameEngine, type GameEngineActions } from '../../../engine'
-import { cn } from '../../../lib/utils'
+import { useCallback, useRef } from 'react'
+import streetBgUrl from '../../../assets/images/zombie_outbreak_bg_1797182594768.jpg'
+import { fitCanvasToContainer, useGameEngine, type GameEngineActions } from '../../../engine'
+import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
-function computeFuseDuration(wordLength: number, level: number): number {
-  const base = Math.max(1.55, 3.8 - (level - 1) * 0.22)
-  const lengthAllowance = Math.max(0, wordLength - 4) * 0.22
-  return base + lengthAllowance
+type ZombieKind = 'walker' | 'sprinter' | 'brute' | 'grenadier'
+
+interface Zombie {
+  id: number
+  text: string
+  typed: number
+  kind: ZombieKind
+  x: number
+  y: number
+  speed: number
+  radius: number
+  hitFlash: number
+  wobble: number
 }
 
-interface LastSplit {
-  points: number
-  seconds: number
-  burstWpm: number
+interface BulletTracer {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  life: number
+  color: string
 }
+
+interface ShellSpark {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  life: number
+  maxLife: number
+  color: string
+  size: number
+}
+
+interface BlastRing {
+  x: number
+  y: number
+  radius: number
+  life: number
+  color: string
+}
+
+const RAIN_STREAKS = Array.from({ length: 42 }, (_, i) => ({
+  x: (i * 47 + 9) % 100,
+  y: (i * 61 + 17) % 100,
+  speed: 310 + (i % 4) * 55,
+  len: 10 + (i % 3) * 5
+}))
 
 export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('speed-blitz')
-  const [word, setWord] = useState('')
-  const [queue, setQueue] = useState<[string, string]>(['', ''])
-  const [typed, setTyped] = useState(0)
-  const [fuseRatio, setFuseRatio] = useState(1)
-  const [fuseSecondsLeft, setFuseSecondsLeft] = useState(3.5)
-  const [shake, setShake] = useState(false)
-  const [lastSplit, setLastSplit] = useState<LastSplit | null>(null)
-  const [bestSplit, setBestSplit] = useState<number | null>(null)
-  const [fastStreak, setFastStreak] = useState(0)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const bgImgRef = useBackdropImage(streetBgUrl)
 
-  const fuseCanvasRef = useRef<HTMLCanvasElement>(null)
-  const wordRef = useRef('')
-  const queueRef = useRef<[string, string]>(['', ''])
-  const typedRef = useRef(0)
-  const fuseLeftRef = useRef(3.5)
-  const fuseTotalRef = useRef(3.5)
-  const wordStartedAtRef = useRef(0)
-  const fastStreakRef = useRef(0)
-  const bonusFuseRef = useRef(0)
+  const zombiesRef = useRef<Zombie[]>([])
+  const tracersRef = useRef<BulletTracer[]>([])
+  const sparksRef = useRef<ShellSpark[]>([])
+  const ringsRef = useRef<BlastRing[]>([])
+  const lockedIdRef = useRef<number | null>(null)
+  const aimAngleRef = useRef(0)
+  const muzzleFlashRef = useRef(0)
+  const damageFlashRef = useRef(0)
+  const killsRef = useRef(0)
+  const nextIdRef = useRef(1)
+  const spawnCountRef = useRef(0)
+  const spawnTimerRef = useRef(0)
+  const clockRef = useRef(0)
 
-  const pickNextWord = useCallback((actions: GameEngineActions, exclude: string[]) => {
+  const emitSparks = useCallback((x: number, y: number, color: string, count: number) => {
+    for (let i = 0; i < count; i += 1) {
+      const a = Math.random() * Math.PI * 2
+      const spd = 65 + Math.random() * 145
+      const life = 0.28 + Math.random() * 0.25
+      sparksRef.current.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life,
+        maxLife: life,
+        color,
+        size: 1.8 + Math.random() * 2.4
+      })
+    }
+  }, [])
+
+  const spawnZombie = useCallback((actions: GameEngineActions) => {
+    const rect = canvasRef.current?.getBoundingClientRect()
+    const width = rect?.width ?? 860
+    const height = rect?.height ?? 480
     const level = actions.getMetrics().level
-    return actions.nextWord({
-      minLength: level <= 2 ? 3 : 4,
-      maxLength: Math.min(12, 6 + level),
-      excludeWords: exclude.filter(Boolean)
+    const active = zombiesRef.current
+    if (active.length >= Math.min(7, 3 + Math.floor(level / 2))) return
+
+    spawnCountRef.current += 1
+    let kind: ZombieKind = 'walker'
+    if (spawnCountRef.current % 7 === 0 && !active.some((z) => z.kind === 'grenadier')) {
+      kind = 'grenadier'
+    } else if (level >= 3 && spawnCountRef.current % 5 === 0) {
+      kind = 'brute'
+    } else if (level >= 2 && spawnCountRef.current % 3 === 0) {
+      kind = 'sprinter'
+    }
+
+    const text = actions.nextWord({
+      minLength: kind === 'brute' ? 6 : kind === 'sprinter' ? 3 : 4,
+      maxLength: kind === 'brute' ? 10 : kind === 'sprinter' ? 5 : Math.min(8, 5 + level),
+      excludeFirstLetters: active.map((z) => z.text[0] ?? ''),
+      excludeWords: active.map((z) => z.text)
+    })
+
+    // Spawn from the 4 moonlit street approaches
+    const side = spawnCountRef.current % 4
+    let x = width * 0.5
+    let y = height * 0.5
+    if (side === 0) {
+      x = width * (0.4 + Math.random() * 0.2)
+      y = -18
+    } else if (side === 1) {
+      x = width + 18
+      y = height * (0.38 + Math.random() * 0.24)
+    } else if (side === 2) {
+      x = width * (0.4 + Math.random() * 0.2)
+      y = height + 18
+    } else {
+      x = -18
+      y = height * (0.38 + Math.random() * 0.24)
+    }
+
+    const baseSpeed = 36 + (level - 1) * 6.5
+    const speed =
+      kind === 'sprinter'
+        ? baseSpeed * 1.32
+        : kind === 'brute'
+          ? baseSpeed * 0.72
+          : kind === 'grenadier'
+            ? baseSpeed * 0.92
+            : baseSpeed
+
+    zombiesRef.current.push({
+      id: nextIdRef.current++,
+      text,
+      typed: 0,
+      kind,
+      x,
+      y,
+      speed,
+      radius: kind === 'brute' ? 19 : kind === 'sprinter' ? 13 : 15,
+      hitFlash: 0,
+      wobble: Math.random() * Math.PI * 2
     })
   }, [])
 
-  const loadWord = useCallback(
-    (actions: GameEngineActions, advanceFromQueue = false) => {
-      const level = actions.getMetrics().level
-      let current: string
-      let next1: string
-      let next2: string
-
-      if (advanceFromQueue && queueRef.current[0]) {
-        current = queueRef.current[0]
-        next1 = queueRef.current[1] || pickNextWord(actions, [current])
-        next2 = pickNextWord(actions, [current, next1])
-      } else {
-        current = pickNextWord(actions, [wordRef.current])
-        next1 = pickNextWord(actions, [current])
-        next2 = pickNextWord(actions, [current, next1])
-      }
-
-      const duration = computeFuseDuration(current.length, level) + bonusFuseRef.current
-      bonusFuseRef.current = 0
-
-      wordRef.current = current
-      queueRef.current = [next1, next2]
-      typedRef.current = 0
-      fuseLeftRef.current = duration
-      fuseTotalRef.current = duration
-      wordStartedAtRef.current = performance.now()
-
-      setWord(current)
-      setQueue([next1, next2])
-      setTyped(0)
-      setFuseRatio(1)
-      setFuseSecondsLeft(duration)
-    },
-    [pickNextWord]
-  )
-
-  const triggerShake = useCallback(() => {
-    setShake(true)
-    window.setTimeout(() => setShake(false), 180)
-  }, [])
-
-  // Render live burning spark-tip braided fuse wire
-  const drawFuse = useCallback((ratio: number, isUrgent: boolean, active: boolean) => {
-    const canvas = fuseCanvasRef.current
+  const drawFrame = useCallback(() => {
+    const canvas = canvasRef.current
     if (!canvas) return
-    const ctx = canvas.getContext('2d')
+    const { width, height, ctx } = fitCanvasToContainer(canvas)
     if (!ctx) return
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const rect = canvas.getBoundingClientRect()
-    const w = Math.max(240, rect.width)
-    const h = 44
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr)
-      canvas.height = Math.round(h * dpr)
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, w, h)
+    const cx = width / 2
+    const cy = height / 2
+    const t = clockRef.current
 
-    const palette = readCanvasPalette()
-    const padX = 18
-    const cy = h / 2
-    const trackLen = w - padX * 2
-    const burnX = padX + trackLen * Math.max(0, Math.min(1, ratio))
+    ctx.clearRect(0, 0, width, height)
 
-    // Charred burnt wire trail (right side of ember)
-    ctx.strokeStyle = `${palette.line}70`
-    ctx.lineWidth = 3
-    ctx.setLineDash([4, 5])
+    // Top-down moonlit street intersection backdrop
+    drawCoverBackdrop(ctx, bgImgRef.current, width, height, {
+      fallbackTop: '#0f172a',
+      fallbackBottom: '#020617',
+      scrimTop: 0.28,
+      scrimBottom: 0.36
+    })
+
+    // Volumetric survivor tactical flashlight cone
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(aimAngleRef.current)
+    const coneGrad = ctx.createRadialGradient(14, 0, 6, 120, 0, 220)
+    coneGrad.addColorStop(0, muzzleFlashRef.current > 0.1 ? 'rgba(254, 240, 138, 0.42)' : 'rgba(224, 242, 254, 0.22)')
+    coneGrad.addColorStop(1, 'rgba(224, 242, 254, 0)')
+    ctx.fillStyle = coneGrad
     ctx.beginPath()
-    ctx.moveTo(burnX, cy)
-    ctx.lineTo(w - padX, cy)
-    ctx.stroke()
-    ctx.setLineDash([])
+    ctx.moveTo(10, -4)
+    ctx.lineTo(240, -78)
+    ctx.lineTo(240, 78)
+    ctx.lineTo(10, 4)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
 
-    // Live braided unburnt fuse cord (left side toward detonator core)
-    const cordGrad = ctx.createLinearGradient(padX, cy, burnX, cy)
-    cordGrad.addColorStop(0, isUrgent ? palette.error : palette.accent)
-    cordGrad.addColorStop(1, isUrgent ? '#ff9f43' : palette.accent)
-    ctx.strokeStyle = cordGrad
-    ctx.lineWidth = 5
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(padX, cy)
-    ctx.lineTo(burnX, cy)
-    ctx.stroke()
-
-    // Diagonal braid ticks along active fuse
-    ctx.strokeStyle = `${palette.bg}65`
-    ctx.lineWidth = 1.4
-    for (let x = padX + 8; x < burnX - 4; x += 10) {
+    // Expanding grenade / kill shockwaves
+    for (const r of ringsRef.current) {
+      ctx.save()
+      ctx.strokeStyle = r.color
+      ctx.lineWidth = 3
+      ctx.globalAlpha = Math.max(0, r.life)
       ctx.beginPath()
-      ctx.moveTo(x - 2, cy - 2.5)
-      ctx.lineTo(x + 2, cy + 2.5)
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+    }
+
+    // Bullet tracers
+    for (const tr of tracersRef.current) {
+      ctx.save()
+      ctx.strokeStyle = tr.color
+      ctx.lineWidth = 2.6
+      ctx.globalAlpha = Math.max(0, tr.life * 6)
+      ctx.beginPath()
+      ctx.moveTo(tr.x1, tr.y1)
+      ctx.lineTo(tr.x2, tr.y2)
+      ctx.stroke()
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(tr.x1, tr.y1)
+      ctx.lineTo(tr.x2, tr.y2)
+      ctx.stroke()
+      ctx.restore()
+    }
+
+    // Draw top-down animated Zombies
+    for (const z of zombiesRef.current) {
+      const ang = Math.atan2(cy - z.y, cx - z.x)
+      const sway = Math.sin(t * (z.kind === 'sprinter' ? 12 : 6) + z.wobble) * 0.18
+      const isLocked = z.id === lockedIdRef.current
+      const dist = Math.hypot(cx - z.x, cy - z.y)
+      const isDanger = dist < 115
+
+      ctx.save()
+      ctx.translate(z.x, z.y)
+      ctx.rotate(ang + sway)
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)'
+      ctx.beginPath()
+      ctx.ellipse(-2, 4, z.radius + 2, z.radius * 0.85, 0, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Outstretched zombie arms
+      const skin =
+        z.hitFlash > 0.2
+          ? '#ffffff'
+          : z.kind === 'sprinter'
+            ? '#a3e635'
+            : z.kind === 'brute'
+              ? '#475569'
+              : z.kind === 'grenadier'
+                ? '#fbbf24'
+                : '#65a30d'
+      ctx.strokeStyle = skin
+      ctx.lineWidth = z.kind === 'brute' ? 5.5 : 3.8
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(2, -z.radius * 0.72)
+      ctx.lineTo(z.radius + 9, -z.radius * 0.45)
+      ctx.moveTo(2, z.radius * 0.72)
+      ctx.lineTo(z.radius + 9, z.radius * 0.45)
+      ctx.stroke()
+
+      // Shoulders / jacket
+      ctx.fillStyle =
+        z.kind === 'brute'
+          ? '#1e293b'
+          : z.kind === 'grenadier'
+            ? '#92400e'
+            : z.kind === 'sprinter'
+              ? '#7f1d1d'
+              : '#334155'
+      ctx.beginPath()
+      ctx.ellipse(-2, 0, z.radius * 0.72, z.radius * 1.05, 0, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Head
+      ctx.fillStyle = skin
+      ctx.beginPath()
+      ctx.arc(3, 0, z.radius * 0.56, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Glowing eyes
+      ctx.fillStyle = z.kind === 'grenadier' ? '#fef08a' : '#ef4444'
+      ctx.beginPath()
+      ctx.arc(7, -3.5, 1.8, 0, Math.PI * 2)
+      ctx.arc(7, 3.5, 1.8, 0, Math.PI * 2)
+      ctx.fill()
+
+      ctx.restore()
+
+      // Locked crosshair reticle
+      if (isLocked) {
+        ctx.save()
+        ctx.strokeStyle = z.kind === 'grenadier' ? '#facc15' : '#38bdf8'
+        ctx.lineWidth = 1.6
+        ctx.beginPath()
+        ctx.arc(z.x, z.y, z.radius + 8 + Math.sin(t * 9) * 1.5, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+      }
+
+      // Crisp word tag above zombie
+      ctx.font = '700 13px "JetBrains Mono Variable", monospace'
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'middle'
+      const tw = ctx.measureText(z.text).width
+      const pw = tw + 18
+      const ly = z.y - z.radius - 16
+      ctx.fillStyle = 'rgba(9, 13, 22, 0.92)'
+      ctx.strokeStyle =
+        z.kind === 'grenadier'
+          ? '#facc15'
+          : isLocked
+            ? '#38bdf8'
+            : isDanger
+              ? '#ef4444'
+              : 'rgba(148, 163, 184, 0.45)'
+      ctx.lineWidth = isLocked || z.kind === 'grenadier' ? 1.8 : 1.1
+      ctx.beginPath()
+      ctx.roundRect(z.x - pw / 2, ly - 11, pw, 22, 6)
+      ctx.fill()
+      ctx.stroke()
+
+      if (z.kind === 'grenadier') {
+        ctx.font = '700 8px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = '#facc15'
+        ctx.fillText('FRAG +1 SHIELD', z.x, ly - 18)
+        ctx.font = '700 13px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'left'
+      }
+
+      const typedStr = z.text.slice(0, z.typed)
+      const restStr = z.text.slice(z.typed)
+      const sx = z.x - tw / 2
+      ctx.fillStyle = z.kind === 'grenadier' ? '#facc15' : '#38bdf8'
+      ctx.fillText(typedStr, sx, ly + 0.5)
+      ctx.fillStyle = isLocked ? '#ffffff' : isDanger ? '#fca5a5' : '#cbd5e1'
+      ctx.fillText(restStr, sx + ctx.measureText(typedStr).width, ly + 0.5)
+    }
+
+    // Center Tactical Survivor (Top-Down)
+    ctx.save()
+    ctx.translate(cx, cy)
+    // Survivor defensive perimeter circle
+    ctx.strokeStyle = damageFlashRef.current > 0.1 ? 'rgba(239, 68, 68, 0.7)' : 'rgba(56, 189, 248, 0.25)'
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.arc(0, 0, 32, 0, Math.PI * 2)
+    ctx.stroke()
+
+    ctx.rotate(aimAngleRef.current)
+    // Tactical rifle barrel
+    ctx.fillStyle = '#0f172a'
+    ctx.fillRect(4, 3, 24, 4.5)
+    ctx.fillStyle = '#94a3b8'
+    ctx.fillRect(18, 4, 10, 2.5)
+
+    // Muzzle flash star
+    if (muzzleFlashRef.current > 0.1) {
+      ctx.fillStyle = '#fef08a'
+      ctx.beginPath()
+      ctx.arc(31, 5, 7 * muzzleFlashRef.current, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    // Survivor shoulders & armored vest
+    ctx.fillStyle = '#1e3a8a'
+    ctx.beginPath()
+    ctx.ellipse(-2, 0, 11, 16, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = '#38bdf8'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+
+    // Helmet
+    ctx.fillStyle = '#e2e8f0'
+    ctx.beginPath()
+    ctx.arc(1, 0, 9.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#38bdf8'
+    ctx.fillRect(6, -5, 4, 10)
+    ctx.restore()
+
+    // Sparks & shell casings
+    for (const s of sparksRef.current) {
+      ctx.fillStyle = s.color
+      ctx.globalAlpha = Math.max(0, s.life / s.maxLife)
+      ctx.beginPath()
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+
+    // Slanted atmospheric drizzle
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.18)'
+    ctx.lineWidth = 1
+    for (const r of RAIN_STREAKS) {
+      const rx = ((r.x / 100) * width - t * 40 + width * 10) % width
+      const ry = ((r.y / 100) * height + t * r.speed) % height
+      ctx.beginPath()
+      ctx.moveTo(rx, ry)
+      ctx.lineTo(rx - 3, ry + r.len)
       ctx.stroke()
     }
 
-    // Left detonator terminal cap
-    ctx.fillStyle = isUrgent ? palette.error : palette.elevated
-    ctx.strokeStyle = isUrgent ? palette.error : palette.line
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.roundRect(4, cy - 10, 18, 20, 5)
-    ctx.fill()
-    ctx.stroke()
-
-    // Sparking ember tip at burnX
-    if (active && ratio > 0.01) {
-      const now = performance.now() * 0.015
-      const sparkColor = isUrgent ? palette.error : palette.accent
-      ctx.fillStyle = `${sparkColor}35`
-      ctx.beginPath()
-      ctx.arc(burnX, cy, 11 + Math.sin(now) * 2, 0, Math.PI * 2)
-      ctx.fill()
-
-      ctx.fillStyle = '#ffffff'
-      ctx.beginPath()
-      ctx.arc(burnX, cy, 3.8, 0, Math.PI * 2)
-      ctx.fill()
-
-      // Flying ember sparks
-      for (let i = 0; i < 8; i += 1) {
-        const angle = ((i * 1.9 + now * 0.6) % (Math.PI * 2)) - Math.PI
-        const dist = 5 + ((now * 2.4 + i * 7) % 13)
-        const sx = burnX + Math.cos(angle) * dist
-        const sy = cy + Math.sin(angle) * dist
-        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : sparkColor
-        ctx.globalAlpha = Math.max(0.15, 1 - dist / 18)
-        ctx.beginPath()
-        ctx.arc(sx, sy, 1.5, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      ctx.globalAlpha = 1
-    }
-  }, [])
+    // Top-left Outbreak Kills HUD
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.font = '700 12px "JetBrains Mono Variable", monospace'
+    ctx.fillStyle = '#f8fafc'
+    ctx.fillText(`ELIMINATED: ${killsRef.current}`, 18, 14)
+  }, [bgImgRef])
 
   const engine = useGameEngine({
     gameId: 'speed-blitz',
-    initialLives: 3,
+    initialLives: 4,
     onReset: () => {
-      wordRef.current = ''
-      queueRef.current = ['', '']
-      typedRef.current = 0
-      fuseLeftRef.current = 3.5
-      fuseTotalRef.current = 3.5
-      fastStreakRef.current = 0
-      bonusFuseRef.current = 0
-      setWord('')
-      setQueue(['', ''])
-      setTyped(0)
-      setFuseRatio(1)
-      setFuseSecondsLeft(3.5)
-      setLastSplit(null)
-      setBestSplit(null)
-      setFastStreak(0)
+      zombiesRef.current = []
+      tracersRef.current = []
+      sparksRef.current = []
+      ringsRef.current = []
+      lockedIdRef.current = null
+      aimAngleRef.current = 0
+      muzzleFlashRef.current = 0
+      damageFlashRef.current = 0
+      killsRef.current = 0
+      spawnCountRef.current = 0
+      spawnTimerRef.current = 0
+      clockRef.current = 0
+      drawFrame()
     },
-    onStart: (actions) => loadWord(actions, false),
+    onStart: (actions) => {
+      spawnZombie(actions)
+      spawnTimerRef.current = 0.8
+      drawFrame()
+    },
     onTick: (dt, actions) => {
-      if (!wordRef.current) return
-      fuseLeftRef.current = Math.max(0, fuseLeftRef.current - dt)
-      const ratio = fuseLeftRef.current / Math.max(0.1, fuseTotalRef.current)
-      setFuseRatio(ratio)
-      setFuseSecondsLeft(fuseLeftRef.current)
-      drawFuse(ratio, ratio < 0.3, true)
+      clockRef.current += dt
+      muzzleFlashRef.current = Math.max(0, muzzleFlashRef.current - dt * 10)
+      damageFlashRef.current = Math.max(0, damageFlashRef.current - dt * 3)
 
-      if (fuseLeftRef.current <= 0) {
-        fastStreakRef.current = 0
-        setFastStreak(0)
-        triggerShake()
-        const ended = actions.loseLife(1)
-        if (!ended) loadWord(actions, true)
+      const rect = canvasRef.current?.getBoundingClientRect()
+      const cx = (rect?.width ?? 860) / 2
+      const cy = (rect?.height ?? 480) / 2
+      const level = actions.getMetrics().level
+
+      spawnTimerRef.current -= dt
+      if (spawnTimerRef.current <= 0 || zombiesRef.current.length === 0) {
+        spawnZombie(actions)
+        spawnTimerRef.current = Math.max(0.75, 2.0 - (level - 1) * 0.14)
       }
+
+      const kept: Zombie[] = []
+      let hits = 0
+      for (const z of zombiesRef.current) {
+        const dx = cx - z.x
+        const dy = cy - z.y
+        const dist = Math.hypot(dx, dy) || 1
+        z.x += (dx / dist) * z.speed * dt
+        z.y += (dy / dist) * z.speed * dt
+        z.hitFlash = Math.max(0, z.hitFlash - dt * 6)
+
+        if (dist <= 30 + z.radius * 0.5) {
+          hits += 1
+          emitSparks(cx, cy, '#ef4444', 18)
+          ringsRef.current.push({ x: cx, y: cy, radius: 16, life: 0.9, color: '#ef4444' })
+          if (lockedIdRef.current === z.id) lockedIdRef.current = null
+        } else {
+          kept.push(z)
+        }
+      }
+      zombiesRef.current = kept
+
+      const focus =
+        (lockedIdRef.current !== null
+          ? kept.find((z) => z.id === lockedIdRef.current)
+          : undefined) ??
+        [...kept].sort((a, b) => Math.hypot(cx - a.x, cy - a.y) - Math.hypot(cx - b.x, cy - b.y))[0]
+      if (focus) {
+        const desired = Math.atan2(focus.y - cy, focus.x - cx)
+        let diff = desired - aimAngleRef.current
+        while (diff > Math.PI) diff -= Math.PI * 2
+        while (diff < -Math.PI) diff += Math.PI * 2
+        aimAngleRef.current += diff * Math.min(1, dt * 15)
+      }
+
+      tracersRef.current = tracersRef.current
+        .map((tr) => ({ ...tr, life: tr.life - dt }))
+        .filter((tr) => tr.life > 0)
+
+      sparksRef.current = sparksRef.current
+        .map((s) => ({ ...s, x: s.x + s.vx * dt, y: s.y + s.vy * dt, life: s.life - dt }))
+        .filter((s) => s.life > 0)
+
+      ringsRef.current = ringsRef.current
+        .map((r) => ({ ...r, radius: r.radius + 170 * dt, life: r.life - dt * 1.5 }))
+        .filter((r) => r.life > 0)
+
+      if (hits > 0) {
+        damageFlashRef.current = 1
+        actions.loseLife(hits)
+      }
+      drawFrame()
     },
     onKey: (char, actions) => {
-      const current = wordRef.current
-      if (!current) return
+      const rect = canvasRef.current?.getBoundingClientRect()
+      const cx = (rect?.width ?? 860) / 2
+      const cy = (rect?.height ?? 480) / 2
+      const active = zombiesRef.current
 
-      if (char !== current[typedRef.current]) {
+      let target =
+        lockedIdRef.current !== null ? active.find((z) => z.id === lockedIdRef.current) : undefined
+      if (!target) {
+        target = active
+          .filter((z) => z.text[0] === char)
+          .sort((a, b) => Math.hypot(cx - a.x, cy - a.y) - Math.hypot(cx - b.x, cy - b.y))[0]
+        if (!target) {
+          actions.registerMiss()
+          return
+        }
+        lockedIdRef.current = target.id
+      }
+
+      if (char !== target.text[target.typed]) {
         actions.registerMiss()
-        triggerShake()
         return
       }
 
       actions.registerHit()
-      const nextIndex = typedRef.current + 1
-      typedRef.current = nextIndex
-      setTyped(nextIndex)
+      target.typed += 1
+      target.hitFlash = 1
+      muzzleFlashRef.current = 1
 
-      if (nextIndex >= current.length) {
-        const ratio = fuseLeftRef.current / Math.max(0.1, fuseTotalRef.current)
-        const elapsedSec = Math.max(0.12, (performance.now() - wordStartedAtRef.current) / 1000)
-        const burstWpm = Math.min(260, Math.round((current.length / 5 / elapsedSec) * 60))
+      // Tactical knockback + tracer round
+      const dx = target.x - cx
+      const dy = target.y - cy
+      const dist = Math.hypot(dx, dy) || 1
+      target.x += (dx / dist) * 10
+      target.y += (dy / dist) * 10
+      aimAngleRef.current = Math.atan2(dy, dx)
 
-        let overclockBonus = 0
-        if (elapsedSec <= 1.35) {
-          fastStreakRef.current += 1
-          setFastStreak(fastStreakRef.current)
-          if (fastStreakRef.current % 3 === 0) {
-            overclockBonus = 40
-            bonusFuseRef.current = 0.65
-            actions.playSfx('powerup')
-            actions.announce('Overclock 3× Fast Split · +0.65s Fuse!', 'powerup')
+      const incendiary = actions.getMetrics().combo >= 6
+      const tracerColor = incendiary ? '#f97316' : '#fef08a'
+      tracersRef.current.push({
+        x1: cx + Math.cos(aimAngleRef.current) * 24,
+        y1: cy + Math.sin(aimAngleRef.current) * 24,
+        x2: target.x,
+        y2: target.y,
+        life: 0.16,
+        color: tracerColor
+      })
+      emitSparks(target.x, target.y, incendiary ? '#fb923c' : '#a3e635', 6)
+
+      if (target.typed >= target.text.length) {
+        killsRef.current += 1
+        const bonus = target.kind === 'brute' ? 35 : target.kind === 'grenadier' ? 30 : 15
+        actions.completeWord(target.text, bonus)
+        emitSparks(target.x, target.y, target.kind === 'grenadier' ? '#facc15' : '#84cc16', 20)
+        ringsRef.current.push({
+          x: target.x,
+          y: target.y,
+          radius: 10,
+          life: 0.85,
+          color: target.kind === 'grenadier' ? '#facc15' : '#38bdf8'
+        })
+
+        const survivors = active.filter((z) => z.id !== target!.id)
+        if (target.kind === 'grenadier') {
+          for (const z of survivors) {
+            const rx = z.x - cx
+            const ry = z.y - cy
+            const rd = Math.hypot(rx, ry) || 1
+            z.x += (rx / rd) * 110
+            z.y += (ry / rd) * 110
           }
-        } else {
-          fastStreakRef.current = 0
-          setFastStreak(0)
+          ringsRef.current.push({ x: cx, y: cy, radius: 28, life: 1.25, color: '#facc15' })
+          actions.gainLife(1, 'Frag Grenade Blast · +1 Shield')
         }
 
-        const gained = actions.completeWord(current, Math.round(ratio * 30) + overclockBonus)
-        setLastSplit({ points: gained, seconds: elapsedSec, burstWpm })
-        setBestSplit((prev) => (prev === null || elapsedSec < prev ? elapsedSec : prev))
-        loadWord(actions, true)
+        zombiesRef.current = survivors
+        lockedIdRef.current = null
+        if (zombiesRef.current.length === 0) spawnZombie(actions)
       }
+      drawFrame()
     }
   })
-
-  useEffect(() => {
-    drawFuse(fuseRatio, fuseRatio < 0.3, engine.status === 'playing')
-  }, [drawFuse, fuseRatio, engine.status])
-
-  const urgent = fuseRatio < 0.3
-  const wordProgressPct = word.length ? Math.round((typed / word.length) * 100) : 0
 
   return (
     <GameShell
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Chain 3 fast splits (<1.35s) to trigger Overclock (+40 pts & +0.65s fuse cushion) · read ahead in the queue"
+      footerHint="Type any zombie's first letter to aim & fire · kill Golden Grenadiers for a shockwave blast +1 shield"
     >
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8">
-        {/* Live split-time telemetry */}
-        <div className="flex min-h-7 flex-wrap items-center justify-center gap-3 text-xs">
-          {lastSplit && engine.status === 'playing' ? (
-            <div className="tnum inline-flex flex-wrap items-center justify-center gap-2.5 text-sub">
-              <span className="inline-flex items-center gap-1 font-semibold text-accent">
-                <Zap size={12} /> +{lastSplit.points}
-              </span>
-              <span className="text-faint">·</span>
-              <span>{lastSplit.seconds.toFixed(2)}s split</span>
-              <span className="text-faint">·</span>
-              <span className="font-medium text-text">{lastSplit.burstWpm} wpm burst</span>
-              {bestSplit !== null && (
-                <>
-                  <span className="text-faint">·</span>
-                  <span className="text-faint">Best {bestSplit.toFixed(2)}s</span>
-                </>
-              )}
-              {fastStreak > 0 && (
-                <>
-                  <span className="text-faint">·</span>
-                  <span className="font-semibold text-amber-400">
-                    Overclock {fastStreak % 3 || 3}/3
-                  </span>
-                </>
-              )}
-            </div>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-sub">
-              <Flame size={12} className="text-accent" /> Fuse armed — disarm rapidly
-            </span>
-          )}
-        </div>
-
-        {/* Active defusal word module */}
-        <div
-          className={cn(
-            'relative mt-3 overflow-hidden rounded-2xl border px-9 py-6 font-mono text-4xl font-semibold tracking-[0.06em] transition-transform sm:text-5xl',
-            shake
-              ? 'translate-x-1 border-error/80 bg-error/10'
-              : urgent
-                ? 'border-error/55 bg-surface shadow-[0_0_28px_-10px_var(--c-error)]'
-                : 'border-line/70 bg-surface'
-          )}
-        >
-          {/* Subtle disarm progress line along bottom edge */}
-          <div
-            className="absolute bottom-0 left-0 h-[3px] bg-accent transition-all duration-75"
-            style={{ width: `${wordProgressPct}%` }}
-          />
-          <span className="text-accent">{word.slice(0, typed)}</span>
-          <span className="border-b-2 border-accent text-text">{word[typed] ?? ''}</span>
-          <span className="text-sub/55">{word.slice(typed + 1)}</span>
-        </div>
-
-        {/* Physical sparking fuse canvas */}
-        <div className="mt-6 w-full max-w-md">
-          <canvas ref={fuseCanvasRef} className="block h-[44px] w-full" />
-          <div className="tnum flex items-center justify-between px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-faint">
-            <span className={cn(urgent && 'text-error')}>
-              {urgent ? 'Critical — Cut now' : 'Burning fuse'}
-            </span>
-            <span className={cn(urgent ? 'text-error' : 'text-sub')}>
-              {fuseSecondsLeft.toFixed(2)}s left
-            </span>
-          </div>
-        </div>
-
-        {/* 2-word read-ahead conveyor queue */}
-        {queue[0] && (
-          <div className="mt-6 flex items-center gap-2.5 text-xs">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-faint">
-              Queue
-            </span>
-            <span className="rounded-lg border border-line/65 bg-elevated/45 px-3 py-1 font-mono font-medium text-text">
-              {queue[0]}
-            </span>
-            {queue[1] && (
-              <>
-                <span className="text-faint">→</span>
-                <span className="rounded-lg border border-line/40 bg-elevated/20 px-2.5 py-1 font-mono text-sub/75">
-                  {queue[1]}
-                </span>
-              </>
-            )}
-          </div>
-        )}
-      </div>
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>
   )
 }

@@ -140,6 +140,42 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
 
     ctx.clearRect(0, 0, width, height)
 
+    // Cyber-metro twilight skyline backdrop
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, height)
+    skyGrad.addColorStop(0, '#070b1a')
+    skyGrad.addColorStop(0.52, '#111b36')
+    skyGrad.addColorStop(1, '#090e1f')
+    ctx.fillStyle = skyGrad
+    ctx.fillRect(0, 0, width, height)
+
+    // Parallax scrolling neon skyline silhouettes behind the elevated maglev tracks
+    ctx.save()
+    const scrollFar = (t * 28) % 120
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)'
+    for (let i = -1; i < Math.ceil(width / 60) + 2; i += 1) {
+      const bx = i * 60 - (scrollFar % 60)
+      const bh = 42 + ((Math.abs(i * 19 + 7) % 5) * 18)
+      ctx.fillRect(bx, height - bh, 46, bh)
+      // Glowing skyline spire window strips
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.18)' : 'rgba(244, 114, 182, 0.16)'
+      ctx.fillRect(bx + 8, height - bh + 8, 30, 3)
+      ctx.fillRect(bx + 8, height - bh + 18, 18, 3)
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)'
+    }
+
+    // Overhead maglev tunnel gantry arches rushing right-to-left
+    const gantrySpacing = 180
+    const gantryOffset = (t * 240) % gantrySpacing
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)'
+    ctx.lineWidth = 6
+    for (let gx = width - gantryOffset; gx > -20; gx -= gantrySpacing) {
+      ctx.beginPath()
+      ctx.moveTo(gx, 0)
+      ctx.lineTo(gx, height)
+      ctx.stroke()
+    }
+    ctx.restore()
+
     // Draw 3 Maglev express tracks with animated rushing chevron markers
     for (let lane = 0; lane < LANE_COUNT; lane += 1) {
       const cy = laneCenterY(lane, height)

@@ -148,21 +148,36 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
 
     ctx.clearRect(0, 0, width, height)
 
-    // Twilight horizon glow
+    // Rich dusk-to-midnight cyberpunk sunset sky gradient
     const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY)
-    skyGrad.addColorStop(0, `${palette.bg}00`)
-    skyGrad.addColorStop(1, `${palette.accent}14`)
+    skyGrad.addColorStop(0, '#090d24')
+    skyGrad.addColorStop(0.48, '#1e1b4b')
+    skyGrad.addColorStop(0.82, '#4c1d4f')
+    skyGrad.addColorStop(1, '#9a3412')
     ctx.fillStyle = skyGrad
     ctx.fillRect(0, 0, width, groundY)
 
-    // Crescent moon & atmospheric halo
-    ctx.fillStyle = `${palette.accent}14`
+    // Subtle twilight stars high in the sky
+    for (let i = 0; i < 24; i += 1) {
+      const sx = ((i * 53 + 17) % 100) * (width / 100)
+      const sy = ((i * 29 + 7) % 45) * (groundY / 100)
+      const alpha = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2 + i))
+      ctx.fillStyle = `rgba(224, 242, 254, ${alpha})`
+      ctx.fillRect(sx, sy, 1.8, 1.8)
+    }
+
+    // Warm golden moon & atmospheric sunset halo
+    const moonGrad = ctx.createRadialGradient(width * 0.84, height * 0.2, 12, width * 0.84, height * 0.2, 64)
+    moonGrad.addColorStop(0, 'rgba(254, 240, 138, 0.52)')
+    moonGrad.addColorStop(0.45, 'rgba(251, 146, 60, 0.22)')
+    moonGrad.addColorStop(1, 'rgba(251, 146, 60, 0)')
+    ctx.fillStyle = moonGrad
     ctx.beginPath()
-    ctx.arc(width * 0.84, height * 0.2, 46, 0, Math.PI * 2)
+    ctx.arc(width * 0.84, height * 0.2, 64, 0, Math.PI * 2)
     ctx.fill()
-    ctx.fillStyle = `${palette.accent}38`
+    ctx.fillStyle = '#fef3c7'
     ctx.beginPath()
-    ctx.arc(width * 0.84, height * 0.2, 24, 0, Math.PI * 2)
+    ctx.arc(width * 0.84, height * 0.2, 21, 0, Math.PI * 2)
     ctx.fill()
 
     // Layer 1: Far skyline parallax

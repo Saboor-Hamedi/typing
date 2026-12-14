@@ -275,9 +275,56 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     const laneW = roadW / 3
     const playerY = height * 0.65
 
-    // Deep night track shoulder
-    ctx.fillStyle = palette.bg
+    // Textured twilight race-circuit turf embankments
+    const turfGrad = ctx.createLinearGradient(0, 0, width, 0)
+    turfGrad.addColorStop(0, '#071710')
+    turfGrad.addColorStop(0.24, '#0c2419')
+    turfGrad.addColorStop(0.5, '#091a13')
+    turfGrad.addColorStop(0.76, '#0c2419')
+    turfGrad.addColorStop(1, '#071710')
+    ctx.fillStyle = turfGrad
     ctx.fillRect(0, 0, width, height)
+
+    // Scrolling roadside pine trees & track floodlight poles along both embankments
+    const propSpacing = 128
+    const propShift = roadOffsetRef.current % propSpacing
+    for (let py = -propSpacing + propShift; py < height + propSpacing; py += propSpacing) {
+      const idx = Math.floor((py - propShift) / propSpacing)
+      for (const side of [-1, 1]) {
+        const edgeX = side < 0 ? roadLeft - 38 : roadLeft + roadW + 38
+        if (edgeX > 16 && edgeX < width - 16) {
+          // Trackside pine canopy
+          const treeX = edgeX + side * (22 + (Math.abs(idx * 17) % 34))
+          if (treeX > 12 && treeX < width - 12) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
+            ctx.beginPath()
+            ctx.arc(treeX + 4, py + 4, 17, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.fillStyle = '#14532d'
+            ctx.beginPath()
+            ctx.arc(treeX, py, 16, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.fillStyle = '#166534'
+            ctx.beginPath()
+            ctx.arc(treeX - 3, py - 3, 10, 0, Math.PI * 2)
+            ctx.fill()
+          }
+          // Stadium light pole with warm glow spilling toward track
+          const lampY = py + propSpacing * 0.5
+          const lampGlow = ctx.createRadialGradient(edgeX, lampY, 2, edgeX, lampY, 44)
+          lampGlow.addColorStop(0, 'rgba(254, 240, 138, 0.36)')
+          lampGlow.addColorStop(1, 'rgba(254, 240, 138, 0)')
+          ctx.fillStyle = lampGlow
+          ctx.beginPath()
+          ctx.arc(edgeX, lampY, 44, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.fillStyle = '#fef08a'
+          ctx.beginPath()
+          ctx.arc(edgeX, lampY, 3, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+    }
 
     // Peripheral motion speed lines during high speed / nitro
     const speedRatio = Math.max(0, (speedRef.current - 140) / 140) + nitroRef.current * 0.8

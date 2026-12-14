@@ -125,14 +125,14 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'code-terminal',
-    title: 'Dev Terminal',
-    tagline: 'Learn real Git, Docker, SQL & Linux production commands',
+    title: 'Cyber Siege',
+    tagline: 'Defend a live global server radar with real DevOps CLI commands',
     description:
-      'Interactive DevOps simulator teaching real engineering commands with plain-English explanations, realistic stdout logs, and live cluster recovery.',
+      'Command a live global server defense topology map while executing real Git, Docker, Kubernetes, SQL, and Linux production commands to block DDoS packets and resolve P1 incidents.',
     rules: [
       'Filter by All DevOps, Git, Docker & K8s, SQL, or Node & Shell tracks.',
-      'Read the live explanation banner to build real CLI muscle memory.',
-      'Execute commands before timeout to bring cluster nodes online.'
+      'Each keystroke fires counter-firewall pulses across the global node radar.',
+      'Resolve amber P1 Incident Hotfixes before breach to restore +1 shield.'
     ],
     accentBadge: 'Dev CLI'
   },
@@ -151,29 +151,29 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'speed-blitz',
-    title: 'Blitz',
-    tagline: 'Disarm each word before the sparking fuse hits the core',
+    title: 'Zombie Outbreak',
+    tagline: 'Hold the rain-slicked intersection against an endless undead horde',
     description:
-      'A live sparking braided fuse burns toward the detonator. Disarm words rapidly to track split times and burst WPM while reading ahead in the 2-word conveyor queue.',
+      'Top-down tactical survival shooter set on a moonlit rainy street. Aim your 360° flashlight and gun down Walkers, Sprinters, Armored Brutes, and Golden Frag Grenadiers.',
     rules: [
-      'Type the active word cleanly before the sparking ember reaches the detonator.',
-      'Read ahead in the 2-word queue to chain fast splits and speed bonuses.',
-      'Letting the fuse burn out costs a life and resets your streak.'
+      'Type any zombie’s first letter to aim and unleash tracer rounds with knockback.',
+      'Build a 6× combo to unlock Incendiary Rounds; eliminate Golden Grenadiers for an explosion & +1 shield.',
+      'Stop the horde before they breach your survivor perimeter.'
     ],
-    accentBadge: 'Tempo'
+    accentBadge: 'Shooter'
   },
   {
     id: 'memory-flash',
-    title: 'Flashback',
-    tagline: 'Memorize mechanical split-flap flashes and type blind',
+    title: 'Vault Heist',
+    tagline: 'Crack rotating bank vaults and dodge sweeping security lasers',
     description:
-      'Words flash inside a mechanical split-flap shutter board before snapping closed. Recall words blind for a Pure Recall Streak, or tap Space for a tactical flash peek.',
+      'High-stakes stealth bank heist. Memorize holographic vault passcodes, retract locking bolts blind from memory, and haul out gold bars and diamonds without tripping the alarm.',
     rules: [
-      'Study the word during the exposure window before the shutters snap shut.',
-      'Completing masked words without peeking awards +30 and builds a Pure Recall Streak.',
-      'Press Space for a quick 0.45s peek (no life lost); wrong keys cost a life.'
+      'Memorize the holographic passcode before stealth shroud engages.',
+      'Press Space for a quick Thermal Scanner Peek; cracking 5 vaults cleanly restores +1 shield.',
+      'Crack every vault before the alarm laser sweep triggers a breach.'
     ],
-    accentBadge: 'Recall'
+    accentBadge: 'Stealth'
   },
   {
     id: 'core-defense',
@@ -190,29 +190,29 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'anagram-burst',
-    title: 'Unscramble',
-    tagline: 'Unscramble physical letter tiles against the clock',
+    title: 'Alchemy Lab',
+    tagline: 'Brew enchanted elixirs by launching crystal runes into the cauldron',
     description:
-      'Bevelled letter tiles sit in a tactile tray with a live countdown. Deduce the word to drop tiles into answer slots, or press Space anytime to reshuffle remaining letters.',
+      'Candlelit fantasy alchemist workshop. Unscramble orbiting glowing letter runes to drop them straight into your bubbling copper cauldron before the potion boils over.',
     rules: [
-      'Type the unscrambled word to pull matching tiles down into solved slots.',
-      'Press Space anytime to reshuffle the remaining letter tiles without penalty.',
-      'Solving before 35% time earns a no-hint streak bonus; timeout costs a life.'
+      'Type the unscrambled reagent word to arc crystal runes into the cauldron.',
+      'Press Space anytime to swirl and rearrange the orbiting runes with no penalty.',
+      'Brew 5 clean potions without hints to restore +1 shield.'
     ],
-    accentBadge: 'Puzzle'
+    accentBadge: 'Fantasy'
   },
   {
     id: 'word-chain',
-    title: 'Linkup',
-    tagline: 'Forge a continuous letter-to-letter word chain',
+    title: 'Sky Hopper',
+    tagline: 'Leap across sunlit floating sky-islands by chaining bridge letters',
     description:
-      'Every new word snaps onto the last letter of the word you just cleared. Watch your connected trail grow while each unbroken link scales your bonus.',
+      'Sprint and leap across floating cloud-sea islands. Each island’s final letter sparks a golden wind bridge to the next island’s starting letter—clear the word before the rock crumbles.',
     rules: [
-      'Watch the glowing bridge sockets linking each word’s ending to the next start.',
-      'Clear words before the link timer expires to keep your chain unbroken.',
-      'Longer chains scale your per-word link bonus up to +45.'
+      'Type each floating island’s word to sprint across and leap to the next island.',
+      'Every new island begins with the last letter of the island you just leaped from.',
+      'Reach every 10th Golden Sky Sanctuary island to restore +1 shield.'
     ],
-    accentBadge: 'Flow'
+    accentBadge: 'Adventure'
   },
   {
     id: 'track-runner',
@@ -229,40 +229,40 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'boss-raid',
-    title: 'Boss Fight',
-    tagline: 'Shatter endless bosses with typing combos',
+    title: 'Dungeon Quest',
+    tagline: 'Slay fantasy dungeon monsters with sword combos & Fireball spells',
     description:
-      'Face escalating typing bosses with heavy HP pools. Every cleared word strikes the boss, while combos trigger critical damage.',
+      'Torchlit medieval dungeon RPG. Battle Goblin Raiders, Bone Warlords, Obsidian Minotaurs, and Crimson Dragons as you upgrade blades, parry heavy swings, and unleash Fireball Ultimates.',
     rules: [
-      'Type words rapidly to deal damage before the boss attack bar fills.',
-      'High combos deal bonus critical damage and stagger the boss charge.',
-      'Defeating a boss restores 1 life and summons a stronger challenger.'
+      'Type battle words to swing your knight’s blade and build Mana for 2× Fireballs.',
+      'Finish words during the red 70% enemy charge window to trigger a 1.6× Shield Parry.',
+      'Defeating each monster drops gold loot, upgrades your blade, and restores +1 shield.'
     ],
-    accentBadge: 'Combat'
+    accentBadge: 'RPG'
   },
   {
     id: 'mirror-mind',
-    title: 'Mirror',
-    tagline: 'Decode frosted-glass mirror reflections at speed',
+    title: 'Laser Prism',
+    tagline: 'Refract mirrored celestial runes through a crystal observatory prism',
     description:
-      'Words appear reversed inside a frosted optical glass chamber above a reflection axis. Read right-to-left and decode forward into the illuminated output rail.',
+      'Step inside a starlit brass observatory. A golden sunbeam refracts reversed words across a crystal mirror—read right-to-left and fire prismatic lasers to lock forward runes below.',
     rules: [
-      'Read the mirrored reflection right-to-left and type the normal word forward.',
-      'Each decoded letter locks into the forward rail below the reflection axis.',
-      'Letting the optical lock expire costs a life.'
+      'Read the mirrored rune monolith right-to-left and type the normal word forward.',
+      'Every correct key fires a prismatic laser lock from the central crystal prism.',
+      'Chain 5 fast clean decodes (>50% time left) to restore +1 shield.'
     ],
-    accentBadge: 'Reflex'
+    accentBadge: 'Optical'
   },
   {
     id: 'pulse-cadence',
-    title: 'Beat Pulse',
-    tagline: 'Sync final keystrokes to the live BPM equalizer ring',
+    title: 'Neon Stage',
+    tagline: 'Ride a live 3D concert rhythm highway & erupt stage pyrotechnics',
     description:
-      'A 24-bar radial equalizer and expanding pulse wave lock to escalating BPM. Land the final letter on the outer sweet-spot ring for Perfect (+35) and Great (+18) timing streaks.',
+      'Take center stage beneath sweeping spotlights and twin bouncing equalizer towers. Type lyrics down a scrolling synthwave highway and land final letters on the Hit Bar for PERFECT pyrotechnics.',
     rules: [
-      'Type smoothly while tracking the expanding pulse wave against the outer ring.',
-      'Complete the final letter in the sweet spot for PERFECT (+35) or GREAT (+18).',
-      'Letting the word window expire breaks your beat streak and costs a life.'
+      'Follow the live BPM metronome and glowing beat bars racing toward the Hit Bar.',
+      'Finish the final letter as the beat bar crosses the Hit Bar for PERFECT (+35) or GREAT (+18).',
+      'Chain 5 on-beat clears in a row to restore +1 shield.'
     ],
     accentBadge: 'Rhythm'
   }

@@ -8,27 +8,17 @@ import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   Flame,
-  Gauge,
-  GraduationCap,
   Heart,
   Pause,
   Play,
   RotateCcw,
-  Sparkles,
   Star,
-  Target,
-  Trophy,
   Volume2,
   VolumeX
 } from 'lucide-react'
-import {
-  ARCADE_PACE_CONFIG,
-  TRAINING_PACKS,
-  type ArcadePace,
-  type GameEngineController,
-  type GameMeta
-} from '../../engine'
+import type { GameEngineController, GameMeta } from '../../engine'
 import { cn } from '../../lib/utils'
+import GameOverlayModal from './GameOverlayModal'
 
 interface GameShellProps {
   meta: GameMeta
@@ -43,26 +33,14 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
     status,
     metrics,
     highScore,
-    isNewBest,
     isFavorite,
     lastEvent,
     soundEnabled,
     toggleSound,
     toggleFavorite,
-    pace,
-    setPace,
-    trainingPack,
-    setTrainingPack,
-    activeRequirement,
-    levelUnlock,
-    start,
     togglePause,
     restart
   } = engine
-
-  const activePackMeta =
-    TRAINING_PACKS.find((pack) => pack.id === trainingPack) ?? TRAINING_PACKS[0]
-  const activePaceMeta = ARCADE_PACE_CONFIG[pace]
 
   const [damageFlash, setDamageFlash] = useState(false)
   const [healFlash, setHealFlash] = useState(false)
@@ -292,253 +270,13 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
           </div>
         )}
 
-        {/* Idle / Start Overlay */}
-        {status === 'idle' && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/75 p-6 backdrop-blur-sm">
-            <div className="w-full max-w-md rounded-2xl border border-line/80 bg-surface p-6 text-center shadow-[0_20px_50px_-16px_var(--c-shadow)]">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">
-                {meta.accentBadge} mode · endless
-              </div>
-              <h2 className="mt-1 text-xl font-semibold text-text">{meta.title}</h2>
-              <p className="mt-1.5 text-xs text-sub">{meta.description}</p>
-
-              <ul className="mt-4 space-y-1.5 rounded-xl border border-line/50 bg-elevated/30 p-3.5 text-left text-[11px] text-sub">
-                {meta.rules.map((rule, index) => (
-                  <li key={index} className="flex items-start gap-2">
-                    <span className="mt-0.5 text-accent">•</span>
-                    <span>{rule}</span>
-                  </li>
-                ))}
-              </ul>
-
-              {/* Educational Vocabulary / Curriculum Pack + Arcade Pace Selector */}
-              <div className="mt-3 space-y-2.5 rounded-xl border border-line/55 bg-elevated/25 p-3 text-left">
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between text-[10px]">
-                    <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em] text-sub">
-                      <GraduationCap size={12} className="text-accent" /> Training Pack
-                    </span>
-                    <span className="text-[10px] text-faint">{activePackMeta.label}</span>
-                  </div>
-                  <div className="grid grid-cols-5 gap-1">
-                    {TRAINING_PACKS.map((pack) => {
-                      const active = pack.id === trainingPack
-                      return (
-                        <button
-                          key={pack.id}
-                          type="button"
-                          onClick={() => setTrainingPack(pack.id)}
-                          title={pack.description}
-                          className={cn(
-                            'whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[10px] font-medium transition-colors',
-                            active
-                              ? 'bg-accent font-semibold text-bg'
-                              : 'bg-bg/50 text-sub hover:bg-elevated hover:text-text'
-                          )}
-                        >
-                          {pack.shortLabel}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                <div className="border-t border-line/40 pt-2">
-                  <div className="mb-1.5 flex items-center justify-between text-[10px]">
-                    <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em] text-sub">
-                      <Gauge size={12} className="text-accent" /> Arcade Pace
-                    </span>
-                    <span className="tnum text-[10px] text-faint">{activePaceMeta.hint}</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {(['chill', 'standard', 'pro'] as ArcadePace[]).map((mode) => {
-                      const active = mode === pace
-                      const cfg = ARCADE_PACE_CONFIG[mode]
-                      return (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => setPace(mode)}
-                          className={cn(
-                            'whitespace-nowrap rounded-lg px-2 py-1.5 text-[10px] font-medium transition-colors',
-                            active
-                              ? 'bg-accent font-semibold text-bg'
-                              : 'bg-bg/50 text-sub hover:bg-elevated hover:text-text'
-                          )}
-                        >
-                          {cfg.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Profile avatar level unlock goal */}
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-accent/25 bg-accent-soft/60 px-3 py-2 text-left text-[10px]">
-                <span className="inline-flex items-center gap-1.5 font-medium text-accent">
-                  <Target size={12} /> Profile Lvl {activeRequirement.level} (
-                  {activeRequirement.tierLabel})
-                </span>
-                <span className="tnum text-sub">
-                  {activeRequirement.minWpm} wpm · {activeRequirement.minAccuracy}% ·{' '}
-                  {activeRequirement.minWords}w
-                  {activeRequirement.minCombo > 0 ? ` · ${activeRequirement.minCombo}×` : ''}
-                </span>
-              </div>
-
-              {highScore.plays > 0 && (
-                <div className="mt-3 flex items-center justify-center gap-4 text-[11px] text-sub">
-                  <span className="inline-flex items-center gap-1 text-accent">
-                    <Trophy size={12} /> Best {highScore.bestScore.toLocaleString()}
-                  </span>
-                  <span className="tnum">{highScore.bestWpm} wpm</span>
-                  <span className="tnum">{highScore.bestWords} words</span>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={start}
-                className="btn btn-accent mt-4 w-full justify-center"
-              >
-                <Play size={14} /> Start {meta.title}
-              </button>
-              <p className="mt-2.5 text-[10px] text-faint">
-                Press <kbd className="rounded bg-elevated px-1.5 py-0.5 text-sub">Enter</kbd> or{' '}
-                <kbd className="rounded bg-elevated px-1.5 py-0.5 text-sub">Space</kbd> to begin
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Pause Overlay */}
-        {status === 'paused' && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/70 p-6 backdrop-blur-sm">
-            <div className="w-full max-w-xs rounded-2xl border border-line/80 bg-surface p-6 text-center shadow-[0_20px_50px_-16px_var(--c-shadow)]">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">
-                Paused
-              </div>
-              <h2 className="mt-1 text-lg font-semibold text-text">{meta.title}</h2>
-              <div className="mt-5 flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={togglePause}
-                  className="btn btn-accent justify-center"
-                >
-                  <Play size={14} /> Resume
-                </button>
-                <button type="button" onClick={restart} className="btn justify-center">
-                  <RotateCcw size={14} /> Restart
-                </button>
-                <button type="button" onClick={onBack} className="btn btn-ghost justify-center">
-                  Switch game
-                </button>
-              </div>
-              <p className="mt-3 text-[10px] text-faint">Esc to resume · Tab to restart</p>
-            </div>
-          </div>
-        )}
-
-        {/* Game Over Overlay */}
-        {status === 'gameover' && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/80 p-6 backdrop-blur-sm">
-            <div className="w-full max-w-md rounded-2xl border border-line/80 bg-surface p-6 text-center shadow-[0_20px_50px_-16px_var(--c-shadow)]">
-              <div className="flex items-center justify-center gap-2">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-sub">
-                  Run complete
-                </span>
-                {isNewBest && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent">
-                    <Trophy size={10} /> New best
-                  </span>
-                )}
-              </div>
-
-              <div className="tnum mt-2 text-4xl font-semibold tracking-tight text-accent">
-                {metrics.score.toLocaleString()}
-              </div>
-              <div className="mt-0.5 text-[11px] text-faint">
-                Personal best: {highScore.bestScore.toLocaleString()}
-              </div>
-
-              {/* Profile avatar unlock status */}
-              {levelUnlock && (
-                <div
-                  className={cn(
-                    'mt-4 rounded-xl border px-3 py-2 text-xs',
-                    levelUnlock.unlocked
-                      ? 'border-accent/45 bg-accent-soft text-accent'
-                      : 'border-line/50 bg-elevated/30 text-sub'
-                  )}
-                >
-                  {levelUnlock.unlocked ? (
-                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <Sparkles size={13} /> Profile Level {levelUnlock.evaluatedLevel} cleared! New
-                      avatar unlocked.
-                    </span>
-                  ) : (
-                    <span className="text-[11px]">
-                      Profile Level {levelUnlock.evaluatedLevel} (
-                      {levelUnlock.requirement.tierLabel}
-                      ): {levelUnlock.reason}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              <div className="mt-4 grid grid-cols-4 gap-2">
-                {[
-                  { label: 'WPM', value: String(metrics.wpm) },
-                  { label: 'Accuracy', value: `${metrics.accuracy}%` },
-                  { label: 'Words', value: String(metrics.wordsCleared) },
-                  { label: 'Max combo', value: String(metrics.maxCombo) }
-                ].map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-xl border border-line/50 bg-elevated/30 px-2 py-2.5"
-                  >
-                    <div className="tnum text-base font-semibold text-text">{stat.value}</div>
-                    <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-faint">
-                      {stat.label}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Educational coaching takeaway */}
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line/45 bg-elevated/25 px-3 py-2 text-[11px] text-sub">
-                <span className="inline-flex items-center gap-1.5">
-                  <GraduationCap size={13} className="text-accent" />
-                  <span>{activePackMeta.label} pack</span>
-                </span>
-                <span className="tnum text-[10px] text-faint">
-                  {metrics.accuracy >= 96
-                    ? 'Precision mastery — push speed next run'
-                    : metrics.accuracy >= 90
-                      ? 'Steady pace — focus on clean first keystrokes'
-                      : 'Slow down 10% to lock in muscle memory'}
-                </span>
-              </div>
-
-              <div className="mt-5 flex gap-2">
-                <button
-                  type="button"
-                  onClick={restart}
-                  className="btn btn-accent flex-1 justify-center"
-                >
-                  <RotateCcw size={14} /> Play again
-                </button>
-                <button type="button" onClick={onBack} className="btn flex-1 justify-center">
-                  All games
-                </button>
-              </div>
-              <p className="mt-2.5 text-[10px] text-faint">
-                {footerHint ? `${footerHint} · ` : ''}Esc pause · Tab restart
-              </p>
-            </div>
-          </div>
-        )}
+        {/* Unified Compact Overlay Modal (Idle, Paused, Game Over) */}
+        <GameOverlayModal
+          meta={meta}
+          engine={engine}
+          onBack={onBack}
+          footerHint={footerHint}
+        />
       </div>
     </div>
   )

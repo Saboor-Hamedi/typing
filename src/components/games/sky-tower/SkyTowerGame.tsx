@@ -110,19 +110,31 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
 
     ctx.clearRect(0, 0, width, height)
 
-    // Dynamic altitude sky backdrop (warm horizon → deep stratosphere)
+    // Painted dynamic altitude sky backdrop (golden-hour skyline → cobalt twilight → deep stratosphere)
     const skyGrad = ctx.createLinearGradient(0, 0, 0, height)
-    skyGrad.addColorStop(0, palette.bg)
-    skyGrad.addColorStop(1, altitudeFactor > 0.5 ? palette.bg : `${palette.accent}14`)
+    if (altitudeFactor < 0.45) {
+      skyGrad.addColorStop(0, '#0c1c3a')
+      skyGrad.addColorStop(0.58, '#1e3a6d')
+      skyGrad.addColorStop(0.86, '#7c3a58')
+      skyGrad.addColorStop(1, '#c26d3a')
+    } else if (altitudeFactor < 0.8) {
+      skyGrad.addColorStop(0, '#060c20')
+      skyGrad.addColorStop(0.55, '#132752')
+      skyGrad.addColorStop(1, '#29487d')
+    } else {
+      skyGrad.addColorStop(0, '#02040d')
+      skyGrad.addColorStop(0.6, '#091332')
+      skyGrad.addColorStop(1, '#172554')
+    }
     ctx.fillStyle = skyGrad
     ctx.fillRect(0, 0, width, height)
 
     // High-altitude stars fade in as your tower climbs into the stratosphere
-    if (altitudeFactor > 0.2) {
-      const starAlpha = (altitudeFactor - 0.2) / 0.8
-      ctx.fillStyle = palette.text
+    if (altitudeFactor > 0.12) {
+      const starAlpha = Math.min(1, (altitudeFactor - 0.12) / 0.72)
+      ctx.fillStyle = '#e0f2fe'
       for (const s of STARS) {
-        ctx.globalAlpha = starAlpha * (0.35 + 0.35 * Math.sin(t * 2 + s.x))
+        ctx.globalAlpha = starAlpha * (0.35 + 0.5 * Math.sin(t * 2 + s.x))
         ctx.beginPath()
         ctx.arc((s.x / 100) * width, (s.y / 100) * height, s.r, 0, Math.PI * 2)
         ctx.fill()
@@ -130,8 +142,8 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       ctx.globalAlpha = 1
     }
 
-    // Drifting ambient sky clouds
-    ctx.fillStyle = `${palette.elevated}88`
+    // Soft sunlit drifting sky clouds
+    ctx.fillStyle = altitudeFactor > 0.6 ? 'rgba(148, 163, 184, 0.22)' : 'rgba(254, 215, 170, 0.22)'
     for (const c of CLOUDS) {
       const cx = ((c.x * width + t * c.spd) % (width + 140)) - 70
       const cy = c.y * height + altitudeFactor * 60

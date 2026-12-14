@@ -155,24 +155,74 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
 
     ctx.clearRect(0, 0, width, height)
 
-    // Deep space vertical wash
+    // Rich orbital deep-space sky with nebula clouds and glowing Earth limb
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height)
-    bgGrad.addColorStop(0, `${palette.bg}15`)
-    bgGrad.addColorStop(0.75, `${palette.surface}30`)
-    bgGrad.addColorStop(1, `${palette.accent}12`)
+    bgGrad.addColorStop(0, '#040714')
+    bgGrad.addColorStop(0.55, '#0b1430')
+    bgGrad.addColorStop(0.86, '#10244a')
+    bgGrad.addColorStop(1, '#14335e')
     ctx.fillStyle = bgGrad
     ctx.fillRect(0, 0, width, height)
 
-    // Subtle twinkling starfield
+    // Cosmic indigo & teal nebula clouds
+    const neb1 = ctx.createRadialGradient(width * 0.22, height * 0.26, 10, width * 0.22, height * 0.26, width * 0.36)
+    neb1.addColorStop(0, 'rgba(99, 102, 241, 0.22)')
+    neb1.addColorStop(0.55, 'rgba(56, 189, 248, 0.08)')
+    neb1.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    ctx.fillStyle = neb1
+    ctx.fillRect(0, 0, width, height)
+
+    const neb2 = ctx.createRadialGradient(width * 0.78, height * 0.34, 12, width * 0.78, height * 0.34, width * 0.32)
+    neb2.addColorStop(0, 'rgba(168, 85, 247, 0.18)')
+    neb2.addColorStop(0.6, 'rgba(14, 165, 233, 0.07)')
+    neb2.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    ctx.fillStyle = neb2
+    ctx.fillRect(0, 0, width, height)
+
+    // Distant ringed gas planet in upper right orbit
+    ctx.save()
+    const px = width * 0.84
+    const py = height * 0.2
+    const pGrad = ctx.createRadialGradient(px - 7, py - 6, 3, px, py, 24)
+    pGrad.addColorStop(0, '#93c5fd')
+    pGrad.addColorStop(0.55, '#3b82f6')
+    pGrad.addColorStop(1, '#1e1b4b')
+    ctx.fillStyle = pGrad
+    ctx.globalAlpha = 0.55
+    ctx.beginPath()
+    ctx.arc(px, py, 22, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.42)'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.ellipse(px, py, 40, 10, -0.28, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+
+    // Crisp twinkling starfield
     for (const s of STARS) {
-      const alpha = 0.22 + 0.28 * (0.5 + 0.5 * Math.sin(t * 2 + s.twinkle))
-      ctx.fillStyle = palette.text
+      const alpha = 0.3 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2 + s.twinkle))
+      ctx.fillStyle = '#e0f2fe'
       ctx.globalAlpha = alpha
       ctx.beginPath()
       ctx.arc((s.x / 100) * width, (s.y / 100) * height, s.r, 0, Math.PI * 2)
       ctx.fill()
     }
     ctx.globalAlpha = 1
+
+    // Glowing planetary atmosphere horizon curve behind the shield
+    ctx.save()
+    const earthR = Math.max(width * 1.15, 760)
+    const earthCy = height + earthR - 64
+    const atmoGrad = ctx.createRadialGradient(width / 2, earthCy, earthR - 18, width / 2, earthCy, earthR + 42)
+    atmoGrad.addColorStop(0, 'rgba(14, 165, 233, 0.38)')
+    atmoGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.16)')
+    atmoGrad.addColorStop(1, 'rgba(56, 189, 248, 0)')
+    ctx.fillStyle = atmoGrad
+    ctx.beginPath()
+    ctx.arc(width / 2, earthCy, earthR + 42, Math.PI * 1.15, Math.PI * 1.85)
+    ctx.fill()
+    ctx.restore()
 
     // Curved planetary energy shield dome along bottom
     ctx.save()
