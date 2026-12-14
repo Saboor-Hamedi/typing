@@ -1,8 +1,8 @@
 /**
  * Zombie Outbreak (id: 'speed-blitz') — Top-Down 2D Survival Horde Shooter.
- * Uses the shared realistic `drawTopDownSurvivorRig` & `drawTopDownZombieRig`,
- * `CanvasFxSystem` (directional rifle recoil, 40ms hit-stop on Grenadier/Brute
- * kills, blast shockwaves, shell sparks, and popups), and `drawWordPlaque`.
+ * Uses `drawTopDownSurvivorRig` & `drawTopDownZombieRig`, real flying rifle
+ * bullets (`fx.fireBullet` with brass casing ejection), directional recoil,
+ * hit-stop on Brute/Grenadier kills, and letter-by-letter destruction (zero blinking).
  */
 
 import { useCallback, useRef } from 'react'
@@ -35,15 +35,6 @@ interface Zombie {
   wobble: number
 }
 
-interface BulletTracer {
-  x1: number
-  y1: number
-  x2: number
-  y2: number
-  life: number
-  color: string
-}
-
 const RAIN_STREAKS = Array.from({ length: 42 }, (_, i) => ({
   x: (i * 47 + 9) % 100,
   y: (i * 61 + 17) % 100,
@@ -58,7 +49,6 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
   const fxRef = useRef(new CanvasFxSystem())
 
   const zombiesRef = useRef<Zombie[]>([])
-  const tracersRef = useRef<BulletTracer[]>([])
   const lockedIdRef = useRef<number | null>(null)
   const aimAngleRef = useRef(0)
   const muzzleFlashRef = useRef(0)
@@ -165,7 +155,7 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
     const coneGrad = ctx.createRadialGradient(14, 0, 6, 120, 0, 220)
     coneGrad.addColorStop(
       0,
-      muzzleFlashRef.current > 0.1 ? 'rgba(254, 240, 138, 0.42)' : 'rgba(224, 242, 254, 0.22)'
+      muzzleFlashRef.current > 0.1 ? 'rgba(254, 240, 138, 0.4)' : 'rgba(224, 242, 254, 0.22)'
     )
     coneGrad.addColorStop(1, 'rgba(224, 242, 254, 0)')
     ctx.fillStyle = coneGrad
@@ -178,31 +168,10 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
     ctx.fill()
     ctx.restore()
 
-    // Bullet tracers
-    for (const tr of tracersRef.current) {
-      ctx.save()
-      ctx.strokeStyle = tr.color
-      ctx.lineWidth = 2.6
-      ctx.globalAlpha = Math.max(0, tr.life * 6)
-      ctx.beginPath()
-      ctx.moveTo(tr.x1, tr.y1)
-      ctx.lineTo(tr.x2, tr.y2)
-      ctx.stroke()
-      ctx.strokeStyle = '#ffffff'
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(tr.x1, tr.y1)
-      ctx.lineTo(tr.x2, tr.y2)
-      ctx.stroke()
-      ctx.restore()
-    }
-
-    // Realistic Top-Down Undead Horde + Word Plaques
+    // Pass 1: Realistic Top-Down Undead Horde bodies
     for (const z of zombiesRef.current) {
       const ang = Math.atan2(cy - z.y, cx - z.x)
       const isLocked = z.id === lockedIdRef.current
-      const dist = Math.hypot(cx - z.x, cy - z.y)
-      const isDanger = dist < 115
 
       drawTopDownZombieRig(ctx, {
         x: z.x,
@@ -210,7 +179,7 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
         angle: ang,
         radius: z.radius,
         kind: z.kind,
-        hitFlash: z.hitFlash,
+        hitFlash: 0,
         wobble: z.wobble,
         clock: t
       })
@@ -218,14 +187,45 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       if (isLocked) {
         ctx.save()
         ctx.strokeStyle = z.kind === 'grenadier' ? '#facc15' : '#38bdf8'
-        ctx.lineWidth = 1.6
+        ctx.lineWidth = 1.5
         ctx.beginPath()
-        ctx.arc(z.x, z.y, z.radius + 8 + Math.sin(t * 9) * 1.5, 0, Math.PI * 2)
+        ctx.arc(z.x, z.y, z.radius + 7, 0, Math.PI * 2)
         ctx.stroke()
         ctx.restore()
       }
+    }
 
-      const ly = z.y - z.radius - 17
+    // Realistic Top-Down Tactical Survivor
+    drawTopDownSurvivorRig(ctx, {
+      x: cx,
+      y: cy,
+      aimAngle: aimAngleRef.current,
+      muzzleFlash: muzzleFlashRef.current,
+      damageFlash: damageFlashRef.current
+    })
+
+    // Pass 2: Combat FX BEHIND word plaques
+    fx.renderCombatFx(ctx, t)
+
+    // Slanted atmospheric drizzle (behind readable word plaques)
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.16)'
+    ctx.lineWidth = 1
+    for (const r of RAIN_STREAKS) {
+      const rx = ((r.x / 100) * width - t * 40 + width * 10) % width
+      const ry = ((r.y / 100) * height + t * r.speed) % height
+      ctx.beginPath()
+      ctx.moveTo(rx, ry)
+      ctx.lineTo(rx - 3, ry + r.len)
+      ctx.stroke()
+    }
+
+    // Pass 3: Steady high-contrast word plaques always cleanly on top
+    for (const z of zombiesRef.current) {
+      const isLocked = z.id === lockedIdRef.current
+      const dist = Math.hypot(cx - z.x, cy - z.y)
+      const isDanger = dist < 115
+      const ly = z.y - z.radius - 19
+
       if (z.kind === 'grenadier') {
         ctx.font = '700 8px "JetBrains Mono Variable", monospace'
         ctx.textAlign = 'center'
@@ -245,39 +245,19 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
               ? '#38bdf8'
               : isDanger
                 ? '#ef4444'
-                : 'rgba(148, 163, 184, 0.45)',
-        typedColor: z.kind === 'grenadier' ? '#facc15' : '#38bdf8',
+                : 'rgba(148, 163, 184, 0.48)',
+        typedColor: z.kind === 'grenadier' ? '#facc15' : '#fbbf24',
         restColor: isLocked ? '#ffffff' : isDanger ? '#fca5a5' : '#cbd5e1',
-        fontSize: 13,
-        minWidth: 46,
-        highlighted: isLocked || z.kind === 'grenadier'
+        bgColor: 'rgba(7, 11, 20, 0.96)',
+        fontSize: 14,
+        minWidth: 40,
+        highlighted: isLocked || z.kind === 'grenadier',
+        destroyTyped: true
       })
     }
 
-    // Realistic Top-Down Tactical Survivor
-    drawTopDownSurvivorRig(ctx, {
-      x: cx,
-      y: cy,
-      aimAngle: aimAngleRef.current,
-      muzzleFlash: muzzleFlashRef.current,
-      damageFlash: damageFlashRef.current
-    })
-
-    // Shared FX layer (shockwave rings, shell sparks, impact bursts, kill popups)
-    fx.render(ctx, t)
-
-    // Slanted atmospheric drizzle
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.18)'
-    ctx.lineWidth = 1
-    for (const r of RAIN_STREAKS) {
-      const rx = ((r.x / 100) * width - t * 40 + width * 10) % width
-      const ry = ((r.y / 100) * height + t * r.speed) % height
-      ctx.beginPath()
-      ctx.moveTo(rx, ry)
-      ctx.lineTo(rx - 3, ry + r.len)
-      ctx.stroke()
-    }
-
+    // Pass 4: Shards & floating popups
+    fx.renderOverlayFx(ctx)
     ctx.restore()
 
     // Top-left Outbreak Kills HUD
@@ -293,7 +273,6 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
     initialLives: 4,
     onReset: () => {
       zombiesRef.current = []
-      tracersRef.current = []
       lockedIdRef.current = null
       aimAngleRef.current = 0
       muzzleFlashRef.current = 0
@@ -318,7 +297,7 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
         return
       }
 
-      muzzleFlashRef.current = Math.max(0, muzzleFlashRef.current - simDt * 10)
+      muzzleFlashRef.current = Math.max(0, muzzleFlashRef.current - simDt * 12)
       damageFlashRef.current = Math.max(0, damageFlashRef.current - simDt * 3)
 
       const rect = canvasRef.current?.getBoundingClientRect()
@@ -366,10 +345,6 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
         aimAngleRef.current += diff * Math.min(1, simDt * 15)
       }
 
-      tracersRef.current = tracersRef.current
-        .map((tr) => ({ ...tr, life: tr.life - simDt }))
-        .filter((tr) => tr.life > 0)
-
       if (hits > 0) {
         damageFlashRef.current = 1
         fxRef.current.triggerShake(0.95)
@@ -402,36 +377,36 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
         return
       }
 
+      const destroyedChar = target.text[target.typed]
       actions.registerHit()
       target.typed += 1
-      target.hitFlash = 1
       muzzleFlashRef.current = 1
 
-      // Tactical knockback + subtle opposite directional rifle recoil
       const dx = target.x - cx
       const dy = target.y - cy
       const dist = Math.hypot(dx, dy) || 1
       const nx = dx / dist
       const ny = dy / dist
-      target.x += nx * 10
-      target.y += ny * 10
       aimAngleRef.current = Math.atan2(dy, dx)
-      fxRef.current.triggerShake(0.18, -nx, -ny)
 
       const incendiary = actions.getMetrics().combo >= 6
-      const tracerColor = incendiary ? '#f97316' : '#fef08a'
-      tracersRef.current.push({
-        x1: cx + Math.cos(aimAngleRef.current) * 24,
-        y1: cy + Math.sin(aimAngleRef.current) * 24,
-        x2: target.x,
-        y2: target.y,
-        life: 0.16,
-        color: tracerColor
+      const bulletColor = incendiary ? '#f97316' : '#fbbf24'
+      fxRef.current.fireBullet({
+        x: cx + nx * 24,
+        y: cy + ny * 24,
+        targetX: target.x,
+        targetY: target.y,
+        speed: 2150,
+        color: bulletColor,
+        caliber: incendiary ? 1.15 : 0.95
       })
-      fxRef.current.burst(target.x, target.y, incendiary ? ['#fb923c', '#fde047'] : ['#a3e635'], {
-        count: 6,
-        gravity: 0
-      })
+      fxRef.current.destroyLetter(
+        target.x,
+        target.y - target.radius - 19,
+        destroyedChar,
+        bulletColor,
+        14
+      )
 
       if (target.typed >= target.text.length) {
         killsRef.current += 1
@@ -491,7 +466,7 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Type any zombie's first letter to aim & fire · kill Golden Grenadiers for a shockwave blast +1 shield"
+      footerHint="Type any zombie's first letter to fire real rifle bullets & destroy each letter · Golden Grenadiers restore +1 shield"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

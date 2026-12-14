@@ -190,16 +190,16 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'anagram-burst',
-    title: 'Alchemy Lab',
-    tagline: 'Brew enchanted elixirs by launching crystal runes into the cauldron',
+    title: 'Aegis Fleet',
+    tagline: 'Command a battleship to sink warships & intercept sea-skimming missiles',
     description:
-      'Candlelit fantasy alchemist workshop. Unscramble orbiting glowing letter runes to drop them straight into your bubbling copper cauldron before the potion boils over.',
+      'Advanced twilight naval warfare. Fire arcing deck artillery shells at Torpedo Boats, Missile Destroyers, and 2-Stage Armored Dreadnoughts, intercept airborne anti-ship missiles, and charge Spacebar Broadside Barrages.',
     rules: [
-      'Type the unscrambled reagent word to arc crystal runes into the cauldron.',
-      'Press Space anytime to swirl and rearrange the orbiting runes with no penalty.',
-      'Brew 5 clean potions without hints to restore +1 shield.'
+      'Type any warship or incoming anti-ship missile to fire naval shells & destroy each letter.',
+      'Armored Dreadnoughts require 2 words to crack their hull plating and sink.',
+      'Chain 5 clean kills to charge Spacebar Broadside Barrage; escort Gold Repair Tugs for +1 shield.'
     ],
-    accentBadge: 'Fantasy'
+    accentBadge: 'Naval'
   },
   {
     id: 'word-chain',
@@ -217,15 +217,15 @@ export const GAMES: GameMeta[] = [
   {
     id: 'track-runner',
     title: 'Lane Rush',
-    tagline: 'Slide a railgun sled across 3 high-speed Maglev lanes',
+    tagline: 'Fire kinetic rounds across 3 armored express bridge lanes',
     description:
-      'Armored word barriers surge down 3 parallel express tracks. Lock onto any lane to glide your kinetic sled into position, knocking barriers back with every blast.',
+      'Armored rail-drones surge down 3 parallel twilight bridge tracks. Glide your twin-barrel turret into position and fire real bullets that destroy one letter per shot.',
     rules: [
-      'Type any barrier’s starting letter to slide your sled onto that lane.',
-      'Every hit fires a kinetic rail shot that pushes the barrier back slightly.',
-      'Any barrier breaching the left energy gate costs a life.'
+      'Type any target’s starting letter to slide your twin-barrel turret onto that lane.',
+      'Every keystroke fires a physical kinetic round that destroys one letter with knockback.',
+      'Hit 6× combo for Twin AP Rounds; golden barriers restore +1 shield.'
     ],
-    accentBadge: 'Runner'
+    accentBadge: 'Shooter'
   },
   {
     id: 'boss-raid',
@@ -242,16 +242,16 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: 'mirror-mind',
-    title: 'Laser Prism',
-    tagline: 'Refract mirrored celestial runes through a crystal observatory prism',
+    title: 'Sniper Watch',
+    tagline: 'Intercept hostile drones, jets & gunships across a dusk coastal harbor',
     description:
-      'Step inside a starlit brass observatory. A golden sunbeam refracts reversed words across a crystal mirror—read right-to-left and fire prismatic lasers to lock forward runes below.',
+      'Defend a twilight cliffside fortress airspace with a heavy marksman rifle. Track crossing aircraft, fire real high-caliber rounds to destroy each letter, and secure Gold Supply Choppers.',
     rules: [
-      'Read the mirrored rune monolith right-to-left and type the normal word forward.',
-      'Every correct key fires a prismatic laser lock from the central crystal prism.',
-      'Chain 5 fast clean decodes (>50% time left) to restore +1 shield.'
+      'Type any aircraft’s starting letter to snap the ballistic crosshair onto target.',
+      'Each keystroke fires a real high-caliber bullet that destroys one letter cleanly.',
+      'Chain 5 clean kills for Deadeye AP Rounds; Gold Supply Choppers restore +1 shield.'
     ],
-    accentBadge: 'Optical'
+    accentBadge: 'Shooter'
   },
   {
     id: 'pulse-cadence',

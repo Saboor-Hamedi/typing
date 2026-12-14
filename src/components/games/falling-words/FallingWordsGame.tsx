@@ -1,12 +1,14 @@
 /**
  * Wordfall — Orbital Meteor Interceptor (Canvas 2D).
  * Burning atmospheric meteors descend toward a curved planetary shield dome.
- * A rotating ground defense turret tracks the locked word, firing live tracer
- * laser bolts on every keystroke and detonating meteors in mid-air.
+ * A rotating ground twin-barrel defense cannon tracks the locked meteor and
+ * fires real physical anti-air shells that destroy each letter cleanly on impact.
  */
 
 import { useCallback, useRef } from 'react'
 import {
+  CanvasFxSystem,
+  drawWordPlaque,
   fitCanvasToContainer,
   readCanvasPalette,
   useGameEngine,
@@ -27,41 +29,6 @@ interface MeteorWord {
   isEmp?: boolean
 }
 
-interface LaserBolt {
-  x1: number
-  y1: number
-  x2: number
-  y2: number
-  life: number
-  color?: string
-}
-
-interface Spark {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  life: number
-  maxLife: number
-  size: number
-  color: string
-}
-
-interface ShockRing {
-  x: number
-  y: number
-  radius: number
-  life: number
-  color: string
-}
-
-interface ScorePopup {
-  x: number
-  y: number
-  text: string
-  life: number
-}
-
 const STARS = Array.from({ length: 48 }, (_, i) => ({
   x: (i * 41 + 13) % 100,
   y: (i * 29 + 7) % 82,
@@ -74,20 +41,18 @@ const LANES = [0.14, 0.28, 0.42, 0.56, 0.7, 0.85]
 export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('falling-words')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const fxRef = useRef(new CanvasFxSystem())
+
   const meteorsRef = useRef<MeteorWord[]>([])
-  const boltsRef = useRef<LaserBolt[]>([])
-  const sparksRef = useRef<Spark[]>([])
-  const ringsRef = useRef<ShockRing[]>([])
-  const popupsRef = useRef<ScorePopup[]>([])
   const lockedRef = useRef<number | null>(null)
   const turretAngleRef = useRef(-Math.PI / 2)
   const recoilRef = useRef(0)
+  const barrelFlipRef = useRef(0)
   const shieldHitRef = useRef(0)
   const nextIdRef = useRef(1)
   const spawnCountRef = useRef(0)
   const spawnTimerRef = useRef(0)
   const clockRef = useRef(0)
-  const overdriveRef = useRef(false)
 
   const spawnMeteor = useCallback((actions: GameEngineActions) => {
     const level = actions.getMetrics().level
@@ -115,30 +80,12 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       text,
       typed: 0,
       xRatio,
-      y: 20,
+      y: 22,
       speed: isEmp ? speed * 0.92 : speed,
       radius: 13 + Math.min(6, text.length * 0.55),
       spin: Math.random() * Math.PI * 2,
       isEmp
     })
-  }, [])
-
-  const emitExplosion = useCallback((x: number, y: number, color: string, count: number) => {
-    for (let i = 0; i < count; i += 1) {
-      const a = (Math.PI * 2 * i) / count + Math.random() * 0.35
-      const spd = 60 + Math.random() * 140
-      const life = 0.4 + Math.random() * 0.32
-      sparksRef.current.push({
-        x,
-        y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        life,
-        maxLife: life,
-        size: 1.8 + Math.random() * 2.4,
-        color
-      })
-    }
   }, [])
 
   const drawFrame = useCallback(() => {
@@ -149,13 +96,16 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
 
     const palette = readCanvasPalette()
     const t = clockRef.current
+    const fx = fxRef.current
     const shieldY = height - 48
     const turretX = width / 2
     const turretY = height - 22
 
     ctx.clearRect(0, 0, width, height)
+    ctx.save()
+    fx.applyCamera(ctx)
 
-    // Rich orbital deep-space sky with nebula clouds and glowing Earth limb
+    // Orbital deep-space sky with nebula clouds and Earth limb
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height)
     bgGrad.addColorStop(0, '#040714')
     bgGrad.addColorStop(0.55, '#0b1430')
@@ -164,22 +114,21 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
     ctx.fillStyle = bgGrad
     ctx.fillRect(0, 0, width, height)
 
-    // Cosmic indigo & teal nebula clouds
-    const neb1 = ctx.createRadialGradient(width * 0.22, height * 0.26, 10, width * 0.22, height * 0.26, width * 0.36)
-    neb1.addColorStop(0, 'rgba(99, 102, 241, 0.22)')
+    const neb1 = ctx.createRadialGradient(
+      width * 0.22,
+      height * 0.26,
+      10,
+      width * 0.22,
+      height * 0.26,
+      width * 0.36
+    )
+    neb1.addColorStop(0, 'rgba(99, 102, 241, 0.2)')
     neb1.addColorStop(0.55, 'rgba(56, 189, 248, 0.08)')
     neb1.addColorStop(1, 'rgba(0, 0, 0, 0)')
     ctx.fillStyle = neb1
     ctx.fillRect(0, 0, width, height)
 
-    const neb2 = ctx.createRadialGradient(width * 0.78, height * 0.34, 12, width * 0.78, height * 0.34, width * 0.32)
-    neb2.addColorStop(0, 'rgba(168, 85, 247, 0.18)')
-    neb2.addColorStop(0.6, 'rgba(14, 165, 233, 0.07)')
-    neb2.addColorStop(1, 'rgba(0, 0, 0, 0)')
-    ctx.fillStyle = neb2
-    ctx.fillRect(0, 0, width, height)
-
-    // Distant ringed gas planet in upper right orbit
+    // Distant ringed planet
     ctx.save()
     const px = width * 0.84
     const py = height * 0.2
@@ -188,18 +137,18 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
     pGrad.addColorStop(0.55, '#3b82f6')
     pGrad.addColorStop(1, '#1e1b4b')
     ctx.fillStyle = pGrad
-    ctx.globalAlpha = 0.55
+    ctx.globalAlpha = 0.52
     ctx.beginPath()
     ctx.arc(px, py, 22, 0, Math.PI * 2)
     ctx.fill()
     ctx.strokeStyle = 'rgba(186, 230, 253, 0.42)'
-    ctx.lineWidth = 2.4
+    ctx.lineWidth = 2.2
     ctx.beginPath()
     ctx.ellipse(px, py, 40, 10, -0.28, 0, Math.PI * 2)
     ctx.stroke()
     ctx.restore()
 
-    // Crisp twinkling starfield
+    // Crisp starfield
     for (const s of STARS) {
       const alpha = 0.3 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2 + s.twinkle))
       ctx.fillStyle = '#e0f2fe'
@@ -210,13 +159,20 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
     }
     ctx.globalAlpha = 1
 
-    // Glowing planetary atmosphere horizon curve behind the shield
+    // Glowing planetary horizon
     ctx.save()
     const earthR = Math.max(width * 1.15, 760)
     const earthCy = height + earthR - 64
-    const atmoGrad = ctx.createRadialGradient(width / 2, earthCy, earthR - 18, width / 2, earthCy, earthR + 42)
-    atmoGrad.addColorStop(0, 'rgba(14, 165, 233, 0.38)')
-    atmoGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.16)')
+    const atmoGrad = ctx.createRadialGradient(
+      width / 2,
+      earthCy,
+      earthR - 18,
+      width / 2,
+      earthCy,
+      earthR + 42
+    )
+    atmoGrad.addColorStop(0, 'rgba(14, 165, 233, 0.36)')
+    atmoGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.14)')
     atmoGrad.addColorStop(1, 'rgba(56, 189, 248, 0)')
     ctx.fillStyle = atmoGrad
     ctx.beginPath()
@@ -224,7 +180,7 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
     ctx.fill()
     ctx.restore()
 
-    // Curved planetary energy shield dome along bottom
+    // Curved planetary shield dome
     ctx.save()
     const shieldColor = shieldHitRef.current > 0 ? palette.error : palette.accent
     ctx.strokeStyle = shieldColor
@@ -234,62 +190,17 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
     ctx.moveTo(0, height - 24)
     ctx.quadraticCurveTo(width / 2, shieldY - 14, width, height - 24)
     ctx.stroke()
-
-    const domeGrad = ctx.createLinearGradient(0, shieldY - 12, 0, height)
-    domeGrad.addColorStop(0, `${shieldColor}22`)
-    domeGrad.addColorStop(1, `${shieldColor}04`)
-    ctx.fillStyle = domeGrad
-    ctx.lineTo(width, height)
-    ctx.lineTo(0, height)
-    ctx.closePath()
-    ctx.fill()
     ctx.restore()
 
-    // Laser tracer bolts
-    for (const b of boltsRef.current) {
-      ctx.save()
-      ctx.strokeStyle = b.color ?? palette.accent
-      ctx.lineWidth = 2.6
-      ctx.globalAlpha = Math.max(0, b.life * 4.2)
-      ctx.beginPath()
-      ctx.moveTo(b.x1, b.y1)
-      ctx.lineTo(b.x2, b.y2)
-      ctx.stroke()
-
-      ctx.strokeStyle = '#ffffff'
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(b.x1, b.y1)
-      ctx.lineTo(b.x2, b.y2)
-      ctx.stroke()
-      ctx.restore()
-    }
-
-    // Expanding blast rings
-    for (const r of ringsRef.current) {
-      ctx.strokeStyle = r.color
-      ctx.lineWidth = 2.2
-      ctx.globalAlpha = Math.max(0, r.life)
-      ctx.beginPath()
-      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2)
-      ctx.stroke()
-    }
-    ctx.globalAlpha = 1
-
-    // Descending atmospheric meteors + word labels
-    ctx.font = '600 14px "JetBrains Mono Variable", monospace'
-    ctx.textBaseline = 'middle'
-    ctx.textAlign = 'left'
-
+    // Pass 1: Descending atmospheric meteor bodies
     for (const m of meteorsRef.current) {
       const x = m.xRatio * width
       const y = m.y
       const isLocked = m.id === lockedRef.current
       const isDanger = y >= shieldY - 90
-      const empColor = '#f2c14e'
-      const coreTint = m.isEmp ? empColor : isDanger ? palette.error : palette.accent
+      const empColor = '#facc15'
+      const coreTint = m.isEmp ? empColor : isDanger ? '#ef4444' : '#f97316'
 
-      // Re-entry plasma flame tail
       const tailLen = 36 + m.speed * 0.25
       const tailGrad = ctx.createLinearGradient(x, y - tailLen, x, y)
       tailGrad.addColorStop(0, `${coreTint}00`)
@@ -303,23 +214,15 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       ctx.closePath()
       ctx.fill()
 
-      // Pulsing golden EMP halo
       if (m.isEmp) {
         ctx.save()
-        ctx.strokeStyle = empColor
-        ctx.lineWidth = 1.6
-        ctx.globalAlpha = 0.45 + 0.35 * Math.sin(t * 7)
-        ctx.beginPath()
-        ctx.arc(x, y, m.radius + 8, 0, Math.PI * 2)
-        ctx.stroke()
         ctx.font = '700 9px "JetBrains Mono Variable", monospace'
         ctx.textAlign = 'center'
         ctx.fillStyle = empColor
-        ctx.fillText('EMP', x, y - m.radius - 11)
+        ctx.fillText('EMP', x, y - m.radius - 10)
         ctx.restore()
       }
 
-      // Rotating faceted rocky meteor core
       ctx.save()
       ctx.translate(x, y)
       ctx.rotate(m.spin + t * 1.1)
@@ -332,97 +235,87 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad)
       }
       ctx.closePath()
-      ctx.fillStyle = m.isEmp ? '#422006' : palette.elevated
+      ctx.fillStyle = m.isEmp ? '#422006' : '#334155'
       ctx.fill()
       ctx.lineWidth = isLocked || m.isEmp ? 2 : 1.25
-      ctx.strokeStyle = m.isEmp ? empColor : isLocked ? palette.accent : isDanger ? palette.error : palette.line
+      ctx.strokeStyle = m.isEmp ? empColor : isLocked ? palette.accent : isDanger ? '#ef4444' : '#64748b'
       ctx.stroke()
       ctx.restore()
 
-      // Targeting reticle around locked meteor
       if (isLocked) {
         ctx.save()
         ctx.strokeStyle = m.isEmp ? empColor : palette.accent
         ctx.lineWidth = 1.4
-        ctx.globalAlpha = 0.85
-        const rr = m.radius + 7 + Math.sin(t * 8) * 1.5
         ctx.beginPath()
-        ctx.arc(x, y, rr, 0, Math.PI * 2)
+        ctx.arc(x, y, m.radius + 7, 0, Math.PI * 2)
         ctx.stroke()
         ctx.restore()
       }
-
-      // Crisp word tag seated below meteor core
-      ctx.font = '600 14px "JetBrains Mono Variable", monospace'
-      ctx.textAlign = 'left'
-      const labelY = y + m.radius + 16
-      const tw = ctx.measureText(m.text).width
-      const pw = tw + 18
-      ctx.fillStyle = palette.surface
-      ctx.strokeStyle = m.isEmp ? empColor : isLocked ? palette.accent : isDanger ? palette.error : palette.line
-      ctx.lineWidth = isLocked || m.isEmp ? 1.8 : 1
-      ctx.beginPath()
-      ctx.roundRect(x - pw / 2, labelY - 12, pw, 24, 7)
-      ctx.fill()
-      ctx.stroke()
-
-      const typedStr = m.text.slice(0, m.typed)
-      const restStr = m.text.slice(m.typed)
-      const sx = x - tw / 2
-      ctx.fillStyle = m.isEmp ? empColor : palette.accent
-      ctx.fillText(typedStr, sx, labelY + 0.5)
-      ctx.fillStyle = isLocked ? palette.text : isDanger ? palette.error : palette.sub
-      ctx.fillText(restStr, sx + ctx.measureText(typedStr).width, labelY + 0.5)
     }
 
-    // Ground interceptor turret at bottom center
+    // Ground Twin-Barrel Anti-Air Defense Cannon
     ctx.save()
     ctx.translate(turretX, turretY)
     ctx.rotate(turretAngleRef.current)
-    const kick = recoilRef.current * 5
-    // Twin railgun barrels
-    ctx.fillStyle = palette.text
-    ctx.fillRect(6 - kick, -5, 18, 3.2)
-    ctx.fillRect(6 - kick, 1.8, 18, 3.2)
-    ctx.fillStyle = palette.accent
-    ctx.fillRect(19 - kick, -5, 5, 3.2)
-    ctx.fillRect(19 - kick, 1.8, 5, 3.2)
+    const kick = recoilRef.current * 5.5
+    ctx.fillStyle = '#cbd5e1'
+    ctx.fillRect(6 - kick, -6, 21, 3.4)
+    ctx.fillRect(6 - kick, 2.6, 21, 3.4)
+    ctx.fillStyle = '#475569'
+    ctx.fillRect(21 - kick, -6.5, 6, 4.4)
+    ctx.fillRect(21 - kick, 2.1, 6, 4.4)
     ctx.restore()
 
-    // Turret dome base
-    ctx.fillStyle = palette.surface
+    ctx.fillStyle = '#1e293b'
     ctx.strokeStyle = palette.accent
-    ctx.lineWidth = 1.75
+    ctx.lineWidth = 1.8
     ctx.beginPath()
-    ctx.arc(turretX, turretY + 2, 14, Math.PI, 0)
+    ctx.arc(turretX, turretY + 2, 15, Math.PI, 0)
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
 
     ctx.fillStyle = palette.accent
     ctx.beginPath()
-    ctx.arc(turretX, turretY - 1, 4, 0, Math.PI * 2)
+    ctx.arc(turretX, turretY - 1, 4.2, 0, Math.PI * 2)
     ctx.fill()
 
-    // Sparks
-    for (const s of sparksRef.current) {
-      ctx.fillStyle = s.color
-      ctx.globalAlpha = Math.max(0, s.life / s.maxLife)
-      ctx.beginPath()
-      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.globalAlpha = 1
+    // Pass 2: Combat FX BEHIND word plaques
+    fx.renderCombatFx(ctx, t)
 
-    // Score popups
-    ctx.font = '700 13px "JetBrains Mono Variable", monospace'
-    ctx.textAlign = 'center'
-    for (const pop of popupsRef.current) {
-      ctx.fillStyle = palette.accent
-      ctx.globalAlpha = Math.max(0, pop.life * 1.4)
-      ctx.fillText(pop.text, pop.x, pop.y)
+    // Pass 3: Steady high-contrast word plaques always on top
+    for (const m of meteorsRef.current) {
+      const x = m.xRatio * width
+      const y = m.y
+      const isLocked = m.id === lockedRef.current
+      const isDanger = y >= shieldY - 90
+      const empColor = '#facc15'
+
+      drawWordPlaque(ctx, {
+        x,
+        y: y + m.radius + 18,
+        word: m.text,
+        typed: m.typed,
+        borderColor: m.isEmp
+          ? empColor
+          : isLocked
+            ? palette.accent
+            : isDanger
+              ? '#ef4444'
+              : 'rgba(148, 163, 184, 0.45)',
+        typedColor: m.isEmp ? empColor : '#fbbf24',
+        restColor: isLocked ? '#ffffff' : isDanger ? '#fca5a5' : '#cbd5e1',
+        bgColor: 'rgba(7, 11, 20, 0.96)',
+        fontSize: 14,
+        minWidth: 42,
+        highlighted: isLocked || Boolean(m.isEmp),
+        destroyTyped: true
+      })
     }
-    ctx.globalAlpha = 1
+
+    // Pass 4: Shards & floating popups
+    fx.renderOverlayFx(ctx)
+    ctx.restore()
   }, [])
 
   const engine = useGameEngine({
@@ -430,37 +323,40 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
     initialLives: 4,
     onReset: () => {
       meteorsRef.current = []
-      boltsRef.current = []
-      sparksRef.current = []
-      ringsRef.current = []
-      popupsRef.current = []
       lockedRef.current = null
       turretAngleRef.current = -Math.PI / 2
       recoilRef.current = 0
+      barrelFlipRef.current = 0
       shieldHitRef.current = 0
       spawnCountRef.current = 0
       spawnTimerRef.current = 0
       clockRef.current = 0
-      overdriveRef.current = false
+      fxRef.current.reset()
       drawFrame()
     },
     onStart: (actions) => {
       spawnMeteor(actions)
       spawnTimerRef.current = 0.85
+      drawFrame()
     },
     onTick: (dt, actions) => {
-      clockRef.current += dt
-      recoilRef.current = Math.max(0, recoilRef.current - dt * 6)
-      shieldHitRef.current = Math.max(0, shieldHitRef.current - dt * 2.5)
+      const simDt = fxRef.current.step(dt)
+      clockRef.current += simDt
+      if (simDt === 0) {
+        drawFrame()
+        return
+      }
+
+      recoilRef.current = Math.max(0, recoilRef.current - simDt * 11)
+      shieldHitRef.current = Math.max(0, shieldHitRef.current - simDt * 2.5)
 
       const rect = canvasRef.current?.getBoundingClientRect()
       const width = rect?.width ?? 800
       const height = rect?.height ?? 480
       const shieldY = height - 48
       const level = actions.getMetrics().level
-      const palette = readCanvasPalette()
 
-      spawnTimerRef.current -= dt
+      spawnTimerRef.current -= simDt
       if (spawnTimerRef.current <= 0 || meteorsRef.current.length === 0) {
         spawnMeteor(actions)
         spawnTimerRef.current = Math.max(0.85, 2.25 - (level - 1) * 0.15)
@@ -469,12 +365,12 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       const survivors: MeteorWord[] = []
       let breaches = 0
       for (const m of meteorsRef.current) {
-        m.y += m.speed * dt
+        m.y += m.speed * simDt
         if (m.y + m.radius >= shieldY) {
           breaches += 1
           const mx = m.xRatio * width
-          emitExplosion(mx, shieldY, palette.error, 16)
-          ringsRef.current.push({ x: mx, y: shieldY, radius: 10, life: 0.9, color: palette.error })
+          fxRef.current.burst(mx, shieldY, ['#ef4444', '#fca5a5'], { count: 18 })
+          fxRef.current.ring(mx, shieldY, '#ef4444', { startRadius: 10, expandSpeed: 175 })
           if (lockedRef.current === m.id) lockedRef.current = null
         } else {
           survivors.push(m)
@@ -482,34 +378,19 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       }
       meteorsRef.current = survivors
 
-      // Smoothly aim turret at locked meteor (or lowest threat)
       const aimTarget =
         (lockedRef.current !== null
           ? survivors.find((m) => m.id === lockedRef.current)
           : undefined) ?? [...survivors].sort((a, b) => b.y - a.y)[0]
       if (aimTarget) {
         const desired = Math.atan2(aimTarget.y - (height - 22), aimTarget.xRatio * width - width / 2)
-        turretAngleRef.current += (desired - turretAngleRef.current) * Math.min(1, dt * 14)
+        turretAngleRef.current += (desired - turretAngleRef.current) * Math.min(1, simDt * 16)
       }
-
-      boltsRef.current = boltsRef.current
-        .map((b) => ({ ...b, life: b.life - dt }))
-        .filter((b) => b.life > 0)
-
-      sparksRef.current = sparksRef.current
-        .map((s) => ({ ...s, x: s.x + s.vx * dt, y: s.y + s.vy * dt, life: s.life - dt }))
-        .filter((s) => s.life > 0)
-
-      ringsRef.current = ringsRef.current
-        .map((r) => ({ ...r, radius: r.radius + 115 * dt, life: r.life - dt * 1.6 }))
-        .filter((r) => r.life > 0)
-
-      popupsRef.current = popupsRef.current
-        .map((p) => ({ ...p, y: p.y - 46 * dt, life: p.life - dt }))
-        .filter((p) => p.life > 0)
 
       if (breaches > 0) {
         shieldHitRef.current = 1
+        fxRef.current.triggerShake(0.85, 0, 1)
+        fxRef.current.triggerHitStop(0.04)
         actions.loseLife(breaches)
       }
       drawFrame()
@@ -533,57 +414,93 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
         return
       }
 
+      const destroyedChar = target.text[target.typed]
       actions.registerHit()
       target.typed += 1
+      barrelFlipRef.current = 1 - barrelFlipRef.current
 
       const rect = canvasRef.current?.getBoundingClientRect()
       const width = rect?.width ?? 800
       const height = rect?.height ?? 480
       const shieldY = height - 48
-      const palette = readCanvasPalette()
       const tx = target.xRatio * width
       const ty = target.y
       const turretX = width / 2
       const turretY = height - 22
 
       const angle = Math.atan2(ty - turretY, tx - turretX)
+      const nx = Math.cos(angle)
+      const ny = Math.sin(angle)
+      const px = -ny * 4.5
+      const py = nx * 4.5
       turretAngleRef.current = angle
       recoilRef.current = 1
+
       const isOverdrive = actions.getMetrics().combo >= 8
-      overdriveRef.current = isOverdrive
-      const boltColor = target.isEmp ? '#f2c14e' : isOverdrive ? '#f2c14e' : palette.accent
+      const bulletColor = target.isEmp || isOverdrive ? '#fbbf24' : '#f59e0b'
+      const muzzleDist = 26
 
       if (isOverdrive) {
-        const px = -Math.sin(angle) * 5
-        const py = Math.cos(angle) * 5
-        boltsRef.current.push(
-          { x1: turretX + px, y1: turretY + py, x2: tx + px * 0.5, y2: ty + py * 0.5, life: 0.24, color: boltColor },
-          { x1: turretX - px, y1: turretY - py, x2: tx - px * 0.5, y2: ty - py * 0.5, life: 0.24, color: boltColor }
-        )
+        fxRef.current.fireBullet({
+          x: turretX + nx * muzzleDist + px,
+          y: turretY + ny * muzzleDist + py,
+          targetX: tx + px * 0.5,
+          targetY: ty + py * 0.5,
+          speed: 2200,
+          color: '#fbbf24',
+          caliber: 1.1
+        })
+        fxRef.current.fireBullet({
+          x: turretX + nx * muzzleDist - px,
+          y: turretY + ny * muzzleDist - py,
+          targetX: tx - px * 0.5,
+          targetY: ty - py * 0.5,
+          speed: 2200,
+          color: '#fbbf24',
+          caliber: 1.1,
+          ejectCasing: false
+        })
       } else {
-        boltsRef.current.push({ x1: turretX, y1: turretY, x2: tx, y2: ty, life: 0.22, color: boltColor })
+        const side = barrelFlipRef.current === 0 ? 1 : -1
+        fxRef.current.fireBullet({
+          x: turretX + nx * muzzleDist + px * side,
+          y: turretY + ny * muzzleDist + py * side,
+          targetX: tx,
+          targetY: ty,
+          speed: 2050,
+          color: bulletColor,
+          caliber: 1.0
+        })
       }
-      emitExplosion(tx, ty, boltColor, 5)
+
+      fxRef.current.destroyLetter(tx, ty + target.radius + 14, destroyedChar, bulletColor, 14)
 
       if (target.typed >= target.text.length) {
         const altitudeBonus = Math.max(0, Math.round(((shieldY - ty) / shieldY) * 18))
         const empBonus = target.isEmp ? 35 : 0
         const gained = actions.completeWord(target.text, altitudeBonus + empBonus)
-        const burstColor = target.isEmp ? '#f2c14e' : palette.accent
-        emitExplosion(tx, ty, burstColor, target.isEmp ? 34 : 22)
-        ringsRef.current.push({ x: tx, y: ty, radius: 14, life: target.isEmp ? 1.35 : 0.9, color: burstColor })
+        const burstColor = target.isEmp ? '#facc15' : '#fb923c'
+
+        fxRef.current.burst(tx, ty, [burstColor, '#ffffff', '#ef4444'], {
+          count: target.isEmp ? 28 : 18
+        })
+        fxRef.current.ring(tx, ty, burstColor, {
+          startRadius: 12,
+          expandSpeed: target.isEmp ? 235 : 175
+        })
+        fxRef.current.triggerShake(target.isEmp ? 0.72 : 0.34, -nx, -ny)
+        if (target.isEmp) fxRef.current.triggerHitStop(0.042)
 
         const remaining = active.filter((w) => w.id !== target!.id)
         if (target.isEmp) {
           for (const other of remaining) {
             other.y = Math.max(24, other.y - 95)
           }
-          ringsRef.current.push({ x: tx, y: ty, radius: 36, life: 1.5, color: '#f2c14e' })
           actions.playSfx('powerup')
           actions.announce('EMP Shockwave · Meteors Repelled!', 'powerup')
-          popupsRef.current.push({ x: tx, y: ty - 14, text: `EMP +${gained}`, life: 1.0 })
+          fxRef.current.popup(tx, ty - 14, `EMP +${gained}`, '#facc15', true)
         } else {
-          popupsRef.current.push({ x: tx, y: ty - 14, text: `+${gained}`, life: 0.8 })
+          fxRef.current.popup(tx, ty - 14, `+${gained}`, '#fbbf24')
         }
 
         meteorsRef.current = remaining
@@ -599,7 +516,7 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Clear Golden EMP meteors to repel all threats upward · 8× combo unlocks Twin Overdrive Lasers"
+      footerHint="Every keystroke fires anti-air bullets & destroys a letter · EMP meteors repel threats · 8× combo unlocks Twin Rounds"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

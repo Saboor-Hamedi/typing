@@ -99,21 +99,21 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-2">
-      {/* Subtle Full-Width Top HUD */}
-      <header className="relative overflow-hidden rounded-xl border border-line/70 bg-surface/90 px-4 py-2 shadow-[0_6px_20px_-12px_var(--c-shadow-soft)] backdrop-blur">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      {/* Subtle Uniform Top HUD (fixed consistent height across all 20 games) */}
+      <header className="relative shrink-0 overflow-hidden rounded-xl border border-line/70 bg-surface/90 px-4 py-2 shadow-[0_6px_20px_-12px_var(--c-shadow-soft)] backdrop-blur">
+        <div className="flex min-h-[38px] items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={onBack}
-              className="icon-btn !h-8 !w-8"
+              className="icon-btn !h-8 !w-8 shrink-0"
               title="Back to Games"
               aria-label="Back to Games"
             >
               <ArrowLeft size={15} />
             </button>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 whitespace-nowrap">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
                   {meta.accentBadge}
                 </span>
@@ -122,12 +122,12 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
                   Wave {metrics.level}
                 </span>
               </div>
-              <h1 className="text-sm font-semibold text-text">{meta.title}</h1>
+              <h1 className="truncate text-sm font-semibold text-text">{meta.title}</h1>
             </div>
           </div>
 
           {/* Live Telemetry */}
-          <div className="flex flex-wrap items-center gap-4 sm:gap-5">
+          <div className="flex shrink-0 items-center gap-3.5 sm:gap-5">
             <div className="text-right">
               <div className="flex items-center justify-end gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
                 <span>Score</span>
@@ -262,10 +262,10 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
         </div>
       </header>
 
-      {/* Full-Screen Playfield Stage (single clean border, impact shake & overdrive aura) */}
+      {/* Identical Full-Bleed Playfield Stage Across All 20 Games */}
       <div
         className={cn(
-          'relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-surface/80 transition-all duration-150',
+          'relative min-h-0 w-full flex-1 overflow-hidden rounded-xl border bg-surface/80 transition-all duration-150',
           damageFlash && status === 'playing'
             ? 'translate-x-1 border-error/90 shadow-[inset_0_0_32px_-8px_var(--c-error)]'
             : healFlash && status === 'playing'

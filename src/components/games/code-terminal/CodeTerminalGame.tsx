@@ -245,9 +245,9 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
 
     const t = timeRef.current
     const cx = width * 0.5
-    const cy = height * 0.52
-    const rx = Math.min(width * 0.38, 250)
-    const ry = Math.min(height * 0.36, 56)
+    const cy = height * 0.34
+    const rx = Math.min(width * 0.34, 280)
+    const ry = Math.min(height * 0.19, 86)
     const onlineCount = completedCountRef.current % 8
     const targetIdx = onlineCount
     const isIncident = Boolean(itemRef.current?.incident)
@@ -598,9 +598,12 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       footerHint="Defend global production nodes by executing real Git, Docker, SQL, and Linux CLI commands"
     >
-      <div className="flex min-h-0 flex-1 flex-col justify-between gap-3 p-4 sm:p-5">
+      {/* Identical Full-Bleed Canvas Stage Across All 20 Games */}
+      <canvas ref={mapCanvasRef} className="absolute inset-0 block h-full w-full" />
+
+      <div className="relative z-[1] flex h-full min-h-0 w-full flex-col justify-between gap-2.5 p-3.5 sm:p-4">
         {/* Top Cluster Telemetry + Track Selector */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-line/65 bg-elevated/35 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line/65 bg-surface/80 px-3.5 py-2 backdrop-blur-sm">
           <div className="flex items-center gap-2 text-xs">
             <Server size={14} className="text-accent" />
             <span className="font-semibold text-text">Cyber Siege</span>
@@ -629,18 +632,15 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
-        {/* Live Animated Global Server Defense Map */}
-        <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-xl border border-line/65 sm:h-44">
-          <canvas ref={mapCanvasRef} className="block h-full w-full" />
-        </div>
-
-        {/* Executed Command + Realistic Stdout Log */}
-        <div className="flex min-h-0 flex-1 flex-col justify-end space-y-1.5 overflow-hidden font-mono text-xs">
-          {logs.map((entry) => (
-            <div
-              key={entry.id}
-              className="rounded-lg border border-line/45 bg-bg/55 px-3 py-1.5"
-            >
+        {/* Lower Floating CLI Output + Active Command Prompt (leaves upper full-bleed radar open) */}
+        <div className="mt-auto flex flex-col gap-2">
+          {/* Executed Command + Realistic Stdout Log */}
+          <div className="flex max-h-28 flex-col justify-end space-y-1 overflow-hidden font-mono text-xs">
+            {logs.slice(-2).map((entry) => (
+              <div
+                key={entry.id}
+                className="rounded-lg border border-line/50 bg-bg/75 px-3 py-1.5 backdrop-blur-sm"
+              >
               <div className="flex items-center justify-between gap-4 text-text">
                 <span className="truncate">
                   <span className="mr-2 text-accent">$</span>
@@ -738,6 +738,7 @@ export default function CodeTerminalGame({ onBack }: { onBack: () => void }) {
               />
             </div>
           </div>
+        </div>
         </div>
       </div>
     </GameShell>

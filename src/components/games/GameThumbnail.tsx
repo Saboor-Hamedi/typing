@@ -7,10 +7,12 @@
 import type { GameId } from '../../engine'
 import dungeonQuestBg from '../../assets/images/dungeon_quest_bg_1797182594861.jpg'
 import zombieOutbreakBg from '../../assets/images/zombie_outbreak_bg_1797182594768.jpg'
-import alchemyLabBg from '../../assets/images/alchemy_lab_bg_1797182597255.jpg'
+import aegisFleetBg from '../../assets/images/aegis_fleet_bg_1797212958587.jpg'
 import vaultHeistBg from '../../assets/images/vault_heist_bg_1797182597133.jpg'
 import viperSanctuaryBg from '../../assets/images/viper_sanctuary_bg_1797206758108.jpg'
 import skyHopperBg from '../../assets/images/sky_hopper_bg_1797206759703.jpg'
+import laneRushBg from '../../assets/images/lane_rush_bg_1797209859498.jpg'
+import sniperWatchBg from '../../assets/images/sniper_watch_bg_1797209861132.jpg'
 
 export default function GameThumbnail({ gameId }: { gameId: GameId }) {
   return (
@@ -647,36 +649,56 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
         </svg>
       )}
 
-      {/* 15. Alchemy Lab — Fantasy cauldron with orbiting glowing crystal runes */}
+      {/* 15. Aegis Fleet — Naval Battleship Defense with arcing shells & missile intercept */}
       {gameId === 'anagram-burst' && (
         <div className="relative h-full w-full">
           <img
-            src={alchemyLabBg}
-            alt="Alchemy Lab fantasy potion workshop"
+            src={aegisFleetBg}
+            alt="Aegis Fleet twilight ocean naval battle"
             referrerPolicy="no-referrer"
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-slate-950/35" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-slate-950/25" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
-            {/* Bubbling emerald elixir glow */}
-            <ellipse cx="120" cy="76" rx="34" ry="12" fill="#34d399" opacity="0.32" />
-            {/* Copper cauldron silhouette */}
-            <path d="M88 74 Q88 106 120 106 Q152 106 152 74 Z" fill="#1e293b" stroke="#f59e0b" strokeWidth="2" />
-            <ellipse cx="120" cy="74" rx="32" ry="7" fill="#10b981" stroke="#6ee7b7" strokeWidth="1.5" />
-            {/* Orbiting crystal letter runes */}
-            {[
-              { x: 64, y: 38, ch: 'R', col: '#34d399' },
-              { x: 100, y: 24, ch: 'A', col: '#38bdf8' },
-              { x: 140, y: 24, ch: 'T', col: '#a855f7' },
-              { x: 176, y: 38, ch: 'S', col: '#facc15' }
-            ].map((r, idx) => (
-              <g key={idx} transform={`translate(${r.x}, ${r.y})`}>
-                <polygon points="0,-13 11,0 0,13 -11,0" fill="#0f172a" fillOpacity="0.88" stroke={r.col} strokeWidth="1.6" />
-                <text x="0" y="4" textAnchor="middle" fill="#ffffff" fontSize="10" fontFamily="monospace" fontWeight="700">
-                  {r.ch}
-                </text>
-              </g>
-            ))}
+            {/* Arcing naval artillery shell trajectory */}
+            <path
+              d="M66 74 Q124 22 184 72"
+              fill="none"
+              stroke="#facc15"
+              strokeWidth="1.6"
+              strokeDasharray="4 4"
+              opacity="0.85"
+            />
+            <circle cx="136" cy="48" r="2.8" fill="#fef08a" />
+
+            {/* Allied Aegis Battleship (left) */}
+            <g transform="translate(40, 82)">
+              <polygon points="-28,10 26,10 34,0 16,-3 -24,-3" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.3" />
+              <rect x="-12" y="-14" width="16" height="11" fill="#334155" stroke="#94a3b8" strokeWidth="1" />
+              <line x1="-4" y1="-14" x2="-4" y2="-22" stroke="#94a3b8" strokeWidth="1.3" />
+              <line x1="-10" y1="-21" x2="2" y2="-21" stroke="#38bdf8" strokeWidth="1.6" />
+              <line x1="16" y1="-4" x2="28" y2="-11" stroke="#cbd5e1" strokeWidth="2.2" />
+            </g>
+
+            {/* Incoming Armored Dreadnought (right) */}
+            <g transform="translate(186, 76)">
+              <polygon points="-24,0 -16,8 22,8 26,-2 -19,-2" fill="#1e293b" stroke="#fb923c" strokeWidth="1.3" />
+              <rect x="-8" y="-12" width="16" height="10" fill="#475569" />
+              <rect x="-12" y="-18" width="24" height="3" rx="1" fill="#fb923c" />
+            </g>
+
+            {/* Airborne Anti-Ship Missile */}
+            <g transform="translate(152, 28)">
+              <polygon points="-10,0 -4,-2.5 8,-2.5 8,2.5 -4,2.5" fill="#f8fafc" stroke="#ef4444" strokeWidth="1" />
+              <polygon points="8,-2 16,0 8,2" fill="#fb923c" opacity="0.85" />
+            </g>
+
+            {/* Steady Naval Word Plaque */}
+            <rect x="150" y="92" width="72" height="18" rx="5" fill="#070b14" fillOpacity="0.95" stroke="#38bdf8" strokeWidth="1.2" />
+            <text x="186" y="104" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fontWeight="700">
+              <tspan fill="#fbbf24">s</tspan>
+              <tspan fill="#ffffff">alvo</tspan>
+            </text>
           </svg>
         </div>
       )}
@@ -741,40 +763,82 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
         </div>
       )}
 
-      {/* 17. Lane Rush — 3 horizontal speed tracks */}
+      {/* 17. Lane Rush — Twilight steel harbor bridge, twin-barrel turret & real flying bullets */}
       {gameId === 'track-runner' && (
-        <svg viewBox="0 0 240 120" className="relative h-full w-full" aria-hidden="true">
-          <line x1="34" y1="12" x2="34" y2="108" stroke="var(--c-error)" strokeWidth="2.2" opacity="0.75" />
-          {[
-            { y: 20, x: 138, word: 'dash', locked: false },
-            { y: 49, x: 74, word: 'bolt', locked: true },
-            { y: 78, x: 162, word: 'rush', locked: false }
-          ].map((lane, idx) => (
-            <g key={idx}>
-              <rect x="20" y={lane.y} width="204" height="22" rx="7" fill="var(--c-surface)" stroke="var(--c-line)" strokeWidth="1" opacity="0.75" />
-              <rect
-                x={lane.x}
-                y={lane.y + 3}
-                width="46"
-                height="16"
-                rx="5"
-                fill="var(--c-bg)"
-                stroke={lane.locked ? 'var(--c-accent)' : 'var(--c-line)'}
-                strokeWidth={lane.locked ? '1.5' : '1.1'}
-              />
-              <text x={lane.x + 23} y={lane.y + 14} textAnchor="middle" fontSize="9.5" fontFamily="monospace" fontWeight="700">
-                {lane.locked ? (
-                  <>
-                    <tspan fill="var(--c-accent)">bo</tspan>
-                    <tspan fill="var(--c-text)">lt</tspan>
-                  </>
-                ) : (
-                  <tspan fill="var(--c-sub)">{lane.word}</tspan>
-                )}
-              </text>
+        <div className="relative h-full w-full">
+          <img
+            src={laneRushBg}
+            alt="Lane Rush twilight steel transit bridge"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-slate-950/45" />
+          <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
+            <line x1="36" y1="12" x2="36" y2="108" stroke="#ef4444" strokeWidth="1.8" opacity="0.7" />
+            {[26, 60, 94].map((cy, idx) => (
+              <g key={idx}>
+                <rect
+                  x="14"
+                  y={cy - 12}
+                  width="212"
+                  height="24"
+                  rx="6"
+                  fill="#090d18"
+                  fillOpacity="0.68"
+                  stroke={idx === 1 ? 'var(--c-accent)' : '#475569'}
+                  strokeOpacity={idx === 1 ? '0.85' : '0.4'}
+                  strokeWidth="1"
+                />
+                <line x1="40" y1={cy - 5} x2="220" y2={cy - 5} stroke="#94a3b8" strokeOpacity="0.3" strokeWidth="1" />
+                <line x1="40" y1={cy + 5} x2="220" y2={cy + 5} stroke="#94a3b8" strokeOpacity="0.3" strokeWidth="1" />
+              </g>
+            ))}
+
+            {/* Twin-barrel armored rail turret on middle lane */}
+            <g transform="translate(34, 60)">
+              <rect x="4" y="-5" width="15" height="2.6" fill="#cbd5e1" />
+              <rect x="4" y="2.4" width="15" height="2.6" fill="#cbd5e1" />
+              <polygon points="10,-7 13,0 10,7 -7,9 -11,4 -11,-4 -7,-9" fill="#1e293b" stroke="var(--c-accent)" strokeWidth="1.4" />
+              <circle cx="0" cy="0" r="2.8" fill="var(--c-accent)" />
             </g>
-          ))}
-        </svg>
+
+            {/* Small physical flying bullets with short tapered slipstream */}
+            <g transform="translate(88, 56)">
+              <line x1="-14" y1="0" x2="-2" y2="0" stroke="#fbbf24" strokeWidth="1.8" opacity="0.75" />
+              <ellipse cx="2" cy="0" rx="4.5" ry="1.8" fill="#fbbf24" />
+              <ellipse cx="3.5" cy="0" rx="2" ry="0.9" fill="#ffffff" />
+            </g>
+            <g transform="translate(114, 63)">
+              <line x1="-14" y1="0" x2="-2" y2="0" stroke="#fbbf24" strokeWidth="1.8" opacity="0.75" />
+              <ellipse cx="2" cy="0" rx="4.5" ry="1.8" fill="#fbbf24" />
+              <ellipse cx="3.5" cy="0" rx="2" ry="0.9" fill="#ffffff" />
+            </g>
+
+            {/* Remaining target word plaques */}
+            {[
+              { x: 158, y: 26, text: 'dash', active: false },
+              { x: 154, y: 60, text: 'lt', active: true },
+              { x: 178, y: 94, text: 'rush', active: false }
+            ].map((item, idx) => (
+              <g key={idx}>
+                <rect
+                  x={item.x - 21}
+                  y={item.y - 9}
+                  width="42"
+                  height="18"
+                  rx="5"
+                  fill="#0a0f1c"
+                  stroke={item.active ? 'var(--c-accent)' : '#64748b'}
+                  strokeWidth={item.active ? '1.5' : '1'}
+                />
+                <text x={item.x} y={item.y + 3.5} textAnchor="middle" fontSize="9.5" fontFamily="monospace" fontWeight="700">
+                  <tspan fill={item.active ? '#fbbf24' : '#ffffff'}>{item.text[0]}</tspan>
+                  <tspan fill="#cbd5e1">{item.text.slice(1)}</tspan>
+                </text>
+              </g>
+            ))}
+          </svg>
+        </div>
       )}
 
       {/* 18. Dungeon Quest — Torchlit RPG knight facing crimson dragon */}
@@ -816,28 +880,62 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
         </div>
       )}
 
-      {/* 19. Laser Prism — Celestial crystal prism refracting rainbow laser beams */}
+      {/* 19. Sniper Watch (id: mirror-mind) — Twilight coastal harbor airspace marksman shooter */}
       {gameId === 'mirror-mind' && (
-        <svg viewBox="0 0 240 120" className="relative h-full w-full" aria-hidden="true">
-          <rect x="0" y="0" width="240" height="120" fill="#070d24" />
-          <circle cx="120" cy="60" r="42" fill="none" stroke="#fbbf24" strokeWidth="1" strokeDasharray="4 5" opacity="0.32" />
-          {/* Incoming golden sunbeam */}
-          <line x1="16" y1="64" x2="108" y2="60" stroke="#fef08a" strokeWidth="3" />
-          {/* Refracted rainbow spectrum */}
-          <line x1="130" y1="58" x2="226" y2="34" stroke="#f43f5e" strokeWidth="2.8" opacity="0.7" />
-          <line x1="130" y1="59" x2="226" y2="48" stroke="#facc15" strokeWidth="2.8" opacity="0.7" />
-          <line x1="130" y1="60" x2="226" y2="62" stroke="#34d399" strokeWidth="2.8" opacity="0.7" />
-          <line x1="130" y1="61" x2="226" y2="76" stroke="#38bdf8" strokeWidth="2.8" opacity="0.7" />
-          <line x1="130" y1="62" x2="226" y2="90" stroke="#a855f7" strokeWidth="2.8" opacity="0.7" />
-          {/* Faceted Crystal Prism */}
-          <polygon points="120,34 142,74 98,74" fill="#38bdf8" fillOpacity="0.32" stroke="#e0f2fe" strokeWidth="2" />
-          {/* Reversed mirror rune banner */}
-          <rect x="66" y="10" width="108" height="19" rx="5" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.2" />
-          <text x="120" y="23" textAnchor="middle" fontSize="10" fontFamily="monospace" fontWeight="700" letterSpacing="2">
-            <tspan fill="#94a3b8">msir</tspan>
-            <tspan fill="#38bdf8">p</tspan>
-          </text>
-        </svg>
+        <div className="relative h-full w-full">
+          <img
+            src={sniperWatchBg}
+            alt="Sniper Watch twilight coastal harbor fortress"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-slate-950/30" />
+          <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
+            {/* Interceptor Jet flying across upper corridor */}
+            <g transform="translate(76, 30)">
+              <polygon points="-11,-2 -24,0 -11,2" fill="#fbbf24" opacity="0.85" />
+              <polygon points="15,0 3,-4 -9,-11 -13,-9 -9,-2 -13,0 -9,2 -9,10 -5,9 3,3" fill="#334155" stroke="#94a3b8" strokeWidth="1" />
+              <ellipse cx="5" cy="-1" rx="4.5" ry="1.6" fill="#38bdf8" />
+            </g>
+
+            {/* Locked Heavy Gunship inside ballistic crosshair */}
+            <g transform="translate(162, 46)">
+              <line x1="-16" y1="-10" x2="16" y2="-10" stroke="#e2e8f0" strokeWidth="1.6" opacity="0.8" />
+              <path d="M14 2 Q12 -6 2 -7 L-8 -6 L-10 4 L10 5 Z" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.3" />
+              <polygon points="-7,-2 -21,-4 -22,-8 -19,-8 -18,-1 -7,3" fill="#1e293b" stroke="#94a3b8" strokeWidth="1" />
+              <rect x="4" y="-5" width="7" height="5" rx="1" fill="#38bdf8" />
+              {/* Precision Crosshair */}
+              <circle cx="0" cy="0" r="18" fill="none" stroke="#38bdf8" strokeWidth="1.2" />
+              <line x1="-23" y1="0" x2="-13" y2="0" stroke="#38bdf8" strokeWidth="1.2" />
+              <line x1="13" y1="0" x2="23" y2="0" stroke="#38bdf8" strokeWidth="1.2" />
+              <line x1="0" y1="-23" x2="0" y2="-13" stroke="#38bdf8" strokeWidth="1.2" />
+              <line x1="0" y1="13" x2="0" y2="23" stroke="#38bdf8" strokeWidth="1.2" />
+              {/* Shrinking target word plaque */}
+              <rect x="-18" y="20" width="36" height="15" rx="4" fill="#090d18" stroke="#38bdf8" strokeWidth="1.2" />
+              <text x="0" y="30.5" textAnchor="middle" fontSize="9" fontFamily="monospace" fontWeight="700">
+                <tspan fill="#fbbf24">j</tspan>
+                <tspan fill="#ffffff">et</tspan>
+              </text>
+            </g>
+
+            {/* Real flying high-caliber sniper bullet mid-air */}
+            <g transform="translate(141, 74) rotate(-52)">
+              <line x1="-16" y1="0" x2="-2" y2="0" stroke="#fbbf24" strokeWidth="1.9" opacity="0.8" />
+              <ellipse cx="2.5" cy="0" rx="5" ry="1.8" fill="#fbbf24" />
+              <ellipse cx="4" cy="0" rx="2.2" ry="0.9" fill="#ffffff" />
+            </g>
+
+            {/* Bottom-center heavy tripod marksman rifle emplacement */}
+            <g transform="translate(120, 114)">
+              <path d="M-20 6 A20 18 0 0 1 20 6 Z" fill="#0f172a" stroke="#94a3b8" strokeWidth="1.2" />
+              <g transform="rotate(-52)">
+                <rect x="-6" y="-3.5" width="15" height="7" rx="2" fill="#334155" stroke="#94a3b8" strokeWidth="1" />
+                <rect x="8" y="-1.6" width="18" height="3.2" fill="#cbd5e1" />
+                <rect x="24" y="-2.5" width="5" height="5" fill="#475569" />
+              </g>
+            </g>
+          </svg>
+        </div>
       )}
 
       {/* 20. Neon Stage — 3D Synthwave Concert Rhythm Highway & Spotlights */}

@@ -7,13 +7,14 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import {
+  Anchor,
   ArrowDownToLine,
   Building2,
   Car,
+  Crosshair,
   Droplets,
   Eye,
   Flame,
-  FlipHorizontal2,
   Footprints,
   Gamepad2,
   Gauge,
@@ -25,7 +26,6 @@ import {
   Play,
   Radio,
   Shield,
-  Shuffle,
   Skull,
   Star,
   Swords,
@@ -111,11 +111,11 @@ const GAME_ICONS: Record<GameId, typeof Zap> = {
   'speed-blitz': Zap,
   'memory-flash': Eye,
   'core-defense': Shield,
-  'anagram-burst': Shuffle,
+  'anagram-burst': Anchor,
   'word-chain': Link2,
   'track-runner': Gauge,
   'boss-raid': Skull,
-  'mirror-mind': FlipHorizontal2,
+  'mirror-mind': Crosshair,
   'pulse-cadence': Radio
 }
 
@@ -136,7 +136,8 @@ const ACTION_BADGES = new Set([
   'Adventure',
   'Shooter',
   'Stealth',
-  'RPG'
+  'RPG',
+  'Naval'
 ])
 const EDUCATION_BADGES = new Set([
   'Dev CLI',

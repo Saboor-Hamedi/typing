@@ -1,13 +1,14 @@
 /**
  * Core Guard — Canvas 2D 360° Orbital Reactor Defense.
- * A rotating radar sweep monitors 4 cardinal approach vectors while incoming
- * armored drone missiles converge on your central reactor turret. Every keystroke
- * fires twin plasma beams with micro-knockback; clearing golden EMP drones
- * unleashes a full-arena shockwave that pushes back every active threat.
+ * A rotating radar monitors 4 cardinal approach vectors while armored drone
+ * interceptors converge on your central twin-autocannon turret. Every keystroke
+ * fires real physical bullets with knockback and destroys one letter cleanly.
  */
 
 import { useCallback, useRef } from 'react'
 import {
+  CanvasFxSystem,
+  drawWordPlaque,
   fitCanvasToContainer,
   readCanvasPalette,
   useGameEngine,
@@ -27,43 +28,6 @@ interface Threat {
   dist: number
   speed: number
   isEmp: boolean
-  hitFlash: number
-}
-
-interface LaserPulse {
-  x1: number
-  y1: number
-  x2: number
-  y2: number
-  life: number
-  color: string
-}
-
-interface Spark {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  life: number
-  size: number
-  color: string
-}
-
-interface Shockwave {
-  x: number
-  y: number
-  radius: number
-  maxRadius: number
-  life: number
-  color: string
-}
-
-interface ScorePopup {
-  x: number
-  y: number
-  text: string
-  life: number
-  color: string
 }
 
 const AXES: Axis[] = ['north', 'south', 'east', 'west']
@@ -90,14 +54,14 @@ function threatXY(axis: Axis, dist: number, width: number, height: number) {
 export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('core-defense')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const fxRef = useRef(new CanvasFxSystem())
+
   const threatsRef = useRef<Threat[]>([])
-  const beamsRef = useRef<LaserPulse[]>([])
-  const sparksRef = useRef<Spark[]>([])
-  const wavesRef = useRef<Shockwave[]>([])
-  const popupsRef = useRef<ScorePopup[]>([])
   const lockedRef = useRef<number | null>(null)
   const turretAngleRef = useRef(-Math.PI / 2)
   const targetAngleRef = useRef(-Math.PI / 2)
+  const recoilRef = useRef(0)
+  const barrelFlipRef = useRef(0)
   const coreHitRef = useRef(0)
   const nextIdRef = useRef(1)
   const spawnTimerRef = useRef(0)
@@ -132,25 +96,8 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       axis,
       dist: 0.45,
       speed: isEmp ? speed * 1.08 : speed,
-      isEmp,
-      hitFlash: 0
+      isEmp
     })
-  }, [])
-
-  const emitSparks = useCallback((x: number, y: number, color: string, count: number) => {
-    for (let i = 0; i < count; i += 1) {
-      const a = (Math.PI * 2 * i) / count + Math.random() * 0.35
-      const spd = 65 + Math.random() * 140
-      sparksRef.current.push({
-        x,
-        y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        life: 0.4 + Math.random() * 0.22,
-        size: 2 + Math.random() * 2,
-        color
-      })
-    }
   }, [])
 
   const drawFrame = useCallback(() => {
@@ -164,8 +111,11 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
     const cy = height / 2
     const maxR = Math.min(width, height) * 0.46
     const t = clockRef.current
+    const fx = fxRef.current
 
     ctx.clearRect(0, 0, width, height)
+    ctx.save()
+    fx.applyCamera(ctx)
 
     // Deep space orbital defense backdrop
     const spaceGrad = ctx.createRadialGradient(cx, cy, 24, cx, cy, Math.max(width, height) * 0.72)
@@ -175,7 +125,6 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
     ctx.fillStyle = spaceGrad
     ctx.fillRect(0, 0, width, height)
 
-    // Subtle deep-space stars
     for (let i = 0; i < 42; i += 1) {
       const sx = ((i * 73 + 19) % 100) * (width / 100)
       const sy = ((i * 41 + 11) % 100) * (height / 100)
@@ -247,7 +196,6 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       ctx.restore()
     }
 
-    // Cardinal compass labels
     ctx.font = '700 10px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = `${palette.sub}88`
     ctx.textAlign = 'center'
@@ -257,38 +205,9 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
     ctx.fillText('W', 16, cy)
     ctx.fillText('E', width - 16, cy)
 
-    // Shockwaves (EMP & detonation rings)
-    for (const w of wavesRef.current) {
-      ctx.strokeStyle = w.color
-      ctx.lineWidth = 2.4
-      ctx.globalAlpha = Math.max(0, w.life)
-      ctx.beginPath()
-      ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2)
-      ctx.stroke()
-    }
-    ctx.globalAlpha = 1
-
-    // Plasma laser beams
-    for (const b of beamsRef.current) {
-      ctx.save()
-      ctx.strokeStyle = b.color
-      ctx.lineWidth = 4
-      ctx.globalAlpha = Math.max(0, b.life * 4.5)
-      ctx.beginPath()
-      ctx.moveTo(b.x1, b.y1)
-      ctx.lineTo(b.x2, b.y2)
-      ctx.stroke()
-      ctx.strokeStyle = '#ffffff'
-      ctx.lineWidth = 1.3
-      ctx.beginPath()
-      ctx.moveTo(b.x1, b.y1)
-      ctx.lineTo(b.x2, b.y2)
-      ctx.stroke()
-      ctx.restore()
-    }
-
-    // Central Reactor Shield Dome & Rotating Twin-Barrel Turret
+    // Central Reactor Shield Dome & Rotating Twin-Autocannon Turret
     const coreColor = coreHitRef.current > 0 ? palette.error : palette.accent
+    const kick = recoilRef.current * 4.8
     ctx.save()
     ctx.fillStyle = `${coreColor}18`
     ctx.beginPath()
@@ -301,125 +220,117 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
     ctx.arc(cx, cy, 34, 0, Math.PI * 2)
     ctx.stroke()
 
-    ctx.fillStyle = palette.surface
+    ctx.fillStyle = '#0f172a'
     ctx.beginPath()
     ctx.arc(cx, cy, 26, 0, Math.PI * 2)
     ctx.fill()
 
-    // Rotating plasma rail turret
     ctx.translate(cx, cy)
     ctx.rotate(turretAngleRef.current)
-    ctx.fillStyle = palette.elevated
+    ctx.fillStyle = '#1e293b'
     ctx.strokeStyle = coreColor
-    ctx.lineWidth = 1.5
+    ctx.lineWidth = 1.6
     ctx.beginPath()
     ctx.arc(0, 0, 15, 0, Math.PI * 2)
     ctx.fill()
     ctx.stroke()
-    // Twin barrels
+
+    // Twin autocannon barrels with recoil kickback
+    ctx.fillStyle = '#cbd5e1'
+    ctx.fillRect(8 - kick, -6, 22, 3.4)
+    ctx.fillRect(8 - kick, 2.6, 22, 3.4)
+    ctx.fillStyle = '#475569'
+    ctx.fillRect(24 - kick, -6.4, 6, 4.2)
+    ctx.fillRect(24 - kick, 2.2, 6, 4.2)
     ctx.fillStyle = coreColor
-    ctx.fillRect(8, -5.5, 22, 3.2)
-    ctx.fillRect(8, 2.3, 22, 3.2)
-    ctx.fillStyle = '#ffffff'
     ctx.beginPath()
     ctx.arc(0, 0, 5, 0, Math.PI * 2)
     ctx.fill()
     ctx.restore()
 
-    // Incoming Radial Threat Drones & Word Labels
-    ctx.font = '600 14px "JetBrains Mono Variable", monospace'
-    ctx.textBaseline = 'middle'
-    ctx.textAlign = 'left'
-
+    // Pass 1: Incoming Radial Threat Drone bodies
     for (const threat of threatsRef.current) {
       const { x, y } = threatXY(threat.axis, threat.dist, width, height)
       const isLocked = threat.id === lockedRef.current
       const isClose = threat.dist < 0.2
       const heading = Math.atan2(cy - y, cx - x)
+      const borderCol = threat.isEmp
+        ? '#facc15'
+        : isLocked
+          ? palette.accent
+          : isClose
+            ? '#ef4444'
+            : 'rgba(148, 163, 184, 0.45)'
 
-      // Drone nose craft pointing inward toward reactor
       ctx.save()
       ctx.translate(x, y)
       ctx.rotate(heading)
-      ctx.fillStyle = threat.isEmp ? '#facc15' : isClose ? palette.error : palette.accent
-      ctx.globalAlpha = 0.25
+      ctx.fillStyle = threat.isEmp ? '#facc15' : isClose ? '#ef4444' : palette.accent
+      ctx.globalAlpha = 0.24
       ctx.beginPath()
       ctx.ellipse(-14, 0, 9, 4, 0, 0, Math.PI * 2)
       ctx.fill()
       ctx.globalAlpha = 1
 
-      ctx.fillStyle = threat.hitFlash > 0 ? `${palette.accent}50` : palette.elevated
-      ctx.strokeStyle = threat.isEmp
-        ? '#facc15'
-        : isLocked
-          ? palette.accent
-          : isClose
-            ? palette.error
-            : palette.line
+      ctx.fillStyle = '#1e293b'
+      ctx.strokeStyle = borderCol
       ctx.lineWidth = isLocked || threat.isEmp ? 2 : 1.25
       ctx.beginPath()
-      ctx.moveTo(12, 0)
-      ctx.lineTo(-8, -8)
+      ctx.moveTo(13, 0)
+      ctx.lineTo(-8, -8.5)
       ctx.lineTo(-4, 0)
-      ctx.lineTo(-8, 8)
+      ctx.lineTo(-8, 8.5)
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
       ctx.restore()
+    }
 
-      // Word card offset cleanly beside drone
-      const labelY = threat.axis === 'north' ? y - 22 : threat.axis === 'south' ? y + 22 : y - 22
-      const tw = ctx.measureText(threat.text).width
-      const pw = tw + (threat.isEmp ? 36 : 18)
-      ctx.fillStyle = palette.surface
-      ctx.strokeStyle = threat.isEmp
+    // Pass 2: Combat FX BEHIND word plaques
+    fx.renderCombatFx(ctx, t)
+
+    // Pass 3: Steady high-contrast word plaques always cleanly on top
+    for (const threat of threatsRef.current) {
+      const { x, y } = threatXY(threat.axis, threat.dist, width, height)
+      const isLocked = threat.id === lockedRef.current
+      const isClose = threat.dist < 0.2
+      const borderCol = threat.isEmp
         ? '#facc15'
         : isLocked
           ? palette.accent
           : isClose
-            ? palette.error
-            : palette.line
-      ctx.lineWidth = isLocked || threat.isEmp ? 1.8 : 1
-      ctx.beginPath()
-      ctx.roundRect(x - pw / 2, labelY - 12, pw, 24, 7)
-      ctx.fill()
-      ctx.stroke()
+            ? '#ef4444'
+            : 'rgba(148, 163, 184, 0.45)'
 
-      const startX = x - tw / 2 + (threat.isEmp ? 8 : 0)
+      const labelY = threat.axis === 'south' ? y + 25 : y - 25
       if (threat.isEmp) {
-        ctx.font = '700 9px "JetBrains Mono Variable", monospace'
+        ctx.save()
+        ctx.font = '700 8.5px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
         ctx.fillStyle = '#facc15'
-        ctx.fillText('EMP', x - pw / 2 + 6, labelY + 0.5)
-        ctx.font = '600 14px "JetBrains Mono Variable", monospace'
+        ctx.fillText('EMP', x, labelY - 17)
+        ctx.restore()
       }
 
-      const typedStr = threat.text.slice(0, threat.typed)
-      const restStr = threat.text.slice(threat.typed)
-      ctx.fillStyle = threat.isEmp ? '#facc15' : palette.accent
-      ctx.fillText(typedStr, startX, labelY + 0.5)
-      ctx.fillStyle = isLocked ? palette.text : isClose ? palette.error : palette.sub
-      ctx.fillText(restStr, startX + ctx.measureText(typedStr).width, labelY + 0.5)
+      drawWordPlaque(ctx, {
+        x,
+        y: labelY,
+        word: threat.text,
+        typed: threat.typed,
+        borderColor: borderCol,
+        typedColor: threat.isEmp ? '#facc15' : '#fbbf24',
+        restColor: isLocked ? '#ffffff' : isClose ? '#fca5a5' : '#cbd5e1',
+        bgColor: 'rgba(7, 11, 20, 0.96)',
+        fontSize: 14,
+        minWidth: 42,
+        highlighted: isLocked || threat.isEmp,
+        destroyTyped: true
+      })
     }
 
-    // Sparks
-    for (const s of sparksRef.current) {
-      ctx.fillStyle = s.color
-      ctx.globalAlpha = Math.max(0, s.life * 2)
-      ctx.beginPath()
-      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.globalAlpha = 1
-
-    // Score & EMP popups
-    ctx.font = '700 13px "JetBrains Mono Variable", monospace'
-    ctx.textAlign = 'center'
-    for (const p of popupsRef.current) {
-      ctx.fillStyle = p.color
-      ctx.globalAlpha = Math.max(0, p.life * 1.4)
-      ctx.fillText(p.text, p.x, p.y)
-    }
-    ctx.globalAlpha = 1
+    // Pass 4: Shards & floating popups
+    fx.renderOverlayFx(ctx)
+    ctx.restore()
   }, [])
 
   const engine = useGameEngine({
@@ -427,40 +338,45 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
     initialLives: 4,
     onReset: () => {
       threatsRef.current = []
-      beamsRef.current = []
-      sparksRef.current = []
-      wavesRef.current = []
-      popupsRef.current = []
       lockedRef.current = null
       turretAngleRef.current = -Math.PI / 2
       targetAngleRef.current = -Math.PI / 2
+      recoilRef.current = 0
+      barrelFlipRef.current = 0
       coreHitRef.current = 0
       spawnTimerRef.current = 0
       spawnCountRef.current = 0
       clockRef.current = 0
+      fxRef.current.reset()
       drawFrame()
     },
     onStart: (actions) => {
       spawnThreat(actions)
       spawnTimerRef.current = 1.0
+      drawFrame()
     },
     onTick: (dt, actions) => {
-      clockRef.current += dt
-      coreHitRef.current = Math.max(0, coreHitRef.current - dt * 2.5)
+      const simDt = fxRef.current.step(dt)
+      clockRef.current += simDt
+      if (simDt === 0) {
+        drawFrame()
+        return
+      }
 
-      // Smooth shortest-angle turret rotation
+      recoilRef.current = Math.max(0, recoilRef.current - simDt * 12)
+      coreHitRef.current = Math.max(0, coreHitRef.current - simDt * 2.5)
+
       let diff = targetAngleRef.current - turretAngleRef.current
       while (diff > Math.PI) diff -= Math.PI * 2
       while (diff < -Math.PI) diff += Math.PI * 2
-      turretAngleRef.current += diff * Math.min(1, dt * 18)
+      turretAngleRef.current += diff * Math.min(1, simDt * 18)
 
       const rect = canvasRef.current?.getBoundingClientRect()
       const width = rect?.width ?? 820
       const height = rect?.height ?? 480
       const level = actions.getMetrics().level
-      const palette = readCanvasPalette()
 
-      spawnTimerRef.current -= dt
+      spawnTimerRef.current -= simDt
       if (spawnTimerRef.current <= 0 || threatsRef.current.length === 0) {
         spawnThreat(actions)
         spawnTimerRef.current = Math.max(0.95, 2.35 - (level - 1) * 0.14)
@@ -469,19 +385,11 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       const survivors: Threat[] = []
       let breaches = 0
       for (const threat of threatsRef.current) {
-        threat.dist -= threat.speed * dt
-        threat.hitFlash = Math.max(0, threat.hitFlash - dt * 6)
+        threat.dist -= threat.speed * simDt
         if (threat.dist <= CORE_DIST) {
           breaches += 1
-          emitSparks(width / 2, height / 2, palette.error, 16)
-          wavesRef.current.push({
-            x: width / 2,
-            y: height / 2,
-            radius: 26,
-            maxRadius: 95,
-            life: 0.9,
-            color: palette.error
-          })
+          fxRef.current.burst(width / 2, height / 2, ['#ef4444', '#fca5a5'], { count: 18 })
+          fxRef.current.ring(width / 2, height / 2, '#ef4444', { startRadius: 24, expandSpeed: 185 })
           if (lockedRef.current === threat.id) lockedRef.current = null
         } else {
           survivors.push(threat)
@@ -489,28 +397,10 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       }
       threatsRef.current = survivors
 
-      beamsRef.current = beamsRef.current
-        .map((b) => ({ ...b, life: b.life - dt }))
-        .filter((b) => b.life > 0)
-
-      sparksRef.current = sparksRef.current
-        .map((s) => ({ ...s, x: s.x + s.vx * dt, y: s.y + s.vy * dt, life: s.life - dt }))
-        .filter((s) => s.life > 0)
-
-      wavesRef.current = wavesRef.current
-        .map((w) => ({
-          ...w,
-          radius: w.radius + (w.maxRadius - w.radius) * Math.min(1, dt * 5.5),
-          life: w.life - dt * 1.6
-        }))
-        .filter((w) => w.life > 0)
-
-      popupsRef.current = popupsRef.current
-        .map((p) => ({ ...p, y: p.y - 42 * dt, life: p.life - dt }))
-        .filter((p) => p.life > 0)
-
       if (breaches > 0) {
         coreHitRef.current = 1
+        fxRef.current.triggerShake(0.85)
+        fxRef.current.triggerHitStop(0.04)
         actions.loseLife(breaches)
       }
       drawFrame()
@@ -534,53 +424,65 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
         return
       }
 
+      const destroyedChar = target.text[target.typed]
       actions.registerHit()
       target.typed += 1
-      target.hitFlash = 1
-      target.dist = Math.min(0.45, target.dist + 0.01)
       targetAngleRef.current = axisAngle(target.axis)
+      turretAngleRef.current = targetAngleRef.current
+      recoilRef.current = 1
+      barrelFlipRef.current = 1 - barrelFlipRef.current
 
       const rect = canvasRef.current?.getBoundingClientRect()
       const width = rect?.width ?? 820
       const height = rect?.height ?? 480
-      const palette = readCanvasPalette()
+      const cx = width / 2
+      const cy = height / 2
       const { x, y } = threatXY(target.axis, target.dist, width, height)
-      const shotColor = target.isEmp ? '#facc15' : palette.accent
+      const angle = targetAngleRef.current
+      const nx = Math.cos(angle)
+      const ny = Math.sin(angle)
+      const side = barrelFlipRef.current === 0 ? 1 : -1
+      const px = -ny * 4.2 * side
+      const py = nx * 4.2 * side
+      const bulletColor = target.isEmp ? '#facc15' : '#fbbf24'
 
-      beamsRef.current.push({ x1: width / 2, y1: height / 2, x2: x, y2: y, life: 0.18, color: shotColor })
-      emitSparks(x, y, shotColor, 5)
+      fxRef.current.fireBullet({
+        x: cx + nx * 28 + px,
+        y: cy + ny * 28 + py,
+        targetX: x,
+        targetY: y,
+        speed: 2150,
+        color: bulletColor,
+        caliber: 1.0
+      })
+
+      const labelY = target.axis === 'south' ? y + 25 : y - 25
+      fxRef.current.destroyLetter(x, labelY - 2, destroyedChar, bulletColor, 14)
 
       if (target.typed >= target.text.length) {
         const rangeBonus = Math.round((target.dist / 0.45) * 18) + (target.isEmp ? 25 : 0)
         const gained = actions.completeWord(target.text, rangeBonus)
-        emitSparks(x, y, shotColor, 20)
-        wavesRef.current.push({
-          x,
-          y,
-          radius: 10,
-          maxRadius: 60,
-          life: 0.9,
-          color: shotColor
-        })
-        popupsRef.current.push({
-          x,
-          y: y - 16,
-          text: target.isEmp ? `EMP BLAST +${gained}` : `+${gained}`,
-          life: 0.85,
-          color: shotColor
-        })
+        const burstCol = target.isEmp ? '#facc15' : '#38bdf8'
 
-        // EMP drone blasts all remaining threats outward and plays powerup SFX!
+        fxRef.current.burst(x, y, [burstCol, '#fbbf24', '#ffffff'], { count: target.isEmp ? 26 : 18 })
+        fxRef.current.ring(x, y, burstCol, { startRadius: 10, expandSpeed: 180 })
+        fxRef.current.triggerShake(target.isEmp ? 0.72 : 0.34, -nx, -ny)
+        if (target.isEmp) fxRef.current.triggerHitStop(0.042)
+        fxRef.current.popup(
+          x,
+          y - 16,
+          target.isEmp ? `EMP BLAST +${gained}` : `+${gained}`,
+          target.isEmp ? '#facc15' : '#fbbf24',
+          target.isEmp
+        )
+
         if (target.isEmp) {
           actions.playSfx('powerup')
           actions.announce('EMP Shockwave — All Threats Repelled!')
-          wavesRef.current.push({
-            x: width / 2,
-            y: height / 2,
-            radius: 30,
-            maxRadius: Math.max(width, height) * 0.55,
-            life: 1.0,
-            color: '#facc15'
+          fxRef.current.ring(cx, cy, '#facc15', {
+            startRadius: 30,
+            expandSpeed: 280,
+            duration: 0.75
           })
           for (const other of active) {
             if (other.id !== target.id) {
@@ -602,7 +504,7 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Defend the reactor core on all 4 vectors · clear golden EMP drones to push back all threats"
+      footerHint="Defend the reactor core with twin autocannons · each bullet destroys one letter · EMP drones repel all vectors"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

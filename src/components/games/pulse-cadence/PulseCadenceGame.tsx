@@ -633,9 +633,7 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       footerHint="Ride the live BPM note highway · finish each word on the Hit Bar for PERFECT (+35) pyrotechnics · 5× streak restores +1 shield"
     >
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <canvas ref={canvasRef} className="block h-full w-full" />
-      </div>
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>
   )
 }

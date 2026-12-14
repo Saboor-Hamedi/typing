@@ -1,131 +1,478 @@
 /**
- * Alchemy Lab (id: 'anagram-burst') — Animated Fantasy Potion-Brewing Workshop on Canvas 2D.
- * Orbiting enchanted letter runes float above a bubbling copper cauldron in a
- * candlelit alchemist's workshop. Unscramble the reagent formula to launch each
- * rune straight into the cauldron, brewing glowing elixirs and Golden Potions!
+ * Aegis Fleet (id: 'anagram-burst') — Advanced Naval Battleship Defense.
+ * Completely replaces the old Alchemy Lab guessing game with realistic naval
+ * combat: command an Aegis battleship with dual deck cannons against Torpedo
+ * Boats, Missile Destroyers (launching interceptable mid-air anti-ship missiles),
+ * 2-Stage Armored Dreadnoughts, and Golden Repair Tugs. Chain 5 clean kills to
+ * unleash a Spacebar Broadside Barrage of arcing naval artillery shells.
  */
 
-import { useCallback, useRef } from 'react'
-import alchemyBgUrl from '../../../assets/images/alchemy_lab_bg_1797182597255.jpg'
-import { fitCanvasToContainer, useGameEngine, type GameEngineActions } from '../../../engine'
+import { useCallback, useEffect, useRef } from 'react'
+import aegisFleetBgUrl from '../../../assets/images/aegis_fleet_bg_1797212958587.jpg'
+import {
+  CanvasFxSystem,
+  drawWordPlaque,
+  fitCanvasToContainer,
+  useGameEngine,
+  type GameEngineActions
+} from '../../../engine'
 import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
-interface FlyingRune {
-  char: string
-  x0: number
-  y0: number
-  x1: number
-  y1: number
-  progress: number
-  color: string
-}
+type VesselKind = 'torpedo' | 'destroyer' | 'dreadnought' | 'repair' | 'missile'
 
-interface CauldronBubble {
-  x: number
-  y: number
-  vy: number
-  r: number
-  life: number
-  maxLife: number
-  color: string
-}
-
-interface BrewBanner {
-  x: number
-  y: number
+interface SeaTarget {
+  id: number
   text: string
-  life: number
-  color: string
+  typed: number
+  kind: VesselKind
+  lane: 0 | 1 | 2
+  /** Normalized horizontal progress (0.94 = open sea, 0.21 = battleship hull). */
+  xRatio: number
+  /** Custom vertical ratio for airborne anti-ship missiles. */
+  yRatio: number
+  speed: number
+  hp: number
+  maxHp: number
+  missileCooldown: number
+  hullRecoil: number
+  bobPhase: number
 }
 
-const POTION_THEMES = [
-  { name: 'Emerald Elixir', liquid: '#10b981', glow: '#34d399' },
-  { name: 'Sapphire Draught', liquid: '#0ea5e9', glow: '#38bdf8' },
-  { name: 'Amethyst Tonic', liquid: '#a855f7', glow: '#c084fc' },
-  { name: 'Phoenix Gold', liquid: '#f59e0b', glow: '#fde047' }
-]
+const SEA_LANES = [0.46, 0.64, 0.82]
+const SHIP_DEFENSE_RATIO = 0.21
+const BARRAGE_CHARGE_MAX = 5
 
-function scrambleWord(word: string, avoid?: string): string[] {
-  const letters = word.split('')
-  if (letters.length <= 2) return letters.reverse()
+function drawAlliedBattleship(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  aimAngle: number,
+  recoil: number,
+  clock: number,
+  barrageReady: boolean
+): void {
+  const bob = Math.sin(clock * 2.1) * 2.5
+  ctx.save()
+  ctx.translate(x, y + bob)
 
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    const copy = [...letters]
-    for (let i = copy.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[copy[i], copy[j]] = [copy[j], copy[i]]
-    }
-    const joined = copy.join('')
-    if (joined !== word && joined !== avoid) return copy
+  // Wake foam at waterline
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(-64, 18)
+  ctx.quadraticCurveTo(0, 22 + Math.sin(clock * 4) * 2, 62, 17)
+  ctx.stroke()
+
+  // Battleship steel hull (dark naval grey + red waterline strip)
+  ctx.fillStyle = '#1e293b'
+  ctx.strokeStyle = barrageReady ? '#facc15' : '#64748b'
+  ctx.lineWidth = barrageReady ? 1.8 : 1.3
+  ctx.beginPath()
+  ctx.moveTo(-58, 16)
+  ctx.lineTo(54, 16)
+  ctx.lineTo(68, 1)
+  ctx.lineTo(36, -4)
+  ctx.lineTo(-52, -4)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  ctx.fillStyle = '#991b1b'
+  ctx.fillRect(-55, 13, 108, 3.5)
+
+  // Command superstructure & Aegis phased-array radar tower
+  ctx.fillStyle = '#334155'
+  ctx.strokeStyle = '#94a3b8'
+  ctx.lineWidth = 1.1
+  ctx.beginPath()
+  ctx.moveTo(-26, -4)
+  ctx.lineTo(-18, -28)
+  ctx.lineTo(6, -28)
+  ctx.lineTo(14, -4)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  // Bridge windows
+  ctx.fillStyle = '#38bdf8'
+  ctx.fillRect(-10, -23, 12, 3.5)
+
+  // Mast & rotating radar bar
+  ctx.strokeStyle = '#94a3b8'
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.moveTo(-6, -28)
+  ctx.lineTo(-6, -46)
+  ctx.stroke()
+
+  const radarW = 4 + Math.abs(Math.cos(clock * 4.5)) * 11
+  ctx.strokeStyle = barrageReady ? '#facc15' : '#38bdf8'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(-6 - radarW, -44)
+  ctx.lineTo(-6 + radarW, -44)
+  ctx.stroke()
+
+  // Fore & Aft rotating naval deck gun turrets
+  const kick = recoil * 5
+  for (const [tx, ty] of [
+    [28, -5],
+    [-36, -5]
+  ] as const) {
+    ctx.save()
+    ctx.translate(tx, ty)
+    ctx.rotate(aimAngle)
+    ctx.fillStyle = '#cbd5e1'
+    ctx.fillRect(4 - kick, -3.5, 22, 2.4)
+    ctx.fillRect(4 - kick, 1.1, 22, 2.4)
+    ctx.fillStyle = '#475569'
+    ctx.beginPath()
+    ctx.roundRect(-8, -6, 16, 12, 3)
+    ctx.fill()
+    ctx.strokeStyle = barrageReady ? '#facc15' : '#38bdf8'
+    ctx.lineWidth = 1.1
+    ctx.stroke()
+    ctx.restore()
   }
-  return [...letters.slice(1), letters[0]]
+
+  ctx.restore()
 }
 
-function computeBrewTime(wordLength: number, level: number): number {
-  return Math.max(5.2, 10.6 - (level - 1) * 0.45) + Math.max(0, wordLength - 4) * 0.85
+function drawSeaTarget(
+  ctx: CanvasRenderingContext2D,
+  target: SeaTarget,
+  x: number,
+  y: number,
+  clock: number,
+  isLocked: boolean
+): void {
+  const bob = target.kind === 'missile' ? 0 : Math.sin(clock * 3.4 + target.bobPhase) * 2.2
+  const shiftX = target.hullRecoil * 5.5
+
+  ctx.save()
+  ctx.translate(x + shiftX, y + bob)
+
+  if (target.kind === 'missile') {
+    // Airborne sea-skimming anti-ship missile with glowing exhaust plume
+    const flame = 12 + Math.sin(clock * 45) * 4
+    const grad = ctx.createLinearGradient(14, 0, 14 + flame, 0)
+    grad.addColorStop(0, 'rgba(251, 146, 60, 0.95)')
+    grad.addColorStop(1, 'rgba(251, 146, 60, 0)')
+    ctx.fillStyle = grad
+    ctx.beginPath()
+    ctx.moveTo(13, -3)
+    ctx.lineTo(15 + flame, 0)
+    ctx.lineTo(13, 3)
+    ctx.closePath()
+    ctx.fill()
+
+    ctx.fillStyle = '#f8fafc'
+    ctx.strokeStyle = isLocked ? '#38bdf8' : '#ef4444'
+    ctx.lineWidth = 1.3
+    ctx.beginPath()
+    ctx.moveTo(-16, 0)
+    ctx.lineTo(-8, -3.5)
+    ctx.lineTo(13, -3.5)
+    ctx.lineTo(13, 3.5)
+    ctx.lineTo(-8, 3.5)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Red warhead nose cone & tail fins
+    ctx.fillStyle = '#ef4444'
+    ctx.beginPath()
+    ctx.moveTo(-16, 0)
+    ctx.lineTo(-9, -3.2)
+    ctx.lineTo(-9, 3.2)
+    ctx.closePath()
+    ctx.fill()
+
+    ctx.fillStyle = '#64748b'
+    ctx.fillRect(6, -6.5, 4, 3)
+    ctx.fillRect(6, 3.5, 4, 3)
+    ctx.restore()
+    return
+  }
+
+  // Trailing white foam wake behind surface ship
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.34)'
+  ctx.lineWidth = 1.8
+  ctx.beginPath()
+  ctx.moveTo(18, 9)
+  ctx.lineTo(54 + Math.sin(clock * 5 + target.bobPhase) * 4, 9)
+  ctx.stroke()
+
+  if (target.kind === 'dreadnought') {
+    const damaged = target.hp < target.maxHp
+    // Heavy armored twin-turret battleship hull
+    ctx.fillStyle = damaged ? '#334155' : '#1e293b'
+    ctx.strokeStyle = isLocked ? '#38bdf8' : damaged ? '#fb923c' : '#94a3b8'
+    ctx.lineWidth = isLocked ? 2 : 1.5
+    ctx.beginPath()
+    ctx.moveTo(-42, 0)
+    ctx.lineTo(-30, 11)
+    ctx.lineTo(38, 11)
+    ctx.lineTo(42, -3)
+    ctx.lineTo(-34, -3)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Heavy superstructure
+    ctx.fillStyle = '#475569'
+    ctx.fillRect(-14, -18, 28, 15)
+    ctx.fillStyle = '#ef4444'
+    ctx.fillRect(-10, -14, 7, 3)
+
+    // Dual heavy forward cannon barrels
+    ctx.fillStyle = '#cbd5e1'
+    ctx.fillRect(-38, -7, 16, 2.6)
+    ctx.fillRect(-36, -4, 14, 2.2)
+
+    // Armor integrity bar (2 stages)
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'
+    ctx.fillRect(-20, -26, 40, 4.5)
+    ctx.fillStyle = damaged ? '#fb923c' : '#38bdf8'
+    ctx.fillRect(-19, -25, 38 * (target.hp / target.maxHp), 2.5)
+
+    // Rising smoke plume when armor is cracked
+    if (damaged) {
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.45)'
+      const puff = (clock * 22) % 16
+      ctx.beginPath()
+      ctx.arc(2 + puff * 0.7, -20 - puff, 5.5, 0, Math.PI * 2)
+      ctx.arc(8 + puff * 0.5, -26 - puff * 0.8, 4.2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  } else if (target.kind === 'destroyer') {
+    // Sleek guided-missile destroyer
+    ctx.fillStyle = '#1e293b'
+    ctx.strokeStyle = isLocked ? '#38bdf8' : '#cbd5e1'
+    ctx.lineWidth = isLocked ? 1.8 : 1.3
+    ctx.beginPath()
+    ctx.moveTo(-32, 0)
+    ctx.lineTo(-22, 9)
+    ctx.lineTo(28, 9)
+    ctx.lineTo(31, -2)
+    ctx.lineTo(-26, -2)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.fillStyle = '#334155'
+    ctx.fillRect(-8, -14, 18, 12)
+    ctx.fillStyle = '#f97316'
+    ctx.fillRect(-16, -6, 6, 4) // VLS missile cell glow
+  } else if (target.kind === 'repair') {
+    // Golden Allied Salvage / Repair Tug
+    ctx.fillStyle = '#92400e'
+    ctx.strokeStyle = '#facc15'
+    ctx.lineWidth = 1.7
+    ctx.beginPath()
+    ctx.moveTo(-24, 1)
+    ctx.lineTo(-17, 9)
+    ctx.lineTo(22, 9)
+    ctx.lineTo(24, -2)
+    ctx.lineTo(-19, -2)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.fillStyle = '#facc15'
+    ctx.fillRect(-7, -12, 14, 10)
+    ctx.fillStyle = '#991b1b'
+    ctx.fillRect(-1.5, -10, 3, 6)
+    ctx.fillRect(-3, -8.5, 6, 3)
+  } else {
+    // Fast Torpedo Boat
+    ctx.fillStyle = '#1e293b'
+    ctx.strokeStyle = isLocked ? '#38bdf8' : '#94a3b8'
+    ctx.lineWidth = isLocked ? 1.8 : 1.2
+    ctx.beginPath()
+    ctx.moveTo(-23, 2)
+    ctx.lineTo(-14, 8)
+    ctx.lineTo(20, 8)
+    ctx.lineTo(22, 0)
+    ctx.lineTo(-16, -1)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.fillStyle = '#38bdf8'
+    ctx.fillRect(-5, -6, 10, 5)
+  }
+
+  ctx.restore()
 }
 
 export default function AnagramBurstGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('anagram-burst')
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const bgImgRef = useBackdropImage(alchemyBgUrl)
+  const bgImgRef = useBackdropImage(aegisFleetBgUrl)
+  const fxRef = useRef(new CanvasFxSystem())
 
-  const wordRef = useRef('')
-  const scrambledRef = useRef<string[]>([])
-  const typedRef = useRef(0)
-  const timeLeftRef = useRef(8)
-  const timeTotalRef = useRef(8)
-  const potionsBrewedRef = useRef(0)
-  const cleanStreakRef = useRef(0)
-  const missFlashRef = useRef(0)
-  const splashFlashRef = useRef(0)
-  const flyingRef = useRef<FlyingRune[]>([])
-  const bubblesRef = useRef<CauldronBubble[]>([])
-  const bannersRef = useRef<BrewBanner[]>([])
+  const targetsRef = useRef<SeaTarget[]>([])
+  const lockedIdRef = useRef<number | null>(null)
+  const aimAngleRef = useRef(0)
+  const recoilRef = useRef(0)
+  const hullHitRef = useRef(0)
+  const sunkRef = useRef(0)
+  const barrageChargeRef = useRef(0)
+  const nextIdRef = useRef(1)
+  const spawnCountRef = useRef(0)
+  const spawnTimerRef = useRef(0)
   const clockRef = useRef(0)
 
-  const emitBubbles = useCallback((cx: number, cy: number, color: string, count: number) => {
-    for (let i = 0; i < count; i += 1) {
-      const life = 0.55 + Math.random() * 0.65
-      bubblesRef.current.push({
-        x: cx + (Math.random() - 0.5) * 90,
-        y: cy + (Math.random() - 0.5) * 10,
-        vy: 42 + Math.random() * 88,
-        r: 3 + Math.random() * 5.5,
-        life,
-        maxLife: life,
-        color
-      })
-    }
-  }, [])
-
-  const loadFormula = useCallback((actions: GameEngineActions) => {
+  const spawnVessel = useCallback((actions: GameEngineActions) => {
     const level = actions.getMetrics().level
-    const next = actions.nextWord({
-      minLength: Math.min(6, 4 + Math.floor(level / 3)),
-      maxLength: Math.min(8, 5 + Math.floor(level / 2)),
-      excludeWords: wordRef.current ? [wordRef.current] : undefined
-    })
-    const duration = computeBrewTime(next.length, level)
+    const active = targetsRef.current
+    const surfaceShips = active.filter((t) => t.kind !== 'missile')
+    if (surfaceShips.length >= Math.min(5, 3 + Math.floor(level / 2))) return
 
-    wordRef.current = next
-    scrambledRef.current = scrambleWord(next)
-    typedRef.current = 0
-    timeLeftRef.current = duration
-    timeTotalRef.current = duration
+    spawnCountRef.current += 1
+    let kind: VesselKind = 'torpedo'
+    if (spawnCountRef.current % 9 === 0 && !active.some((t) => t.kind === 'repair')) {
+      kind = 'repair'
+    } else if (
+      level >= 2 &&
+      spawnCountRef.current % 5 === 0 &&
+      !active.some((t) => t.kind === 'dreadnought')
+    ) {
+      kind = 'dreadnought'
+    } else if (spawnCountRef.current % 2 === 0) {
+      kind = 'destroyer'
+    }
+
+    const busyRight = new Set(surfaceShips.filter((s) => s.xRatio > 0.68).map((s) => s.lane))
+    const openLanes = ([0, 1, 2] as const).filter((lane) => !busyRight.has(lane))
+    const pool = openLanes.length > 0 ? openLanes : ([0, 1, 2] as const)
+    const lane = pool[Math.floor(Math.random() * pool.length)]
+
+    const text = actions.nextWord({
+      minLength: kind === 'dreadnought' ? 5 : kind === 'torpedo' ? 3 : 4,
+      maxLength: kind === 'dreadnought' ? 8 : kind === 'torpedo' ? 5 : Math.min(8, 5 + level),
+      excludeFirstLetters: active.map((t) => t.text[0] ?? ''),
+      excludeWords: active.map((t) => t.text)
+    })
+
+    const baseSpeed = 0.055 + (level - 1) * 0.0085
+    const speed =
+      kind === 'torpedo'
+        ? baseSpeed * 1.32
+        : kind === 'dreadnought'
+          ? baseSpeed * 0.68
+          : kind === 'repair'
+            ? baseSpeed * 0.85
+            : baseSpeed
+
+    targetsRef.current.push({
+      id: nextIdRef.current++,
+      text,
+      typed: 0,
+      kind,
+      lane,
+      xRatio: 0.95,
+      yRatio: SEA_LANES[lane],
+      speed,
+      hp: kind === 'dreadnought' ? 2 : 1,
+      maxHp: kind === 'dreadnought' ? 2 : 1,
+      missileCooldown: kind === 'destroyer' ? 3.8 + Math.random() * 2.0 : 99,
+      hullRecoil: 0,
+      bobPhase: Math.random() * Math.PI * 2
+    })
   }, [])
 
-  const getOrbPosition = (index: number, total: number, width: number, height: number, t: number) => {
-    const cx = width / 2
-    const spread = Math.min(width - 140, total * 68)
-    const step = total > 1 ? spread / (total - 1) : 0
-    const x = cx - spread / 2 + index * step
-    const arch = Math.sin((index / Math.max(1, total - 1)) * Math.PI) * 34
-    const y = height * 0.28 - arch + Math.sin(t * 3.1 + index * 1.3) * 6
-    return { x, y }
-  }
+  const launchAntiShipMissile = useCallback((origin: SeaTarget, actions: GameEngineActions) => {
+    const active = targetsRef.current
+    if (active.filter((t) => t.kind === 'missile').length >= 2) return
+
+    const text = actions.nextWord({
+      minLength: 3,
+      maxLength: 4,
+      excludeFirstLetters: active.map((t) => t.text[0] ?? ''),
+      excludeWords: active.map((t) => t.text)
+    })
+
+    targetsRef.current.push({
+      id: nextIdRef.current++,
+      text,
+      typed: 0,
+      kind: 'missile',
+      lane: origin.lane,
+      xRatio: Math.max(0.45, origin.xRatio - 0.03),
+      yRatio: 0.22 + (origin.lane === 2 ? 0.1 : origin.lane * 0.05),
+      speed: 0.115 + (actions.getMetrics().level - 1) * 0.011,
+      hp: 1,
+      maxHp: 1,
+      missileCooldown: 99,
+      hullRecoil: 0,
+      bobPhase: 0
+    })
+
+    const rect = canvasRef.current?.getBoundingClientRect()
+    const w = rect?.width ?? 860
+    const h = rect?.height ?? 480
+    fxRef.current.burst(origin.xRatio * w, origin.yRatio * h - 10, ['#fb923c', '#e2e8f0'], {
+      count: 10,
+      speedMin: 35,
+      speedMax: 110
+    })
+  }, [])
+
+  const triggerBroadsideBarrage = useCallback((actions: GameEngineActions) => {
+    if (barrageChargeRef.current < BARRAGE_CHARGE_MAX) return
+    const active = targetsRef.current
+    if (active.length === 0) return
+
+    barrageChargeRef.current = 0
+    recoilRef.current = 1.4
+    const rect = canvasRef.current?.getBoundingClientRect()
+    const width = rect?.width ?? 860
+    const height = rect?.height ?? 480
+    const shipX = width * 0.12
+    const shipY = height * 0.64
+
+    let totalGained = 0
+    for (const target of active) {
+      const tx = target.xRatio * width
+      const ty = target.yRatio * height
+      fxRef.current.fireBullet({
+        x: shipX + 26,
+        y: shipY - 8,
+        targetX: tx,
+        targetY: ty,
+        speed: 980,
+        color: '#facc15',
+        caliber: 1.45,
+        arcHeight: 75 + Math.random() * 55,
+        impactSparks: 10,
+        impactKind: target.kind === 'missile' ? 'spark' : 'splash'
+      })
+      fxRef.current.burst(tx, ty, ['#fb923c', '#facc15', '#e0f2fe'], {
+        kind: target.kind === 'missile' ? 'spark' : 'splash',
+        count: 16
+      })
+      fxRef.current.ring(tx, ty, '#facc15', { startRadius: 12, expandSpeed: 200 })
+
+      if (target.kind === 'repair') {
+        actions.gainLife(1, 'Broadside Escort · +1 Shield')
+      }
+      totalGained += actions.completeWord(target.text, 25)
+      sunkRef.current += 1
+    }
+
+    targetsRef.current = []
+    lockedIdRef.current = null
+    fxRef.current.triggerShake(0.95, -1, 0)
+    fxRef.current.triggerHitStop(0.05)
+    fxRef.current.popup(width * 0.52, height * 0.36, `BROADSIDE BARRAGE · +${totalGained}`, '#facc15', true)
+    actions.playSfx('powerup')
+    actions.announce('Broadside Artillery Barrage — Fleet Obliterated!', 'powerup')
+    spawnVessel(actions)
+  }, [spawnVessel])
 
   const drawFrame = useCallback(() => {
     const canvas = canvasRef.current
@@ -134,405 +481,390 @@ export default function AnagramBurstGame({ onBack }: { onBack: () => void }) {
     if (!ctx) return
 
     const t = clockRef.current
-    const cx = width / 2
-    const cauldronY = height * 0.66
-    const theme = POTION_THEMES[potionsBrewedRef.current % POTION_THEMES.length]
-    const word = wordRef.current
-    const scrambled = scrambledRef.current
-    const typed = typedRef.current
-    const ratio = timeLeftRef.current / Math.max(0.1, timeTotalRef.current)
-    const showHint = ratio < 0.35
+    const fx = fxRef.current
+    const shipX = width * 0.12
+    const shipY = height * 0.64
+    const barrageReady = barrageChargeRef.current >= BARRAGE_CHARGE_MAX
 
     ctx.clearRect(0, 0, width, height)
+    ctx.save()
+    fx.applyCamera(ctx)
 
-    // Candlelit Alchemist Workshop backdrop
+    // Twilight open-ocean naval defense backdrop
     drawCoverBackdrop(ctx, bgImgRef.current, width, height, {
-      fallbackTop: '#271722',
-      fallbackBottom: '#0f0a14',
-      scrimTop: 0.25,
-      scrimBottom: 0.56
+      fallbackTop: '#081326',
+      fallbackBottom: '#0c233d',
+      scrimTop: 0.22,
+      scrimBottom: 0.34
     })
 
-    // Radiant potion brew glow rising from cauldron
-    const glowGrad = ctx.createRadialGradient(cx, cauldronY - 26, 12, cx, cauldronY - 30, 170)
-    glowGrad.addColorStop(0, `${theme.glow}${splashFlashRef.current > 0.1 ? '66' : '38'}`)
-    glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)')
-    ctx.fillStyle = glowGrad
-    ctx.beginPath()
-    ctx.arc(cx, cauldronY - 30, 170, 0, Math.PI * 2)
-    ctx.fill()
-
-    // Flickering hearth fire under cauldron
-    for (let i = -2; i <= 2; i += 1) {
-      const fx = cx + i * 16
-      const fh = 18 + Math.sin(t * 14 + i * 2) * 7
-      ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#facc15'
-      ctx.beginPath()
-      ctx.moveTo(fx - 9, cauldronY + 46)
-      ctx.quadraticCurveTo(fx, cauldronY + 46 - fh, fx + 9, cauldronY + 46)
-      ctx.closePath()
-      ctx.fill()
-    }
-
-    // Cast-Iron / Copper Bubbling Cauldron
+    // Subtle animated twilight ocean swell lines across the 3 sea lanes
     ctx.save()
-    ctx.translate(cx, cauldronY)
-    // Iron body
-    const potGrad = ctx.createRadialGradient(-22, -4, 10, 0, 12, 76)
-    potGrad.addColorStop(0, '#475569')
-    potGrad.addColorStop(0.55, '#1e293b')
-    potGrad.addColorStop(1, '#090d16')
-    ctx.fillStyle = potGrad
-    ctx.beginPath()
-    ctx.ellipse(0, 6, 68, 44, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.strokeStyle = '#92400e'
-    ctx.lineWidth = 2.6
-    ctx.stroke()
-
-    // Rim collar
-    ctx.fillStyle = '#334155'
-    ctx.strokeStyle = '#b45309'
-    ctx.lineWidth = 2.5
-    ctx.beginPath()
-    ctx.ellipse(0, -24, 62, 16, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-
-    // Simmering glowing potion liquid surface
-    const liqGrad = ctx.createRadialGradient(-10, -26, 4, 0, -24, 54)
-    liqGrad.addColorStop(0, '#ffffff')
-    liqGrad.addColorStop(0.28, theme.glow)
-    liqGrad.addColorStop(1, theme.liquid)
-    ctx.fillStyle = liqGrad
-    ctx.beginPath()
-    ctx.ellipse(0, -24, 53, 11.5, 0, 0, Math.PI * 2)
-    ctx.fill()
+    for (let i = 0; i < 6; i += 1) {
+      const wy = height * (0.42 + i * 0.1)
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(125, 211, 252, 0.11)' : 'rgba(186, 230, 253, 0.08)'
+      ctx.lineWidth = 1.2
+      ctx.beginPath()
+      for (let x = 0; x <= width; x += 48) {
+        const dy = Math.sin(x * 0.018 + t * (1.8 + i * 0.25) + i) * 2.6
+        if (x === 0) ctx.moveTo(x, wy + dy)
+        else ctx.lineTo(x, wy + dy)
+      }
+      ctx.stroke()
+    }
     ctx.restore()
 
-    // Rising cauldron bubbles & potion sparkles
-    for (const b of bubblesRef.current) {
-      const alpha = Math.max(0, b.life / b.maxLife)
-      ctx.save()
-      ctx.globalAlpha = alpha * 0.85
-      ctx.strokeStyle = b.color
-      ctx.fillStyle = `${b.color}40`
-      ctx.lineWidth = 1.4
-      ctx.beginPath()
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-      ctx.restore()
+    // Defense perimeter line ahead of allied battleship
+    const defenseX = width * SHIP_DEFENSE_RATIO
+    ctx.save()
+    ctx.strokeStyle = hullHitRef.current > 0 ? '#ef4444' : 'rgba(56, 189, 248, 0.26)'
+    ctx.lineWidth = hullHitRef.current > 0 ? 2.5 : 1.2
+    ctx.setLineDash([5, 7])
+    ctx.beginPath()
+    ctx.moveTo(defenseX, height * 0.14)
+    ctx.lineTo(defenseX, height * 0.92)
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.restore()
+
+    // Pass 1: Allied Aegis Battleship & Enemy Warships / Missiles
+    drawAlliedBattleship(ctx, shipX, shipY, aimAngleRef.current, recoilRef.current, t, barrageReady)
+
+    for (const target of targetsRef.current) {
+      const tx = target.xRatio * width
+      const ty = target.yRatio * height
+      drawSeaTarget(ctx, target, tx, ty, t, target.id === lockedIdRef.current)
     }
 
-    // Determine which scrambled rune orbs have already been thrown into the cauldron
-    const consumed = new Set<number>()
-    const typedPrefix = word.slice(0, typed)
-    for (const ch of typedPrefix) {
-      const idx = scrambled.findIndex((tile, i) => tile === ch && !consumed.has(i))
-      if (idx !== -1) consumed.add(idx)
-    }
+    // Pass 2: Combat FX BEHIND word plaques (naval shells, ocean plumes, explosions)
+    fx.renderCombatFx(ctx, t)
 
-    // Orbiting Glowing Ingredient Runes (top arc)
-    for (let i = 0; i < scrambled.length; i += 1) {
-      if (consumed.has(i)) continue
-      const pos = getOrbPosition(i, scrambled.length, width, height, t)
-      ctx.save()
-      // Magical glow halo
-      const orbGlow = ctx.createRadialGradient(pos.x, pos.y, 4, pos.x, pos.y, 32)
-      orbGlow.addColorStop(0, `${theme.glow}55`)
-      orbGlow.addColorStop(1, 'rgba(0,0,0,0)')
-      ctx.fillStyle = orbGlow
-      ctx.beginPath()
-      ctx.arc(pos.x, pos.y, 32, 0, Math.PI * 2)
-      ctx.fill()
-
-      // Crystal rune stone
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)'
-      ctx.strokeStyle = theme.glow
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.arc(pos.x, pos.y, 23, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-
-      ctx.font = '800 21px "JetBrains Mono Variable", monospace'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillStyle = '#f8fafc'
-      ctx.fillText(scrambled[i].toUpperCase(), pos.x, pos.y + 1)
-      ctx.restore()
-    }
-
-    // Flying runes arcing into the cauldron
-    for (const fr of flyingRef.current) {
-      const u = Math.min(1, fr.progress)
-      const x = fr.x0 + (fr.x1 - fr.x0) * u
-      const y = fr.y0 + (fr.y1 - fr.y0) * u - Math.sin(u * Math.PI) * 58
-      const scale = 1 - u * 0.45
-      ctx.save()
-      ctx.translate(x, y)
-      ctx.scale(scale, scale)
-      ctx.fillStyle = fr.color
-      ctx.beginPath()
-      ctx.arc(0, 0, 19, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.font = '800 18px "JetBrains Mono Variable", monospace'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillStyle = '#090d16'
-      ctx.fillText(fr.char.toUpperCase(), 0, 1)
-      ctx.restore()
-    }
-
-    // Bottom Formula Parchment / Rune Slots + Timer
-    if (word) {
-      const slotW = Math.min(46, Math.max(32, (width - 100) / word.length - 6))
-      const gap = 7
-      const totalW = word.length * slotW + (word.length - 1) * gap
-      const sx = cx - totalW / 2
-      const sy = height - 86
-
-      for (let i = 0; i < word.length; i += 1) {
-        const x = sx + i * (slotW + gap)
-        const isDone = i < typed
-        const isCur = i === typed
-        ctx.fillStyle = isDone
-          ? `${theme.liquid}44`
-          : isCur && missFlashRef.current > 0.1
-            ? 'rgba(239, 68, 68, 0.35)'
-            : 'rgba(10, 14, 24, 0.9)'
-        ctx.strokeStyle = isDone
-          ? theme.glow
-          : isCur && missFlashRef.current > 0.1
+    // Pass 3: Steady, fixed-column high-contrast word plaques cleanly on top
+    for (const target of targetsRef.current) {
+      const tx = target.xRatio * width
+      const ty = target.yRatio * height
+      const isLocked = target.id === lockedIdRef.current
+      const isDanger = target.xRatio < 0.36 || target.kind === 'missile'
+      const borderCol =
+        target.kind === 'repair'
+          ? '#facc15'
+          : target.kind === 'missile'
             ? '#ef4444'
-            : isCur
-              ? '#facc15'
-              : 'rgba(148, 163, 184, 0.45)'
-        ctx.lineWidth = isCur ? 2 : 1.3
-        ctx.beginPath()
-        ctx.roundRect(x, sy, slotW, 46, 9)
-        ctx.fill()
-        ctx.stroke()
+            : isLocked
+              ? '#38bdf8'
+              : isDanger
+                ? '#f97316'
+                : 'rgba(203, 213, 225, 0.5)'
 
-        const label = isDone ? word[i].toUpperCase() : isCur && showHint ? word[i].toUpperCase() : ''
-        if (label) {
-          ctx.font = '800 22px "JetBrains Mono Variable", monospace'
-          ctx.textAlign = 'center'
-          ctx.textBaseline = 'middle'
-          ctx.fillStyle = isDone ? theme.glow : '#fde047'
-          ctx.fillText(label, x + slotW / 2, sy + 24)
-        }
+      const labelY = target.kind === 'missile' ? ty + 22 : ty + 27
+      if (target.kind === 'missile') {
+        ctx.save()
+        ctx.font = '700 8.5px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = '#fca5a5'
+        ctx.fillText('INCOMING MISSILE', tx, ty - 14)
+        ctx.restore()
+      } else if (target.kind === 'repair') {
+        ctx.save()
+        ctx.font = '700 8.5px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = '#facc15'
+        ctx.fillText('REPAIR TUG · +1 SHIELD', tx, ty - 22)
+        ctx.restore()
+      } else if (target.kind === 'dreadnought') {
+        ctx.save()
+        ctx.font = '700 8.5px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = target.hp < target.maxHp ? '#fb923c' : '#93c5fd'
+        ctx.fillText(target.hp < target.maxHp ? 'ARMOR CRACKED' : 'ARMORED ×2', tx, ty - 34)
+        ctx.restore()
       }
 
-      // Simmer countdown bar
-      const barW = Math.min(340, totalW + 50)
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'
-      ctx.beginPath()
-      ctx.roundRect(cx - barW / 2, sy + 54, barW, 6, 3)
-      ctx.fill()
-      ctx.fillStyle = ratio < 0.3 ? '#ef4444' : theme.glow
-      ctx.beginPath()
-      ctx.roundRect(cx - barW / 2, sy + 54, barW * Math.max(0, ratio), 6, 3)
-      ctx.fill()
-
-      ctx.font = '600 10px "JetBrains Mono Variable", monospace'
-      ctx.textAlign = 'center'
-      ctx.fillStyle = showHint ? '#fde047' : '#cbd5e1'
-      ctx.fillText(
-        showHint
-          ? `HINT REVEALED · ${timeLeftRef.current.toFixed(1)}s`
-          : `BREWING ${theme.name.toUpperCase()} · SPACE TO SWIRL RUNES · ${timeLeftRef.current.toFixed(1)}s`,
-        cx,
-        sy + 72
-      )
+      drawWordPlaque(ctx, {
+        x: tx,
+        y: labelY,
+        word: target.text,
+        typed: target.typed,
+        borderColor: borderCol,
+        typedColor: target.kind === 'repair' ? '#facc15' : '#fbbf24',
+        restColor: isLocked ? '#ffffff' : isDanger ? '#fca5a5' : '#e2e8f0',
+        bgColor: 'rgba(7, 11, 20, 0.96)',
+        fontSize: 14,
+        minWidth: 44,
+        highlighted: isLocked || target.kind === 'repair' || target.kind === 'missile',
+        destroyTyped: true
+      })
     }
 
-    // Floating potion banners
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = '800 16px "JetBrains Mono Variable", monospace'
-    for (const b of bannersRef.current) {
-      ctx.save()
-      ctx.globalAlpha = Math.max(0, b.life * 1.4)
-      ctx.fillStyle = b.color
-      ctx.fillText(b.text, b.x, b.y)
-      ctx.restore()
-    }
+    // Pass 4: Foreground shards & floating score popups
+    fx.renderOverlayFx(ctx)
+    ctx.restore()
 
-    // Top Alchemy HUD
+    // Compact top-left Fleet & Broadside Barrage HUD
+    ctx.save()
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
     ctx.font = '700 12px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = '#f8fafc'
-    ctx.fillText(`ELIXIRS BREWED: ${potionsBrewedRef.current}`, 20, 16)
-    ctx.font = '600 11px "JetBrains Mono Variable", monospace'
-    ctx.fillStyle = theme.glow
-    ctx.fillText(`CURRENT: ${theme.name.toUpperCase()}`, 20, 34)
+    ctx.fillText(`VESSELS SUNK: ${sunkRef.current}`, 18, 14)
 
-    // Top-right 5-pip Genius Brew Shield Streak
-    ctx.textAlign = 'right'
-    ctx.font = '700 10px "JetBrains Mono Variable", monospace'
-    ctx.fillStyle = '#fde047'
-    ctx.fillText(`NO-HINT STREAK ${cleanStreakRef.current}×`, width - 20, 16)
-    for (let i = 0; i < 5; i += 1) {
-      const filled = i < cleanStreakRef.current % 5 || (cleanStreakRef.current > 0 && cleanStreakRef.current % 5 === 0)
-      ctx.fillStyle = filled ? theme.glow : 'rgba(148, 163, 184, 0.35)'
-      ctx.beginPath()
-      ctx.roundRect(width - 20 - (5 - i) * 18, 34, 14, 5, 2.5)
-      ctx.fill()
+    if (barrageReady) {
+      ctx.fillStyle = '#facc15'
+      ctx.fillText('BROADSIDE READY · PRESS SPACE', 18, 33)
+    } else {
+      ctx.fillStyle = '#94a3b8'
+      ctx.fillText(`BROADSIDE CHARGE: ${barrageChargeRef.current}/${BARRAGE_CHARGE_MAX}`, 18, 33)
+      // Subtle inline charge segments
+      for (let i = 0; i < BARRAGE_CHARGE_MAX; i += 1) {
+        ctx.fillStyle = i < barrageChargeRef.current ? '#38bdf8' : 'rgba(148, 163, 184, 0.24)'
+        ctx.fillRect(18 + i * 22, 50, 18, 3.5)
+      }
     }
+    ctx.restore()
   }, [bgImgRef])
 
   const engine = useGameEngine({
     gameId: 'anagram-burst',
-    initialLives: 3,
+    initialLives: 4,
     onReset: () => {
-      wordRef.current = ''
-      scrambledRef.current = []
-      typedRef.current = 0
-      potionsBrewedRef.current = 0
-      cleanStreakRef.current = 0
-      missFlashRef.current = 0
-      splashFlashRef.current = 0
-      flyingRef.current = []
-      bubblesRef.current = []
-      bannersRef.current = []
+      targetsRef.current = []
+      lockedIdRef.current = null
+      aimAngleRef.current = 0
+      recoilRef.current = 0
+      hullHitRef.current = 0
+      sunkRef.current = 0
+      barrageChargeRef.current = 0
+      spawnCountRef.current = 0
+      spawnTimerRef.current = 0
       clockRef.current = 0
+      fxRef.current.reset()
       drawFrame()
     },
     onStart: (actions) => {
-      loadFormula(actions)
+      spawnVessel(actions)
+      spawnTimerRef.current = 0.9
       drawFrame()
     },
     onTick: (dt, actions) => {
-      clockRef.current += dt
-      missFlashRef.current = Math.max(0, missFlashRef.current - dt * 4)
-      splashFlashRef.current = Math.max(0, splashFlashRef.current - dt * 2.4)
+      const simDt = fxRef.current.step(dt)
+      clockRef.current += simDt
+      if (simDt === 0) {
+        drawFrame()
+        return
+      }
+
+      recoilRef.current = Math.max(0, recoilRef.current - simDt * 10)
+      hullHitRef.current = Math.max(0, hullHitRef.current - simDt * 2.5)
 
       const rect = canvasRef.current?.getBoundingClientRect()
-      const cx = (rect?.width ?? 820) / 2
-      const cauldronY = (rect?.height ?? 480) * 0.66
-      const theme = POTION_THEMES[potionsBrewedRef.current % POTION_THEMES.length]
+      const width = rect?.width ?? 860
+      const height = rect?.height ?? 480
+      const level = actions.getMetrics().level
 
-      // Ambient simmering bubbles
-      if (Math.random() < dt * 7) {
-        emitBubbles(cx, cauldronY - 26, theme.glow, 1)
+      spawnTimerRef.current -= simDt
+      if (spawnTimerRef.current <= 0 || targetsRef.current.length === 0) {
+        spawnVessel(actions)
+        spawnTimerRef.current = Math.max(1.05, 2.45 - (level - 1) * 0.14)
       }
 
-      if (wordRef.current) {
-        timeLeftRef.current = Math.max(0, timeLeftRef.current - dt)
-        if (timeLeftRef.current <= 0) {
-          cleanStreakRef.current = 0
-          const ended = actions.loseLife(1)
-          if (!ended) loadFormula(actions)
+      const kept: SeaTarget[] = []
+      let breaches = 0
+      for (const target of targetsRef.current) {
+        target.xRatio -= target.speed * simDt
+        target.hullRecoil = Math.max(0, target.hullRecoil - simDt * 9)
+
+        // Guided-Missile Destroyers fire interceptable anti-ship missiles mid-voyage
+        if (target.kind === 'destroyer' && target.xRatio < 0.82 && target.xRatio > 0.42) {
+          target.missileCooldown -= simDt
+          if (target.missileCooldown <= 0) {
+            target.missileCooldown = 6.2
+            launchAntiShipMissile(target, actions)
+          }
+        }
+
+        if (target.xRatio <= SHIP_DEFENSE_RATIO) {
+          if (target.kind !== 'repair') {
+            breaches += 1
+            const bx = width * SHIP_DEFENSE_RATIO
+            const by = target.yRatio * height
+            fxRef.current.burst(bx, by, ['#ef4444', '#fb923c', '#ffffff'], { count: 22 })
+            fxRef.current.ring(bx, by, '#ef4444', { startRadius: 14, expandSpeed: 190 })
+          }
+          if (lockedIdRef.current === target.id) lockedIdRef.current = null
+        } else {
+          kept.push(target)
         }
       }
+      targetsRef.current = kept
 
-      flyingRef.current = flyingRef.current
-        .map((fr) => ({ ...fr, progress: fr.progress + dt * 4.2 }))
-        .filter((fr) => {
-          if (fr.progress >= 1) {
-            splashFlashRef.current = 0.7
-            emitBubbles(cx, cauldronY - 24, fr.color, 6)
-            return false
-          }
-          return true
-        })
+      const focus =
+        (lockedIdRef.current !== null
+          ? kept.find((item) => item.id === lockedIdRef.current)
+          : undefined) ?? [...kept].sort((a, b) => a.xRatio - b.xRatio)[0]
+      if (focus) {
+        const shipX = width * 0.12 + 28
+        const shipY = height * 0.64 - 5
+        const desired = Math.atan2(focus.yRatio * height - shipY, focus.xRatio * width - shipX)
+        aimAngleRef.current += (desired - aimAngleRef.current) * Math.min(1, simDt * 16)
+      }
 
-      bubblesRef.current = bubblesRef.current
-        .map((b) => ({ ...b, y: b.y - b.vy * dt, life: b.life - dt }))
-        .filter((b) => b.life > 0)
-
-      bannersRef.current = bannersRef.current
-        .map((b) => ({ ...b, y: b.y - 38 * dt, life: b.life - dt }))
-        .filter((b) => b.life > 0)
-
+      if (breaches > 0) {
+        hullHitRef.current = 1
+        fxRef.current.triggerShake(0.85, -1, 0)
+        fxRef.current.triggerHitStop(0.045)
+        actions.loseLife(breaches)
+      }
       drawFrame()
     },
     onKey: (char, actions) => {
-      const current = wordRef.current
-      if (!current) return
-
       if (char === ' ') {
-        actions.playSfx('beat', 1)
-        scrambledRef.current = scrambleWord(current, scrambledRef.current.join(''))
+        triggerBroadsideBarrage(actions)
         drawFrame()
         return
       }
 
-      if (char !== current[typedRef.current]) {
+      const active = targetsRef.current
+      let target =
+        lockedIdRef.current !== null ? active.find((item) => item.id === lockedIdRef.current) : undefined
+
+      if (!target) {
+        // Prioritize urgent airborne missiles first if starting letter matches, otherwise closest vessel
+        target = active
+          .filter((item) => item.text[0] === char)
+          .sort((a, b) => {
+            if (a.kind === 'missile' && b.kind !== 'missile') return -1
+            if (b.kind === 'missile' && a.kind !== 'missile') return 1
+            return a.xRatio - b.xRatio
+          })[0]
+        if (!target) {
+          actions.registerMiss()
+          return
+        }
+        lockedIdRef.current = target.id
+      }
+
+      if (char !== target.text[target.typed]) {
         actions.registerMiss()
-        missFlashRef.current = 1
-        drawFrame()
         return
       }
 
+      const destroyedChar = target.text[target.typed]
       actions.registerHit()
+      target.typed += 1
+      target.hullRecoil = 1
+      recoilRef.current = 1
+
       const rect = canvasRef.current?.getBoundingClientRect()
-      const width = rect?.width ?? 820
+      const width = rect?.width ?? 860
       const height = rect?.height ?? 480
-      const theme = POTION_THEMES[potionsBrewedRef.current % POTION_THEMES.length]
+      const tx = target.xRatio * width
+      const ty = target.yRatio * height
+      const shipX = width * 0.12 + 28
+      const shipY = height * 0.64 - 5
+      aimAngleRef.current = Math.atan2(ty - shipY, tx - shipX)
 
-      // Find the matching floating rune and launch it into the cauldron!
-      const consumed = new Set<number>()
-      for (const ch of current.slice(0, typedRef.current)) {
-        const idx = scrambledRef.current.findIndex((tile, i) => tile === ch && !consumed.has(i))
-        if (idx !== -1) consumed.add(idx)
-      }
-      const matchIdx = scrambledRef.current.findIndex((tile, i) => tile === char && !consumed.has(i))
-      if (matchIdx !== -1) {
-        const from = getOrbPosition(matchIdx, scrambledRef.current.length, width, height, clockRef.current)
-        flyingRef.current.push({
-          char,
-          x0: from.x,
-          y0: from.y,
-          x1: width / 2,
-          y1: height * 0.66 - 24,
-          progress: 0,
-          color: theme.glow
-        })
-      }
+      const isMissile = target.kind === 'missile'
+      const shellColor = target.kind === 'repair' ? '#facc15' : isMissile ? '#38bdf8' : '#fbbf24'
+      fxRef.current.fireBullet({
+        x: shipX + Math.cos(aimAngleRef.current) * 24,
+        y: shipY + Math.sin(aimAngleRef.current) * 24,
+        targetX: tx,
+        targetY: ty,
+        speed: isMissile ? 2400 : 1750,
+        color: shellColor,
+        caliber: isMissile ? 0.95 : 1.15,
+        arcHeight: isMissile ? 0 : 22,
+        impactSparks: isMissile ? 5 : 4,
+        impactKind: isMissile ? 'spark' : 'splash'
+      })
 
-      typedRef.current += 1
+      const labelY = isMissile ? ty + 22 : ty + 27
+      fxRef.current.destroyLetter(tx, labelY - 2, destroyedChar, shellColor, 14)
 
-      if (typedRef.current >= current.length) {
-        const ratio = timeLeftRef.current / Math.max(0.1, timeTotalRef.current)
-        const noHintBonus = ratio >= 0.35 ? 15 : 0
-        const gained = actions.completeWord(current, Math.round(22 + ratio * 25 + noHintBonus))
-        potionsBrewedRef.current += 1
-        splashFlashRef.current = 1
-        emitBubbles(width / 2, height * 0.66 - 26, theme.glow, 22)
-
-        bannersRef.current.push({
-          x: width / 2,
-          y: height * 0.5,
-          text: `${theme.name.toUpperCase()} BREWED! +${gained}`,
-          life: 1.1,
-          color: theme.glow
-        })
-
-        if (ratio >= 0.35) {
-          cleanStreakRef.current += 1
-          if (cleanStreakRef.current % 5 === 0) {
-            actions.gainLife(1, `${cleanStreakRef.current}× Master Alchemist · +1 Shield`)
-          }
-        } else {
-          cleanStreakRef.current = 0
+      if (target.typed >= target.text.length) {
+        if (target.hp > 1) {
+          // Stage 1 Armor Cracked on Dreadnought — assign fresh second word!
+          target.hp -= 1
+          target.typed = 0
+          target.text = actions.nextWord({
+            minLength: 5,
+            maxLength: 8,
+            excludeFirstLetters: active.map((item) => item.text[0] ?? ''),
+            excludeWords: active.map((item) => item.text)
+          })
+          fxRef.current.burst(tx, ty, ['#fb923c', '#facc15', '#e0f2fe'], {
+            kind: 'splash',
+            count: 16
+          })
+          fxRef.current.ring(tx, ty, '#fb923c', { startRadius: 12, expandSpeed: 165 })
+          fxRef.current.triggerShake(0.32, -1, 0)
+          fxRef.current.popup(tx, ty - 22, 'ARMOR CRACKED!', '#fb923c', true)
+          actions.playSfx('powerup')
+          drawFrame()
+          return
         }
 
-        loadFormula(actions)
+        const bonus =
+          target.kind === 'dreadnought'
+            ? 45
+            : target.kind === 'missile'
+              ? 30
+              : target.kind === 'repair'
+                ? 25
+                : 16
+        const gained = actions.completeWord(target.text, bonus)
+        sunkRef.current += 1
+        barrageChargeRef.current = Math.min(BARRAGE_CHARGE_MAX, barrageChargeRef.current + 1)
+
+        const heavy = target.kind === 'dreadnought' || target.kind === 'repair'
+        fxRef.current.burst(
+          tx,
+          ty,
+          isMissile ? ['#38bdf8', '#fb923c', '#ffffff'] : ['#fb923c', '#facc15', '#e0f2fe'],
+          {
+            kind: isMissile ? 'spark' : 'splash',
+            count: heavy ? 28 : 18
+          }
+        )
+        fxRef.current.ring(tx, ty, target.kind === 'repair' ? '#facc15' : '#fb923c', {
+          startRadius: 12,
+          expandSpeed: heavy ? 220 : 175
+        })
+        fxRef.current.triggerShake(heavy ? 0.68 : 0.34, -1, 0)
+        if (heavy) fxRef.current.triggerHitStop(0.042)
+
+        if (target.kind === 'repair') {
+          actions.gainLife(1, 'Repair Tug Escorted · +1 Shield')
+          fxRef.current.popup(tx, ty - 20, `+1 SHIELD · +${gained}`, '#facc15', true)
+        } else if (isMissile) {
+          fxRef.current.popup(tx, ty - 18, `INTERCEPT +${gained}`, '#38bdf8', true)
+        } else if (target.kind === 'dreadnought') {
+          fxRef.current.popup(tx, ty - 22, `DREADNOUGHT SUNK +${gained}`, '#facc15', true)
+        } else {
+          fxRef.current.popup(tx, ty - 18, `+${gained}`, '#fbbf24')
+        }
+
+        targetsRef.current = active.filter((item) => item.id !== target!.id)
+        lockedIdRef.current = null
+        if (targetsRef.current.length === 0) spawnVessel(actions)
       }
       drawFrame()
     }
   })
+
+  useEffect(() => {
+    drawFrame()
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Unscramble floating runes to brew glowing potions · Space swirls runes · 5× no-hint brews restore +1 shield"
+      footerHint="Sink incoming warships & shoot down airborne missiles · Crack Armored Dreadnoughts twice · 5 kills charge Spacebar Broadside Barrage"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>
