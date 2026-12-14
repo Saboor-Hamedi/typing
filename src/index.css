@@ -791,21 +791,18 @@ body {
 }
 .char.incorrect {
   color: var(--c-error);
+  text-decoration: none;
 }
 .char.missed {
-  color: color-mix(in srgb, var(--c-error) 72%, transparent);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--c-error) 55%, transparent);
-  text-underline-offset: 4px;
+  color: var(--c-error);
+  text-decoration: none;
 }
 .word[data-done='true'] .char.incorrect {
   color: var(--c-error);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--c-error) 75%, transparent);
-  text-underline-offset: 4px;
+  text-decoration: none;
 }
 .word[data-error='true'] {
-  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--c-error) 45%, transparent);
+  box-shadow: none;
 }
 .word[data-active='true'] .char {
   color: color-mix(in srgb, var(--c-sub) 90%, transparent);
@@ -815,6 +812,7 @@ body {
 }
 .word[data-active='true'] .char.incorrect {
   color: var(--c-error);
+  text-decoration: none;
 }
 
 /* ---------- Caret system (6 GPU-composited carets) ---------- */

@@ -29,6 +29,7 @@ const ASCII_LETTER_RE = /^[a-zA-Z]$/
 const TRACKABLE_KEY_RE = /^[a-z0-9'\-.,;:!?]$/
 const TIME_STREAM_THRESHOLD = 65
 const TIME_STREAM_BATCH = 100
+const MAX_SAMPLES = 3600
 
 interface EngineConfig {
   mode: Settings['mode']
@@ -558,8 +559,6 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       if (configRef.current.mode !== 'time' && isLast && next.length >= target.length) {
         if (next !== target) missedWordIndicesRef.current.add(idx)
         finish(performance.now())
-      } else {
-        forceRender((n) => n + 1)
       }
     },
     [finish, startClock, trackKeyOutcome]
@@ -613,8 +612,6 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     ) {
       void appendMoreTimeWords()
     }
-
-    forceRender((n) => n + 1)
   }, [appendMoreTimeWords, finish, startClock])
 
   const handleBackspace = useCallback(() => {
@@ -634,7 +631,6 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       activeRef.current = idx - 1
       setActiveIndex(idx - 1)
     }
-    forceRender((n) => n + 1)
   }, [])
 
   const pressVirtualKey = useCallback(
@@ -677,6 +673,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
   useEffect(() => {
     if (!enabled) return
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing) return
       if (typeof event.getModifierState === 'function') {
         syncCapsLock(event.getModifierState('CapsLock'))
         syncNumLock(event.getModifierState('NumLock'))
@@ -770,23 +767,32 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
         raw: Math.round(totalTypedRef.current / 5 / minutes),
         errors: errorsRef.current
       }
-      samplesRef.current = [...samplesRef.current, sample]
-      setSamples(samplesRef.current)
+      const nextSamples =
+        samplesRef.current.length >= MAX_SAMPLES
+          ? [...samplesRef.current.slice(samplesRef.current.length - MAX_SAMPLES + 1), sample]
+          : [...samplesRef.current, sample]
+      samplesRef.current = nextSamples
+      setSamples(nextSamples)
     }, 1000)
     return () => window.clearInterval(interval)
   }, [status])
 
   const { wpm, rawWpm, accuracy } = useMemo(() => {
     const minutes = elapsed / 60
-    if (minutes <= 0 || status === 'idle') {
+    if (!Number.isFinite(minutes) || minutes <= 0 || status === 'idle') {
       return { wpm: 0, rawWpm: 0, accuracy: 100 }
     }
     const typed = totalTypedRef.current
     const correct = totalCorrectRef.current
+    const safeWpm = Math.max(0, Math.round(correct / 5 / minutes))
+    const safeRaw = Math.max(0, Math.round(typed / 5 / minutes))
+    const safeAcc = typed
+      ? Math.max(0, Math.min(100, Math.round((correct / typed) * 1000) / 10))
+      : 100
     return {
-      wpm: Math.round(correct / 5 / minutes),
-      rawWpm: Math.round(typed / 5 / minutes),
-      accuracy: typed ? Math.round((correct / typed) * 1000) / 10 : 100
+      wpm: Number.isFinite(safeWpm) ? safeWpm : 0,
+      rawWpm: Number.isFinite(safeRaw) ? safeRaw : 0,
+      accuracy: Number.isFinite(safeAcc) ? safeAcc : 100
     }
   }, [elapsed, status, typedWords])
 

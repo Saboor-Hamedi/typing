@@ -1,3 +1,4 @@
+mod billing;
 mod crypto;
 mod validation;
 
@@ -13,15 +14,17 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{Manager, State};
 
+use crate::billing::{current_billing_status, BillingStatusSnapshot};
 use crate::crypto::{
     decrypt_legacy_v1_progress, random_record_id, LevelAttemptPayload, LevelProgress, LevelVault,
     KEY_VERSION_V2,
 };
 use crate::validation::{
-    is_allowed_gutenberg_url, sanitize_missed_word, validate_difficulty, validate_finite_range,
-    validate_lesson_id, validate_level, validate_mode, validate_setting_key,
-    validate_setting_value, LEVEL_MAX, LEVEL_MIN, MAX_DURATION_SECS, MAX_ERRORS,
-    MAX_GUTENBERG_BOOK_BYTES, MAX_MODE_LIMIT, MAX_RAW_WPM, MAX_STREAK, MAX_WPM,
+    escape_json_for_inline_script, is_allowed_gutenberg_url, sanitize_missed_word,
+    validate_difficulty, validate_finite_range, validate_game_id, validate_lesson_id,
+    validate_level, validate_mode, validate_setting_key, validate_setting_value, LEVEL_MAX,
+    LEVEL_MIN, MAX_DURATION_SECS, MAX_ERRORS, MAX_GUTENBERG_BOOK_BYTES, MAX_MODE_LIMIT,
+    MAX_RAW_WPM, MAX_STREAK, MAX_WPM,
 };
 
 const SCHEMA_VERSION: i64 = 5;
@@ -2803,10 +2806,7 @@ fn save_game_score(
     max_combo: i64,
     words_cleared: i64,
 ) -> Result<GameScoreRecord, String> {
-    let clean_id = game_id.trim();
-    if clean_id.is_empty() || clean_id.len() > 64 {
-        return Err("Invalid game_id".to_string());
-    }
+    let clean_id = validate_game_id(&game_id)?;
     let safe_score = score.max(0);
     let safe_wpm = if wpm.is_finite() { wpm.clamp(0.0, 500.0) } else { 0.0 };
     let safe_combo = max_combo.max(0);
@@ -2854,10 +2854,7 @@ fn toggle_favorite_game(
     state: State<'_, AppState>,
     game_id: String,
 ) -> Result<GameScoreRecord, String> {
-    let clean_id = game_id.trim();
-    if clean_id.is_empty() || clean_id.len() > 64 {
-        return Err("Invalid game_id".to_string());
-    }
+    let clean_id = validate_game_id(&game_id)?;
     let now = Utc::now().to_rfc3339();
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     conn.execute(
@@ -2907,6 +2904,13 @@ fn clear_missed_words(state: State<'_, AppState>) -> Result<(), String> {
     Ok(())
 }
 
+/// Read-only dormant billing status command. Always reports unenforced offline access
+/// until a real payment provider is configured and enabled.
+#[tauri::command]
+fn get_billing_status() -> BillingStatusSnapshot {
+    current_billing_status()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -2946,8 +2950,9 @@ pub fn run() {
                     _ => "dark",
                 };
                 if let Ok(json) = serde_json::to_string(&Value::Object(map)) {
+                    let safe_json = escape_json_for_inline_script(&json);
                     let script = format!(
-                        "window.__TZ_INITIAL_SETTINGS__={json};document.documentElement.dataset.theme='{normalized_theme}';"
+                        "window.__TZ_INITIAL_SETTINGS__={safe_json};document.documentElement.dataset.theme='{normalized_theme}';"
                     );
                     let _ = webview.eval(&script);
                 }
@@ -2986,7 +2991,8 @@ pub fn run() {
             set_setting,
             get_all_settings,
             load_settings_file,
-            save_settings_file
+            save_settings_file,
+            get_billing_status
         ])
         .run(tauri::generate_context!())
         .expect("error while running TypingZone");

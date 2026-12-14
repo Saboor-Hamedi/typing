@@ -1228,53 +1228,86 @@ export function createWordDispenser(
   pack: TrainingPackId = 'standard'
 ): WordDispenser {
   const source = resolvePackWords(difficulty, pack)
-  const recent: string[] = []
+  // Maintain a bounded O(1) recent window to avoid rebuilding Sets on every spawn.
+  const recentQueue: string[] = []
+  const recentSet = new Set<string>()
+  const RECENT_LIMIT = 24
 
   const next = (options: WordPickOptions = {}): string => {
     const minLength = options.minLength ?? 3
     const maxLength = options.maxLength ?? 12
     const requiredStart = options.startsWith?.toLowerCase()
-    const blockedLetters = new Set(
-      Array.from(options.excludeFirstLetters ?? [], (ch) => ch.toLowerCase())
-    )
-    const blockedWords = new Set(Array.from(options.excludeWords ?? [], (w) => w.toLowerCase()))
-    const recentSet = new Set(recent)
 
-    // Filter by requested length and optional starting letter first
-    const byLength = source.filter(
-      (word) =>
-        word.length >= minLength &&
-        word.length <= maxLength &&
-        (!requiredStart || word.startsWith(requiredStart))
-    )
-    const byStartOnly =
-      byLength.length > 0
-        ? byLength
-        : requiredStart
-          ? source.filter((word) => word.startsWith(requiredStart))
-          : source
-    const basePool = byStartOnly.length > 0 ? byStartOnly : source
+    let blockedLetters: Set<string> | null = null
+    if (options.excludeFirstLetters) {
+      for (const ch of options.excludeFirstLetters) {
+        if (!blockedLetters) blockedLetters = new Set<string>()
+        blockedLetters.add(ch.toLowerCase())
+      }
+    }
 
-    const strictPool = basePool.filter(
-      (word) =>
-        !blockedWords.has(word) && !recentSet.has(word) && !blockedLetters.has(word[0] ?? '')
-    )
+    let blockedWords: Set<string> | null = null
+    if (options.excludeWords) {
+      for (const w of options.excludeWords) {
+        if (!blockedWords) blockedWords = new Set<string>()
+        blockedWords.add(w.toLowerCase())
+      }
+    }
 
-    const fallbackPool =
-      strictPool.length > 0
-        ? strictPool
-        : basePool.filter((word) => !blockedWords.has(word) && !blockedLetters.has(word[0] ?? ''))
+    // Single-pass tier classification avoids 4 intermediate array filters per word draw.
+    const strictMatches: string[] = []
+    const fallbackMatches: string[] = []
+    const lengthMatches: string[] = []
+    const startMatches: string[] = []
 
-    const finalPool = fallbackPool.length > 0 ? fallbackPool : basePool
+    for (let i = 0; i < source.length; i += 1) {
+      const word = source[i]
+      const startsOk = !requiredStart || word.startsWith(requiredStart)
+      if (!startsOk) continue
+      if (requiredStart) startMatches.push(word)
+
+      if (word.length < minLength || word.length > maxLength) continue
+      lengthMatches.push(word)
+
+      const isBlockedWord = blockedWords !== null && blockedWords.has(word)
+      const isBlockedLetter = blockedLetters !== null && blockedLetters.has(word[0] ?? '')
+      if (isBlockedWord || isBlockedLetter) continue
+
+      fallbackMatches.push(word)
+      if (!recentSet.has(word)) {
+        strictMatches.push(word)
+      }
+    }
+
+    let finalPool: string[]
+    if (strictMatches.length > 0) {
+      finalPool = strictMatches
+    } else if (fallbackMatches.length > 0) {
+      finalPool = fallbackMatches
+    } else if (lengthMatches.length > 0) {
+      finalPool = lengthMatches
+    } else if (startMatches.length > 0) {
+      finalPool = startMatches
+    } else {
+      finalPool = source
+    }
+
     const pick = finalPool[Math.floor(Math.random() * finalPool.length)] ?? 'focus'
 
-    recent.push(pick)
-    if (recent.length > 24) recent.shift()
+    if (!recentSet.has(pick)) {
+      recentQueue.push(pick)
+      recentSet.add(pick)
+      if (recentQueue.length > RECENT_LIMIT) {
+        const evicted = recentQueue.shift()
+        if (evicted !== undefined) recentSet.delete(evicted)
+      }
+    }
     return pick
   }
 
   const reset = () => {
-    recent.length = 0
+    recentQueue.length = 0
+    recentSet.clear()
   }
 
   return { next, reset }

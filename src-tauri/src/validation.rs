@@ -121,3 +121,33 @@ pub fn is_allowed_gutenberg_url(raw: &str) -> bool {
         || host == "gutenberg.pglaf.org"
         || host == "gutendex.com"
 }
+
+pub fn validate_game_id(id: &str) -> Result<&str, String> {
+    let trimmed = id.trim();
+    if trimmed.is_empty() || trimmed.len() > 64 {
+        return Err("Invalid game_id".to_string());
+    }
+    if !trimmed
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_'))
+    {
+        return Err("Invalid game_id characters".to_string());
+    }
+    Ok(trimmed)
+}
+
+/// Escapes characters that can break out of an inline JS eval/script context
+/// (`<`, `>`, U+2028, U+2029) while preserving valid JSON semantics.
+pub fn escape_json_for_inline_script(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    for ch in json.chars() {
+        match ch {
+            '<' => out.push_str("\\u003c"),
+            '>' => out.push_str("\\u003e"),
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}

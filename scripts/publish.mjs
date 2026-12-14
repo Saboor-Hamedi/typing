@@ -147,8 +147,22 @@ const readmePath = path.join(root, 'README.md')
 const readme = fs.readFileSync(readmePath, 'utf8')
 fs.writeFileSync(readmePath, readme.replace(/version-\d+\.\d+\.\d+-blue/, `version-${next}-blue`))
 
-console.log('Running checks...')
+// Format all touched version files with Prettier so CI's format:check always passes.
+console.log('Formatting release files...')
+runNpm([
+  'exec',
+  '--',
+  'prettier',
+  '--write',
+  'package.json',
+  'README.md',
+  'src-tauri/tauri.conf.json'
+])
+
+console.log('Running pre-release verification (typecheck, tests, format, build)...')
 runNpm(['run', 'typecheck'])
+runNpm(['test'])
+runNpm(['run', 'format:check'])
 runNpm(['run', 'build'])
 
 const files = [
@@ -198,15 +212,22 @@ for (let attempt = 0; attempt < 6; attempt += 1) {
 }
 
 const runUrl = workflowRun?.url ?? `https://github.com/${repo}/actions/workflows/release.yml`
+const releasePageUrl = `https://github.com/${repo}/releases/tag/${tag}`
 
-console.log(`\nPushed ${tag}. Release is running on GitHub Actions.`)
-console.log(`  Run:     ${runUrl}`)
-console.log(`  Release: https://github.com/${repo}/releases/tag/${tag}`)
+console.log('\n============================================================')
+console.log(`  TypingZone ${tag} — Push & Release Triggered`)
+console.log('============================================================')
+console.log(`  Branch:   ${branch}`)
+console.log(`  Tag:      ${tag}`)
+console.log(`  Checks:   typecheck, unit tests, prettier, build (PASSED)`)
+console.log(`  Actions:  ${runUrl}`)
+console.log(`  Release:  ${releasePageUrl}`)
+console.log('============================================================')
 
 if (!watch) {
-  console.log('\nDone. The workflow builds Windows, macOS and Linux bundles and')
-  console.log('publishes the release without needing this terminal open.')
-  console.log('Re-run with --watch to follow it to completion.')
+  console.log('\nAll pushed and done. GitHub Actions is building Windows,')
+  console.log('macOS (arm64 + x64), and Linux bundles in parallel.')
+  console.log('Tip: run `npm run publish -- --watch` to follow live progress.\n')
   process.exit(0)
 }
 

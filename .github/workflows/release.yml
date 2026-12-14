@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 4
       matrix:
         include:
           - name: Windows x64
@@ -46,7 +46,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install Rust
@@ -101,7 +101,7 @@ jobs:
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           uploadUpdaterSignatures: true
-          retryAttempts: 2
+          retryAttempts: 3
           args: ${{ matrix.args }}
 
   verify-release:
@@ -119,10 +119,23 @@ jobs:
           REPO="${{ github.repository }}"
 
           echo "Checking release $TAG in $REPO"
-          gh release view "$TAG" --repo "$REPO" --json tagName,assets \
-            --jq '.assets[].name' | sort
+          ASSETS=$(gh release view "$TAG" --repo "$REPO" --json tagName,assets --jq '.assets[].name' | sort)
+          echo "$ASSETS"
 
           echo "Checking updater manifest"
           gh release download "$TAG" --repo "$REPO" --pattern 'latest.json' --dir /tmp/rel
           test -s /tmp/rel/latest.json
-          echo "latest.json present ($(wc -c < /tmp/rel/latest.json) bytes)"
+          SIZE=$(wc -c < /tmp/rel/latest.json)
+          echo "latest.json present ($SIZE bytes)"
+
+          {
+            echo "## TypingZone $TAG Published"
+            echo ""
+            echo "- **Updater manifest:** \`latest.json\` ($SIZE bytes)"
+            echo "- **Release:** https://github.com/$REPO/releases/tag/$TAG"
+            echo ""
+            echo "### Uploaded Assets"
+            echo '```'
+            echo "$ASSETS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

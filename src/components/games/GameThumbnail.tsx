@@ -4,6 +4,7 @@
  * mechanics inside its game while adapting cleanly to all 8 app themes.
  */
 
+import { useEffect, useRef, useState } from 'react'
 import type { GameId } from '../../engine'
 import dungeonQuestBg from '../../assets/images/dungeon_quest_bg_1797182594861.jpg'
 import zombieOutbreakBg from '../../assets/images/zombie_outbreak_bg_1797182594768.jpg'
@@ -17,6 +18,72 @@ import raindropBasinBg from '../../assets/images/raindrop_basin_bg_1797214364107
 import skyscraperCityBg from '../../assets/images/skyscraper_city_bg_1797214367003.jpg'
 import shadowStrikeDojoBg from '../../assets/images/shadow_strike_dojo_1797214366413.jpg'
 import neonStageConcertBg from '../../assets/images/neon_stage_concert_1797214367067.jpg'
+
+/**
+ * Resilient thumbnail backdrop image:
+ * - Decodes asynchronously so opening the 20-game hub never stalls the main thread.
+ * - Retries up to 3 times on transient dev-server or WebView2 asset drops.
+ * - Never leaks broken-image icons or raw alt text over the SVG artwork.
+ */
+function ThumbnailBackdrop({ src }: { src: string }) {
+  const imgRef = useRef<HTMLImageElement>(null)
+  const timerRef = useRef<number | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    setAttempt(0)
+    setFailed(false)
+    const el = imgRef.current
+    setLoaded(Boolean(el && el.complete && el.naturalWidth > 0))
+    return () => {
+      if (timerRef.current) {
+        window.clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+    }
+  }, [src])
+
+  if (failed || !src) {
+    return (
+      <div
+        aria-hidden="true"
+        className="h-full w-full bg-gradient-to-br from-slate-900 via-slate-800/90 to-slate-950"
+      />
+    )
+  }
+
+  const effectiveSrc = attempt === 0 ? src : `${src}${src.includes('?') ? '&' : '?'}r=${attempt}`
+
+  return (
+    <div className="relative h-full w-full bg-gradient-to-br from-slate-900 via-slate-800/90 to-slate-950">
+      <img
+        ref={imgRef}
+        src={effectiveSrc}
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+        className={`h-full w-full object-cover transition-opacity duration-200 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+        onLoad={() => setLoaded(true)}
+        onError={() => {
+          if (attempt < 3) {
+            const delay = attempt === 0 ? 180 : attempt === 1 ? 450 : 900
+            timerRef.current = window.setTimeout(() => {
+              setAttempt((prev) => prev + 1)
+            }, delay)
+            return
+          }
+          setFailed(true)
+        }}
+      />
+    </div>
+  )
+}
 
 export default function GameThumbnail({ gameId }: { gameId: GameId }) {
   return (
@@ -143,12 +210,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 2. Viper — 100% rebuilt botanical courtyard ribbon-body emerald viper & ruby berry */}
       {gameId === 'neon-snake' && (
         <div className="relative h-full w-full">
-          <img
-            src={viperSanctuaryBg}
-            alt="Viper sunlit stone temple courtyard"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={viperSanctuaryBg} />
           <div className="absolute inset-0 bg-slate-950/30" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             {/* Inner slate sanctuary frame */}
@@ -504,12 +566,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 5. Raindrop — Stormy monsoon harbor with glossy teardrops & rippled basin */}
       {gameId === 'raindrops' && (
         <div className="relative h-full w-full">
-          <img
-            src={raindropBasinBg}
-            alt="Raindrop stormy monsoon twilight harbor"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={raindropBasinBg} />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-slate-950/30" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             {[32, 74, 118, 168, 210].map((x, i) => (
@@ -713,12 +770,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 7. Shadow Strike — Moonlit torii shrine dojo with two martial artists clashing */}
       {gameId === 'cyber-duel' && (
         <div className="relative h-full w-full">
-          <img
-            src={shadowStrikeDojoBg}
-            alt="Shadow Strike moonlit Japanese shrine dojo"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={shadowStrikeDojoBg} />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-slate-950/30" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             {/* Dojo deck */}
@@ -929,12 +981,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 9. Skyscraper — Golden-hour skyline with lattice crane lowering glass skyscraper floors */}
       {gameId === 'sky-tower' && (
         <div className="relative h-full w-full">
-          <img
-            src={skyscraperCityBg}
-            alt="Skyscraper golden-hour metropolitan skyline"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={skyscraperCityBg} />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-slate-950/35" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             {/* Industrial overhead crane girder */}
@@ -1223,12 +1270,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 12. Zombie Outbreak — Top-down rainy street horde shooter */}
       {gameId === 'speed-blitz' && (
         <div className="relative h-full w-full">
-          <img
-            src={zombieOutbreakBg}
-            alt="Zombie Outbreak rain-slicked street arena"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={zombieOutbreakBg} />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-slate-950/35" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             {/* Flashlight cone from center survivor */}
@@ -1285,12 +1327,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 13. Vault Heist — Subterranean bank vault wheel & laser grid */}
       {gameId === 'memory-flash' && (
         <div className="relative h-full w-full">
-          <img
-            src={vaultHeistBg}
-            alt="Vault Heist high-security bank treasury"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={vaultHeistBg} />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-slate-950/35" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             {/* Security laser beams */}
@@ -1497,12 +1534,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 15. Aegis Fleet — Naval Battleship Defense with arcing shells & missile intercept */}
       {gameId === 'anagram-burst' && (
         <div className="relative h-full w-full">
-          <img
-            src={aegisFleetBg}
-            alt="Aegis Fleet twilight ocean naval battle"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={aegisFleetBg} />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-slate-950/25" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             {/* Arcing naval artillery shell trajectory */}
@@ -1591,12 +1623,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 16. Sky Hopper — Floating sunlit sky-islands connected by glowing golden letter bridges */}
       {gameId === 'word-chain' && (
         <div className="relative h-full w-full">
-          <img
-            src={skyHopperBg}
-            alt="Sky Hopper sunlit floating islands"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={skyHopperBg} />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-slate-950/10 to-slate-950/20" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             {/* Golden wind-bridge arc linking last letter -> first letter */}
@@ -1716,12 +1743,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 17. Lane Rush — Twilight steel harbor bridge, twin-barrel turret & real flying bullets */}
       {gameId === 'track-runner' && (
         <div className="relative h-full w-full">
-          <img
-            src={laneRushBg}
-            alt="Lane Rush twilight steel transit bridge"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={laneRushBg} />
           <div className="absolute inset-0 bg-slate-950/45" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             <line
@@ -1846,12 +1868,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 18. Dungeon Quest — Torchlit RPG knight facing crimson dragon */}
       {gameId === 'boss-raid' && (
         <div className="relative h-full w-full">
-          <img
-            src={dungeonQuestBg}
-            alt="Dungeon Quest torchlit stone hall"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={dungeonQuestBg} />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-slate-950/35" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             {/* Realistic Paladin Knight (left) */}
@@ -1928,12 +1945,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 19. Sniper Watch (id: mirror-mind) — Twilight coastal harbor airspace marksman shooter */}
       {gameId === 'mirror-mind' && (
         <div className="relative h-full w-full">
-          <img
-            src={sniperWatchBg}
-            alt="Sniper Watch twilight coastal harbor fortress"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={sniperWatchBg} />
           <div className="absolute inset-0 bg-slate-950/30" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             {/* Interceptor Jet flying across upper corridor */}
@@ -2047,12 +2059,7 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
       {/* 20. Neon Stage — Cyberpunk Concert Arena with 3D Synthwave Rhythm Highway */}
       {gameId === 'pulse-cadence' && (
         <div className="relative h-full w-full">
-          <img
-            src={neonStageConcertBg}
-            alt="Neon Stage futuristic cyberpunk concert arena"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <ThumbnailBackdrop src={neonStageConcertBg} />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-slate-950/35" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
             {/* Flanking EQ bars */}

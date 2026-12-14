@@ -1,24 +1,38 @@
+/**
+ * Shared arcade scoring helpers with finite-number guards so corrupt or edge-case
+ * runtime values can never produce NaN/Infinity scores or WPM.
+ */
+
+function safeFinite(value: number, fallback = 0): number {
+  return Number.isFinite(value) ? value : fallback
+}
+
 export function computeMultiplier(combo: number): number {
-  if (combo <= 0) return 1
-  return 1 + Math.min(4, Math.floor(combo / 5))
+  const safeCombo = safeFinite(combo, 0)
+  if (safeCombo <= 0) return 1
+  return 1 + Math.min(4, Math.floor(safeCombo / 5))
 }
 
 export function computeWordScore(wordLength: number, combo: number, bonusPoints = 0): number {
-  const base = Math.max(1, wordLength) * 10
+  const base = Math.max(1, safeFinite(wordLength, 1)) * 10
   const multiplier = computeMultiplier(combo)
-  return Math.round((base + Math.max(0, bonusPoints)) * multiplier)
+  return Math.round((base + Math.max(0, safeFinite(bonusPoints, 0))) * multiplier)
 }
 
 export function computeAccuracy(correctChars: number, totalChars: number): number {
-  if (totalChars <= 0) return 100
-  return Math.max(0, Math.min(100, Math.round((correctChars / totalChars) * 100)))
+  const safeTotal = safeFinite(totalChars, 0)
+  if (safeTotal <= 0) return 100
+  const safeCorrect = safeFinite(correctChars, 0)
+  return Math.max(0, Math.min(100, Math.round((safeCorrect / safeTotal) * 100)))
 }
 
 export function computeLiveWpm(correctChars: number, elapsedSeconds: number): number {
-  if (correctChars <= 0 || elapsedSeconds < 0.5) return 0
-  return Math.round(correctChars / 5 / (elapsedSeconds / 60))
+  const safeCorrect = safeFinite(correctChars, 0)
+  const safeElapsed = safeFinite(elapsedSeconds, 0)
+  if (safeCorrect <= 0 || safeElapsed < 0.5) return 0
+  return Math.max(0, Math.round(safeCorrect / 5 / (safeElapsed / 60)))
 }
 
 export function computeWaveLevel(wordsCleared: number): number {
-  return 1 + Math.floor(Math.max(0, wordsCleared) / 8)
+  return 1 + Math.floor(Math.max(0, safeFinite(wordsCleared, 0)) / 8)
 }

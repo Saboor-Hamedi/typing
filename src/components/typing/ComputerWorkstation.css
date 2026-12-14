@@ -2875,6 +2875,41 @@
   box-shadow: none;
 }
 
+/* Guarantee immediate red typo feedback with zero underline across every computer display */
+.pc-workstation[data-computer] .pc-crt-glass .char.incorrect,
+.pc-workstation[data-computer] .pc-crt-glass .char.missed,
+.pc-workstation[data-computer] .pc-crt-glass .word[data-active='true'] .char.incorrect,
+.pc-workstation[data-computer] .pc-crt-glass .word[data-done='true'] .char.incorrect {
+  color: #ff6b6b;
+  text-decoration: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .char.incorrect,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .char.missed,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .word[data-active='true'] .char.incorrect,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .word[data-done='true'] .char.incorrect {
+  color: #c2362b;
+  text-shadow: none;
+  text-decoration: none;
+}
+
+.pc-workstation[data-computer] .pc-crt-glass .word[data-error='true'] {
+  box-shadow: none;
+}
+
+.pc-workstation[data-computer] .pc-crt-glass .stream-blind .char.incorrect,
+.pc-workstation[data-computer] .pc-crt-glass .stream-blind .char.missed,
+.pc-workstation[data-computer]
+  .pc-crt-glass
+  .stream-blind
+  .word[data-active='true']
+  .char.incorrect,
+.pc-workstation[data-computer] .pc-crt-glass .stream-blind .word[data-done='true'] .char.incorrect {
+  color: var(--c-sub);
+  text-shadow: none;
+  text-decoration: none;
+}
+
 /* ── Keyboard Chassis Designs (IDENTICAL padding & border-bottom = 0px Hand Shift) ── */
 
 /* Keyboard 2: Model M Beige (Vintage Buckling-Spring Chassis) */
