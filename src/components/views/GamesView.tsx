@@ -5,7 +5,7 @@
  * Classic Typing.
  */
 
-import { useEffect, useState, type ComponentType } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import {
   ArrowDownToLine,
   Building2,
@@ -132,7 +132,11 @@ const ACTION_BADGES = new Set([
   'Builder',
   'Defense',
   'Runner',
-  'Combat'
+  'Combat',
+  'Adventure',
+  'Shooter',
+  'Stealth',
+  'RPG'
 ])
 const EDUCATION_BADGES = new Set([
   'Dev CLI',
@@ -141,15 +145,27 @@ const EDUCATION_BADGES = new Set([
   'Puzzle',
   'Flow',
   'Reflex',
-  'Rhythm'
+  'Rhythm',
+  'Fantasy',
+  'Optical'
 ])
+
+let persistedGamesScrollTop = 0
+let persistedGamesFilter: ArcadeFilter = 'all'
 
 export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void }) {
   const { currentLevel, completedCount, remainingCount } = useLevelProgress()
   const [activeGame, setActiveGame] = useState<GameId | null>(null)
-  const [filter, setFilter] = useState<ArcadeFilter>('all')
+  const [filter, setFilterState] = useState<ArcadeFilter>(persistedGamesFilter)
   const [trainingPack, setTrainingPack] = useState<TrainingPackId>(() => getActiveTrainingPack())
   const [scores, setScores] = useState(() => loadGameScores())
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const savedScrollTopRef = useRef(persistedGamesScrollTop)
+
+  const setFilter = (next: ArcadeFilter) => {
+    persistedGamesFilter = next
+    setFilterState(next)
+  }
 
   useEffect(() => {
     void syncGameScoresFromDb().then(setScores)
@@ -157,6 +173,26 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
       setScores(loadGameScores())
     })
   }, [])
+
+  // Restore exact scroll offset before paint whenever returning from a game or re-entering GamesView
+  useLayoutEffect(() => {
+    if (activeGame !== null) return
+    const el = scrollRef.current
+    if (!el) return
+    const target = savedScrollTopRef.current
+    el.scrollTop = target
+    const raf = window.requestAnimationFrame(() => {
+      if (scrollRef.current) scrollRef.current.scrollTop = target
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [activeGame])
+
+  const openGame = (gameId: GameId) => {
+    const currentScroll = scrollRef.current?.scrollTop ?? savedScrollTopRef.current
+    savedScrollTopRef.current = currentScroll
+    persistedGamesScrollTop = currentScroll
+    setActiveGame(gameId)
+  }
 
   const closeGame = () => {
     setActiveGame(null)
@@ -194,7 +230,15 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col overflow-y-auto px-1 pb-6">
+    <div
+      ref={scrollRef}
+      onScroll={(e) => {
+        const top = e.currentTarget.scrollTop
+        savedScrollTopRef.current = top
+        persistedGamesScrollTop = top
+      }}
+      className="flex h-full min-h-0 w-full flex-col overflow-y-auto px-1 pb-6"
+    >
       {/* Subtle Full-Width Top Bar */}
       <div className="fade-up flex flex-wrap items-center justify-between gap-4 border-b border-line/60 pb-4">
         <div>
@@ -418,7 +462,7 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
 
                   <button
                     type="button"
-                    onClick={() => setActiveGame(game.id)}
+                    onClick={() => openGame(game.id)}
                     className="btn btn-accent w-full justify-center !py-2 !text-xs"
                   >
                     <Play size={13} /> Play
