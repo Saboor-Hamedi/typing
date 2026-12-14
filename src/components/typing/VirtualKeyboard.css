@@ -247,9 +247,9 @@
     var(--pc-plate);
 }
 
-/* Compact sculpted 3D mechanical keycaps sized cleanly to match the computer width */
+/* Zoomed-out sculpted 3D mechanical keycaps sized cleanly for full keyboard + visible wrists */
 .vk-stage-workstation .vk-key {
-  height: clamp(26px, min(3.3vw, 3.9vh), 35px);
+  height: clamp(22px, min(2.9vw, 3.35vh), 30px);
   border-radius: 5px 5px 5.5px 5.5px;
   background:
     radial-gradient(
@@ -287,13 +287,18 @@
   pointer-events: none;
 }
 
-/* Subtle glowing center bar on Spacebar */
-.vk-space-bar {
-  width: 28%;
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(var(--pc-crt-phosphor-rgb), 0.28);
-  box-shadow: 0 0 6px rgba(var(--pc-crt-phosphor-rgb), 0.22);
+/* Clean subtle 'space' keycap legend on Spacebar */
+.vk-space-label {
+  font-size: clamp(7.5px, 0.78vw, 9.5px);
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: lowercase;
+  opacity: 0.62;
+}
+
+.vk-stage-workstation .vk-key.vk-expected .vk-space-label,
+.vk-stage-workstation .vk-key.vk-hit .vk-space-label {
+  opacity: 0.96;
 }
 
 /* Real built-in Caps Lock indicator LED on the CapsLock keycap */

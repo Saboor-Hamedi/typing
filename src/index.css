@@ -283,17 +283,21 @@ body {
 
 /* ---------- Surfaces ---------- */
 .card {
-  background: color-mix(in srgb, var(--c-surface) 88%, transparent);
-  border: 1px solid var(--c-line);
+  background: color-mix(in srgb, var(--c-surface) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-line) 88%, transparent);
   border-radius: var(--radius);
-  box-shadow: 0 8px 24px -12px var(--c-shadow-soft);
-  backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--c-text) 6%, transparent),
+    0 10px 28px -14px var(--c-shadow-soft);
+  backdrop-filter: blur(16px);
 }
 .card-strong {
   background: var(--c-surface);
-  border: 1px solid var(--c-line);
+  border: 1px solid color-mix(in srgb, var(--c-line) 92%, transparent);
   border-radius: var(--radius);
-  box-shadow: 0 10px 28px -14px var(--c-shadow);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--c-text) 7%, transparent),
+    0 12px 32px -14px var(--c-shadow);
 }
 
 /* ---------- Floating Island Shell ---------- */
@@ -942,7 +946,7 @@ body {
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -950,13 +954,13 @@ body {
   }
 }
 .fade-up {
-  animation: fade-up 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-up 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
   to {
     opacity: 1;
@@ -964,7 +968,7 @@ body {
   }
 }
 .pop-in {
-  animation: pop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pop-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

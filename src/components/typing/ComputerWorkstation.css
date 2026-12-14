@@ -1344,8 +1344,9 @@
 .pc-keyboard-chassis {
   position: relative;
   flex-shrink: 0;
-  width: 100%;
+  width: min(100%, 660px);
   margin-inline: auto;
+  margin-bottom: clamp(26px, 3.8vh, 42px);
   z-index: 4;
   border-radius: 10px 10px 11px 11px;
   padding: 5px;
@@ -1484,7 +1485,7 @@
 
 .pc-keyboard-chassis .vk-hand-nail,
 .pc-keyboard-chassis .vk-hand-nail-rim {
-  stroke: rgba(235, 248, 242, 0.48);
+  stroke: rgba(244, 251, 255, 0.88);
 }
 
 .pc-keyboard-chassis .vk-hand-active-fill {
@@ -2766,9 +2767,20 @@
 .pc-workstation[data-computer='eink-folio'] .pc-crt-clock,
 .pc-workstation[data-computer='eink-folio'] .pc-crt-subtitle,
 .pc-workstation[data-computer='eink-folio'] .pc-crt-prompt-row,
-.pc-workstation[data-computer='eink-folio'] .pc-crt-footer {
-  color: #5b5348;
+.pc-workstation[data-computer='eink-folio'] .pc-crt-footer,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-restart-btn {
+  color: #4a4238;
   text-shadow: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-restart-btn:hover {
+  color: #14110e;
+  background: rgba(74, 66, 56, 0.12);
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-status-dot {
+  background: #b84a27;
+  box-shadow: none;
 }
 
 .pc-workstation[data-computer='eink-folio'] .pc-crt-footer {
@@ -2820,18 +2832,24 @@
 }
 
 .pc-workstation[data-computer='eink-folio'] .pc-crt-glass .char {
-  color: #93897b;
+  color: #5c5347;
   text-shadow: none;
 }
 
 .pc-workstation[data-computer='eink-folio'] .pc-crt-glass .word[data-active='true'] .char {
-  color: #4f483e;
+  color: #2b2620;
   text-shadow: none;
 }
 
 .pc-workstation[data-computer='eink-folio'] .pc-crt-glass .char.correct,
 .pc-workstation[data-computer='eink-folio'] .pc-crt-glass .word[data-active='true'] .char.correct {
-  color: #191612;
+  color: #0e0c09;
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .stream-blind .char.incorrect,
+.pc-workstation[data-computer='eink-folio'] .pc-crt-glass .stream-blind .char.missed {
+  color: #5c5347;
   text-shadow: none;
 }
 
@@ -2902,6 +2920,13 @@
 
 [data-theme='white'] .pc-keyboard-chassis[data-keyboard='alu-low'] .vk-hand-outline,
 [data-theme='parchment'] .pc-keyboard-chassis[data-keyboard='alu-low'] .vk-hand-outline {
+  stroke: rgba(24, 32, 46, 0.82);
+}
+
+[data-theme='white'] .pc-keyboard-chassis[data-keyboard='alu-low'] .vk-hand-nail,
+[data-theme='white'] .pc-keyboard-chassis[data-keyboard='alu-low'] .vk-hand-nail-rim,
+[data-theme='parchment'] .pc-keyboard-chassis[data-keyboard='alu-low'] .vk-hand-nail,
+[data-theme='parchment'] .pc-keyboard-chassis[data-keyboard='alu-low'] .vk-hand-nail-rim {
   stroke: rgba(24, 32, 46, 0.78);
 }
 
@@ -2958,9 +2983,6 @@
 /* ── Screen-First Responsive Scaling (Computer Stays Big, Keyboard Scales Compactly!) ── */
 
 @media (max-height: 860px) {
-  .pc-keyboard-chassis {
-    width: min(100%, 580px);
-  }
   .pc-crt-glass {
     padding: 8px 16px;
   }
@@ -2986,9 +3008,6 @@
 }
 
 @media (max-height: 740px) {
-  .pc-keyboard-chassis {
-    width: min(100%, 510px);
-  }
   .pc-crt-glass {
     padding: 6px 14px;
   }
@@ -3022,9 +3041,6 @@
 }
 
 @media (max-height: 620px) {
-  .pc-keyboard-chassis {
-    width: min(100%, 440px);
-  }
   .pc-crt-glass {
     padding: 5px 12px;
   }
@@ -3042,9 +3058,6 @@
 }
 
 @media (max-height: 520px) {
-  .pc-keyboard-chassis {
-    width: min(100%, 380px);
-  }
   .pc-crt-banner,
   .pc-crt-controls {
     display: none;

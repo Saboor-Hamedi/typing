@@ -24,7 +24,7 @@ function MiniStat({
   accent?: boolean
 }) {
   return (
-    <div className="rounded-xl border border-line/50 bg-elevated/30 px-3 py-2.5 sm:px-3.5 sm:py-3">
+    <div className="rounded-xl border border-line/60 bg-elevated/45 px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:px-3.5 sm:py-3">
       <div
         className={`tnum text-lg font-semibold sm:text-xl ${accent ? 'text-accent' : 'text-text'}`}
       >
@@ -67,7 +67,7 @@ export default function ResultsPanel({
   const hasMissedKeys = result.missedKeys.length > 0
 
   return (
-    <div className="pop-in mx-auto flex w-full max-w-[960px] flex-col rounded-2xl border border-line/60 bg-surface/75 p-3.5 sm:p-6 lg:p-7">
+    <div className="island-bar pop-in mx-auto flex w-full max-w-[960px] flex-col rounded-2xl p-4 sm:p-6 lg:p-7">
       <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">

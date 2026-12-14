@@ -317,9 +317,27 @@ export default function ProfileView({
     setKeyStats([])
   }
 
-  // Active table mode: Overview -> Arcade table | Activity -> Tests or Ranks
-  const activeTableKind =
-    activeTab === 'overview' ? 'games' : activeTab === 'activity' ? activityView : null
+  // Direct memoized Arcade leaderboard (20 games -> instant, zero infinite-scroll bounce/shaking)
+  const arcadeLeaderboardRows = useMemo<GameSummaryRow[]>(
+    () =>
+      GAMES.map((meta) => ({
+        gameId: meta.id,
+        title: meta.title,
+        category: meta.accentBadge,
+        score: gameScores[meta.id]
+      }))
+        .filter((row): row is GameSummaryRow => Boolean(row.score))
+        .sort(
+          (a, b) =>
+            b.score.plays - a.score.plays ||
+            b.score.bestScore - a.score.bestScore ||
+            a.title.localeCompare(b.title)
+        ),
+    [gameScores]
+  )
+
+  // Active infinite-scroll table mode: Activity -> Tests or Ranks
+  const activeTableKind = activeTab === 'activity' ? activityView : null
 
   const fetchTablePage = useCallback(
     async (
@@ -332,26 +350,6 @@ export default function ProfileView({
           items: page.results.map((item) => ({ kind: 'tests', id: item.id, data: item })),
           nextCursor: page.results.at(-1)?.id ?? null,
           hasMore: page.has_more
-        }
-      }
-
-      if (activeTableKind === 'games') {
-        const scores = loadGameScores()
-        const all: GameSummaryRow[] = GAMES.map((meta) => ({
-          gameId: meta.id,
-          title: meta.title,
-          category: meta.accentBadge,
-          score: scores[meta.id]
-        })).sort(
-          (a, b) =>
-            b.score.plays - a.score.plays ||
-            b.score.bestScore - a.score.bestScore ||
-            a.title.localeCompare(b.title)
-        )
-        const page = paginateArray(all, cursor, limit)
-        return {
-          ...page,
-          items: page.items.map((item) => ({ kind: 'games', id: item.gameId, data: item }))
         }
       }
 
@@ -992,7 +990,7 @@ export default function ProfileView({
                 )}
               </div>
 
-              {/* Read-Only Infinite-Scroll Arcade Table */}
+              {/* Read-Only Arcade Leaderboard (all 20 games rendered directly — zero scroll jitter) */}
               <div className="border-t border-line/40 pt-5">
                 <div className="mb-2.5 flex items-baseline justify-between">
                   <h2 className="text-xs font-medium text-text">Arcade leaderboard</h2>
@@ -1000,11 +998,8 @@ export default function ProfileView({
                     {GAMES.length} games · read-only
                   </span>
                 </div>
-                <div
-                  ref={tableScrollRef}
-                  className="max-h-[340px] overflow-y-auto overflow-x-hidden [overflow-anchor:none] [scrollbar-gutter:stable]"
-                >
-                  {tableRows.length > 0 ? (
+                <div className="max-h-[340px] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable]">
+                  {arcadeLeaderboardRows.length > 0 ? (
                     <table className="w-full table-fixed text-left text-xs">
                       <colgroup>
                         <col className="w-[34%]" />
@@ -1014,7 +1009,7 @@ export default function ProfileView({
                         <col className="w-[11%]" />
                         <col className="w-[11%]" />
                       </colgroup>
-                      <thead className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm">
+                      <thead className="sticky top-0 z-10 bg-surface">
                         <tr className="border-b border-line/50 text-[10px] uppercase tracking-[0.12em] text-faint">
                           <th className="py-2 pr-3 font-medium">Game</th>
                           <th className="py-2 pr-3 font-medium">Style</th>
@@ -1025,54 +1020,41 @@ export default function ProfileView({
                         </tr>
                       </thead>
                       <tbody>
-                        {tableRows.map((row) => {
-                          if (row.kind !== 'games') return null
-                          const g = row.data
-                          return (
-                            <tr
-                              key={getRowKey(row)}
-                              className="border-b border-line/25 last:border-0 hover:bg-surface/40"
-                            >
-                              <td className="truncate py-2 pr-3 font-medium text-text">
-                                <span className="inline-flex max-w-full items-center gap-1.5">
-                                  {g.score.isFavorite && (
-                                    <Star size={10} className="shrink-0 fill-accent text-accent" />
-                                  )}
-                                  <span className="truncate">{g.title}</span>
-                                </span>
-                              </td>
-                              <td className="truncate py-2 pr-3 text-sub">{g.category}</td>
-                              <td className="tnum whitespace-nowrap py-2 px-2 text-right text-sub">
-                                {g.score.plays}
-                              </td>
-                              <td className="tnum whitespace-nowrap py-2 px-2 text-right font-medium text-accent">
-                                {g.score.bestScore.toLocaleString()}
-                              </td>
-                              <td className="tnum whitespace-nowrap py-2 px-2 text-right text-sub">
-                                {g.score.bestWpm}
-                              </td>
-                              <td className="tnum whitespace-nowrap py-2 pl-2 text-right text-sub">
-                                {g.score.bestCombo}×
-                              </td>
-                            </tr>
-                          )
-                        })}
+                        {arcadeLeaderboardRows.map((g) => (
+                          <tr
+                            key={g.gameId}
+                            className="border-b border-line/25 last:border-0 hover:bg-surface/40"
+                          >
+                            <td className="truncate py-2 pr-3 font-medium text-text">
+                              <span className="inline-flex max-w-full items-center gap-1.5">
+                                {g.score.isFavorite && (
+                                  <Star size={10} className="shrink-0 fill-accent text-accent" />
+                                )}
+                                <span className="truncate">{g.title}</span>
+                              </span>
+                            </td>
+                            <td className="truncate py-2 pr-3 text-sub">{g.category}</td>
+                            <td className="tnum whitespace-nowrap py-2 px-2 text-right text-sub">
+                              {g.score.plays}
+                            </td>
+                            <td className="tnum whitespace-nowrap py-2 px-2 text-right font-medium text-accent">
+                              {g.score.bestScore.toLocaleString()}
+                            </td>
+                            <td className="tnum whitespace-nowrap py-2 px-2 text-right text-sub">
+                              {g.score.bestWpm}
+                            </td>
+                            <td className="tnum whitespace-nowrap py-2 pl-2 text-right text-sub">
+                              {g.score.bestCombo}×
+                            </td>
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
                   ) : (
                     <p className="py-8 text-center text-xs text-sub">
-                      {tableLoading ? 'Loading arcade stats...' : 'No arcade scores recorded yet.'}
+                      No arcade scores recorded yet.
                     </p>
                   )}
-                  <InfiniteScrollFooter
-                    sentinelRef={sentinelRef}
-                    itemCount={tableRows.length}
-                    totalCount={tableTotal}
-                    loadingMore={loadingMore}
-                    hasMore={hasMore}
-                    loadMoreFailed={loadMoreFailed}
-                    onLoadMore={loadMore}
-                  />
                 </div>
               </div>
             </div>

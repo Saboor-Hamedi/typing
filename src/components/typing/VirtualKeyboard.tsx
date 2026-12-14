@@ -349,7 +349,7 @@ const Key = memo(function Key({
         </span>
       )}
       {!isSpace && <span className="vk-label">{def.label}</span>}
-      {isSpace && workstation && <span className="vk-space-bar" aria-hidden="true" />}
+      {isSpace && <span className="vk-label vk-space-label">space</span>}
       {HOME_KEYS.has(def.code) && <span className="vk-bump" />}
     </div>
   )
