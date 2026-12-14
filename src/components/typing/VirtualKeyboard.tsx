@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardLightingMode } from '../../types'
 import { cn } from '../../lib/utils'
 import ErrorBoundary from '../ErrorBoundary'
 import { useGlobalErrors } from '../../context/ErrorContext'
@@ -186,9 +187,30 @@ interface VirtualKeyboardProps {
   showHands?: boolean
   /** Render sculpted 3D mechanical keycaps for the computer workstation. */
   variant?: 'default' | 'workstation'
+  /** Per-key & ambient lighting preset for workstation mode. */
+  lighting?: KeyboardLightingMode
+  /** When enabled, suppress red error flash feedback on mistyped keys. */
+  blindMode?: boolean
   /** Optional click handler so clicking a virtual key types onto the computer screen. */
   onKeyPress?: (code: string, char?: string) => void
   className?: string
+}
+
+const LIGHTING_ZONES: Record<
+  Exclude<KeyboardLightingMode, 'accent' | 'off'>,
+  readonly string[]
+> = {
+  rgb: ['#38bdf8', '#6366f1', '#a855f7', '#ec4899', '#fb7185'],
+  aurora: ['#2dd4bf', '#22d3ee', '#38bdf8', '#60a5fa', '#818cf8'],
+  ember: ['#fbbf24', '#f59e0b', '#f97316', '#f43f5e', '#fb7185']
+}
+
+function getKeyLedColor(lighting: KeyboardLightingMode, colRatio: number): string | undefined {
+  if (lighting === 'off') return undefined
+  if (lighting === 'accent') return 'var(--c-accent)'
+  const zones = LIGHTING_ZONES[lighting]
+  const index = Math.min(zones.length - 1, Math.max(0, Math.floor(colRatio * zones.length)))
+  return zones[index]
 }
 
 export function getFingerForCode(code: string): Finger | undefined {
@@ -236,10 +258,11 @@ function keyStateFor(
   expectedCode: string | undefined,
   shiftCode: 'ShiftLeft' | 'ShiftRight' | undefined,
   lastCode: string | null | undefined,
-  lastCorrect: boolean | undefined
+  lastCorrect: boolean | undefined,
+  blindMode: boolean
 ): KeyState {
   if (lastCode && key.code === lastCode) {
-    return lastCorrect ? 'hit' : 'miss'
+    return blindMode || lastCorrect ? 'hit' : 'miss'
   }
   if (expectedCode && (key.code === expectedCode || key.code === shiftCode)) {
     return 'expected'
@@ -252,16 +275,22 @@ const Key = memo(function Key({
   state,
   showFingers,
   heat,
+  ledColor,
+  rippleId,
   onKeyPress
 }: {
   def: KeyDef
   state: KeyState
   showFingers: boolean
   heat?: number
+  ledColor?: string
+  rippleId?: number
   onKeyPress?: (code: string, char?: string) => void
 }) {
   const isSpace = def.code === 'Space'
+  const isMod = !def.char && !isSpace
   const fingerColor = def.finger ? FINGER_COLORS[def.finger] : undefined
+  const rippleColor = state === 'miss' ? 'var(--c-error)' : (ledColor ?? 'var(--c-accent)')
 
   return (
     <div
@@ -271,9 +300,11 @@ const Key = memo(function Key({
         flexBasis: 0,
         ['--vk-finger' as string]: showFingers ? fingerColor : undefined,
         ['--vk-heat' as string]:
-          heat !== undefined ? `${Math.round(Math.min(100, Math.max(0, heat)))}%` : undefined
+          heat !== undefined ? `${Math.round(Math.min(100, Math.max(0, heat)))}%` : undefined,
+        ['--vk-led' as string]: ledColor
       }}
       data-code={def.code}
+      data-mod={isMod || undefined}
       role={onKeyPress ? 'button' : undefined}
       tabIndex={onKeyPress ? -1 : undefined}
       aria-label={onKeyPress ? def.label : undefined}
@@ -287,6 +318,14 @@ const Key = memo(function Key({
           : undefined
       }
     >
+      {rippleId !== undefined && (
+        <span
+          key={rippleId}
+          aria-hidden="true"
+          className="vk-key-ripple"
+          style={{ ['--vk-ripple-color' as string]: rippleColor }}
+        />
+      )}
       {!isSpace && <span className="vk-label">{def.label}</span>}
       {HOME_KEYS.has(def.code) && <span className="vk-bump" />}
     </div>
@@ -305,9 +344,24 @@ export default function VirtualKeyboard({
   className,
   showHands = false,
   variant = 'default',
+  lighting = 'accent',
+  blindMode = false,
   onKeyPress
 }: VirtualKeyboardProps) {
-  const rows = useMemo(() => ROWS, [])
+  const rows = useMemo(
+    () =>
+      ROWS.map((row) => {
+        const totalWidth = row.reduce((sum, key) => sum + (key.w ?? 1), 0)
+        let cursor = 0
+        return row.map((def) => {
+          const width = def.w ?? 1
+          const ratio = (cursor + width / 2) / totalWidth
+          cursor += width
+          return { def, ratio }
+        })
+      }),
+    []
+  )
   const expectedTarget = useMemo(
     () => resolveExpectedKeys(expectedChar, capsLock),
     [expectedChar, capsLock]
@@ -326,7 +380,6 @@ export default function VirtualKeyboard({
     if (!board) return
 
     const measure = () => {
-      const boardRect = board.getBoundingClientRect()
       const width = board.clientWidth
       const height = board.clientHeight
       if (!width || !height) return
@@ -335,12 +388,39 @@ export default function VirtualKeyboard({
       board.querySelectorAll<HTMLElement>('.vk-key[data-code]').forEach((key) => {
         const code = key.dataset.code
         if (!code) return
-        const rect = key.getBoundingClientRect()
-        keys[code] = {
-          x: rect.left - boardRect.left - board.clientLeft + rect.width / 2,
-          y: rect.top - boardRect.top - board.clientTop + rect.height / 2,
-          width: rect.width,
-          height: rect.height
+
+        // Walk offsetParent chain to board so CSS transforms (e.g. translateY on
+        // pressed/expected keys or parent animations) NEVER shift measured coordinates.
+        let left = 0
+        let top = 0
+        let node: HTMLElement | null = key
+        let reachedBoard = false
+        while (node && node !== board) {
+          left += node.offsetLeft
+          top += node.offsetTop
+          node = node.offsetParent as HTMLElement | null
+          if (node === board) {
+            reachedBoard = true
+            break
+          }
+        }
+
+        if (reachedBoard) {
+          keys[code] = {
+            x: left + key.offsetWidth / 2,
+            y: top + key.offsetHeight / 2,
+            width: key.offsetWidth,
+            height: key.offsetHeight
+          }
+        } else {
+          const boardRect = board.getBoundingClientRect()
+          const rect = key.getBoundingClientRect()
+          keys[code] = {
+            x: rect.left - boardRect.left - board.clientLeft + rect.width / 2,
+            y: rect.top - boardRect.top - board.clientTop + rect.height / 2,
+            width: rect.width,
+            height: rect.height
+          }
         }
       })
 
@@ -368,42 +448,60 @@ export default function VirtualKeyboard({
     }
 
     measure()
+    const rafId = window.requestAnimationFrame(measure)
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     if (observer) {
       observer.observe(board)
       board.querySelectorAll('.vk-key').forEach((key) => observer.observe(key))
     }
     window.addEventListener('resize', measure)
+    document.fonts?.ready.then(measure).catch(() => undefined)
     return () => {
+      window.cancelAnimationFrame(rafId)
       observer?.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [showHands])
+  }, [showHands, variant])
 
   return (
     <div
       className={cn('vk-stage', variant === 'workstation' && 'vk-stage-workstation', className)}
+      data-lighting={variant === 'workstation' ? lighting : undefined}
       aria-hidden={onKeyPress ? undefined : true}
     >
       <div ref={boardRef} className="vk-board" data-hands={showHands}>
         {rows.map((row, ri) => (
           <div key={ri} className="vk-row">
-            {row.map((def) => (
-              <Key
-                key={def.code}
-                def={def}
-                state={keyStateFor(
-                  def,
-                  expectedTarget.key?.code,
-                  expectedTarget.shiftCode,
-                  lastCode,
-                  lastCorrect
-                )}
-                showFingers={showFingers}
-                heat={heat?.get(def.code)}
-                onKeyPress={onKeyPress}
-              />
-            ))}
+            {row.map(({ def, ratio }) => {
+              const state = keyStateFor(
+                def,
+                expectedTarget.key?.code,
+                expectedTarget.shiftCode,
+                lastCode,
+                lastCorrect,
+                blindMode
+              )
+              const ledColor =
+                variant === 'workstation' ? getKeyLedColor(lighting, ratio) : undefined
+              const showRipple =
+                variant === 'workstation' &&
+                lighting !== 'off' &&
+                pressId > 0 &&
+                lastCode === def.code &&
+                (state === 'hit' || state === 'miss')
+              return (
+                <Key
+                  key={def.code}
+                  def={def}
+                  state={state}
+                  showFingers={showFingers}
+                  heat={heat?.get(def.code)}
+                  ledColor={ledColor}
+                  rippleId={showRipple ? pressId : undefined}
+                  onKeyPress={onKeyPress}
+                />
+              )
+            })}
           </div>
         ))}
         {showHands && geometry && (
@@ -414,7 +512,7 @@ export default function VirtualKeyboard({
               capsLock={capsLock}
               typingActive={typingActive}
               pressedCode={lastCode}
-              pressedCorrect={lastCorrect}
+              pressedCorrect={blindMode ? true : lastCorrect}
               pressId={pressId}
             />
           </ErrorBoundary>

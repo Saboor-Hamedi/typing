@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { DEFAULT_SETTINGS, type Settings } from '../types'
 import { loadAllSettings, persistAllSettings } from '../lib/api'
+import { normalizeLightingMode } from '../lib/lighting'
 import { normalizeThemeId } from '../lib/themes'
 
 interface SettingsContextValue {
@@ -39,7 +40,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         setSettings((prev) => ({
           ...prev,
           ...partial,
-          theme: normalizeThemeId(partial.theme ?? prev.theme)
+          theme: normalizeThemeId(partial.theme ?? prev.theme),
+          keyboardLighting: normalizeLightingMode(partial.keyboardLighting ?? prev.keyboardLighting)
         }))
       })
       .catch(() => undefined)

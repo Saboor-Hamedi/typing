@@ -79,6 +79,7 @@ export interface TypingEngine {
   loading: boolean
   switching: boolean
   capsLock: boolean
+  numLock: boolean
   mode: Settings['mode']
   timeLimit: number
   /** KeyboardEvent.code of the most recent physical key press. */
@@ -108,6 +109,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
   const [loading, setLoading] = useState(true)
   const [switching, setSwitching] = useState(false)
   const [capsLock, setCapsLock] = useState(false)
+  const [numLock, setNumLock] = useState(false)
   const [lastCode, setLastCode] = useState<string | null>(null)
   const [lastCorrect, setLastCorrect] = useState(false)
   const [pressId, setPressId] = useState(0)
@@ -129,7 +131,14 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
   const loadGenerationRef = useRef(0)
   const appendingRef = useRef(false)
   const capsLockRef = useRef(false)
+  const numLockRef = useRef(false)
   const runIdRef = useRef(0)
+
+  const syncNumLock = useCallback((nextNum: boolean) => {
+    if (numLockRef.current === nextNum) return
+    numLockRef.current = nextNum
+    setNumLock(nextNum)
+  }, [])
 
   const syncCapsLock = useCallback((nextCaps: boolean) => {
     if (capsLockRef.current === nextCaps) return
@@ -670,6 +679,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     const onKeyDown = (event: KeyboardEvent) => {
       if (typeof event.getModifierState === 'function') {
         syncCapsLock(event.getModifierState('CapsLock'))
+        syncNumLock(event.getModifierState('NumLock'))
       }
       if (event.key === 'CapsLock') return
       if (event.ctrlKey || event.metaKey || event.altKey) return
@@ -712,6 +722,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     const onKeyUp = (event: KeyboardEvent) => {
       if (typeof event.getModifierState === 'function') {
         syncCapsLock(event.getModifierState('CapsLock'))
+        syncNumLock(event.getModifierState('NumLock'))
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -720,7 +731,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [enabled, restart, finish, handleBackspace, handleSpace, handleChar, syncCapsLock])
+  }, [enabled, restart, finish, handleBackspace, handleSpace, handleChar, syncCapsLock, syncNumLock])
 
   useEffect(() => {
     if (status !== 'running') return
@@ -820,6 +831,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     loading,
     switching,
     capsLock,
+    numLock,
     mode: config.mode,
     timeLimit: config.timeLimit,
     lastCode,

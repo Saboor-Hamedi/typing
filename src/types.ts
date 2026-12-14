@@ -3,6 +3,7 @@ export type Difficulty = 'beginner' | 'intermediate' | 'advanced' | 'mixed'
 export type QuoteLength = 'short' | 'long'
 export type CaretStyle = 'line' | 'block' | 'outline' | 'underline' | 'pill' | 'comet'
 export type SoundProfile = 'thock' | 'clicky' | 'typewriter' | 'soft'
+export type KeyboardLightingMode = 'accent' | 'rgb' | 'aurora' | 'ember' | 'off'
 export type View =
   | 'type'
   | 'games'
@@ -31,6 +32,7 @@ export interface Settings {
   liveWpm: boolean
   showKeyboard: boolean
   showFingerColors: boolean
+  keyboardLighting: KeyboardLightingMode
 }
 
 export interface TestSample {
@@ -156,7 +158,8 @@ export const DEFAULT_SETTINGS: Settings = {
   blindMode: false,
   liveWpm: true,
   showKeyboard: true,
-  showFingerColors: false
+  showFingerColors: false,
+  keyboardLighting: 'accent'
 }
 
 export const TIME_LIMITS = [15, 30, 60, 120]

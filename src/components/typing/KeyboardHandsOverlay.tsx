@@ -65,140 +65,140 @@ const FINGER_CONFIGS: FingerConfig[] = [
     side: 'left',
     slot: 'pinky',
     homeCode: 'KeyA',
-    restOffsetX: 0.06,
-    restOffsetY: 0.26,
-    mcpOffsetX: 0.46,
-    mcpOffsetY: 1.58,
-    naturalBend: 0.014,
-    baseHalf: 0.275,
-    pipHalf: 0.205,
-    tipHalf: 0.165
+    restOffsetX: 0.02,
+    restOffsetY: 0.08,
+    mcpOffsetX: 0.34,
+    mcpOffsetY: 1.56,
+    naturalBend: 0.012,
+    baseHalf: 0.255,
+    pipHalf: 0.195,
+    tipHalf: 0.155
   },
   {
     id: 'l-ring',
     side: 'left',
     slot: 'ring',
     homeCode: 'KeyS',
-    restOffsetX: 0.02,
-    restOffsetY: -0.14,
-    mcpOffsetX: 0.16,
+    restOffsetX: 0.0,
+    restOffsetY: -0.02,
+    mcpOffsetX: 0.12,
     mcpOffsetY: 1.44,
-    naturalBend: 0.008,
-    baseHalf: 0.295,
-    pipHalf: 0.222,
-    tipHalf: 0.18
+    naturalBend: 0.007,
+    baseHalf: 0.275,
+    pipHalf: 0.21,
+    tipHalf: 0.168
   },
   {
     id: 'l-middle',
     side: 'left',
     slot: 'middle',
     homeCode: 'KeyD',
-    restOffsetX: -0.02,
-    restOffsetY: -0.34,
-    mcpOffsetX: -0.12,
+    restOffsetX: 0.0,
+    restOffsetY: -0.06,
+    mcpOffsetX: -0.1,
     mcpOffsetY: 1.38,
-    naturalBend: 0.003,
-    baseHalf: 0.305,
-    pipHalf: 0.232,
-    tipHalf: 0.188
+    naturalBend: 0.002,
+    baseHalf: 0.285,
+    pipHalf: 0.218,
+    tipHalf: 0.175
   },
   {
     id: 'l-index',
     side: 'left',
     slot: 'index',
     homeCode: 'KeyF',
-    restOffsetX: -0.06,
-    restOffsetY: -0.04,
-    mcpOffsetX: -0.4,
+    restOffsetX: -0.02,
+    restOffsetY: 0.02,
+    mcpOffsetX: -0.34,
     mcpOffsetY: 1.48,
-    naturalBend: -0.01,
-    baseHalf: 0.298,
-    pipHalf: 0.226,
-    tipHalf: 0.184
+    naturalBend: -0.008,
+    baseHalf: 0.278,
+    pipHalf: 0.212,
+    tipHalf: 0.17
   },
   {
     id: 'l-thumb',
     side: 'left',
     slot: 'thumb',
     homeCode: 'KeyF',
-    restOffsetX: 0.98,
-    restOffsetY: -0.36,
-    mcpOffsetX: 0.26,
-    mcpOffsetY: 2.42,
-    naturalBend: 0.022,
-    baseHalf: 0.285,
-    pipHalf: 0.232,
-    tipHalf: 0.192
+    restOffsetX: 0.85,
+    restOffsetY: 0.04,
+    mcpOffsetX: 0.24,
+    mcpOffsetY: 2.38,
+    naturalBend: 0.018,
+    baseHalf: 0.265,
+    pipHalf: 0.218,
+    tipHalf: 0.178
   },
   {
     id: 'r-index',
     side: 'right',
     slot: 'index',
     homeCode: 'KeyJ',
-    restOffsetX: 0.06,
-    restOffsetY: -0.04,
-    mcpOffsetX: 0.4,
+    restOffsetX: 0.02,
+    restOffsetY: 0.02,
+    mcpOffsetX: 0.34,
     mcpOffsetY: 1.48,
-    naturalBend: -0.01,
-    baseHalf: 0.298,
-    pipHalf: 0.226,
-    tipHalf: 0.184
+    naturalBend: -0.008,
+    baseHalf: 0.278,
+    pipHalf: 0.212,
+    tipHalf: 0.17
   },
   {
     id: 'r-middle',
     side: 'right',
     slot: 'middle',
     homeCode: 'KeyK',
-    restOffsetX: 0.02,
-    restOffsetY: -0.34,
-    mcpOffsetX: 0.12,
+    restOffsetX: 0.0,
+    restOffsetY: -0.06,
+    mcpOffsetX: 0.1,
     mcpOffsetY: 1.38,
-    naturalBend: 0.003,
-    baseHalf: 0.305,
-    pipHalf: 0.232,
-    tipHalf: 0.188
+    naturalBend: 0.002,
+    baseHalf: 0.285,
+    pipHalf: 0.218,
+    tipHalf: 0.175
   },
   {
     id: 'r-ring',
     side: 'right',
     slot: 'ring',
     homeCode: 'KeyL',
-    restOffsetX: -0.02,
-    restOffsetY: -0.14,
-    mcpOffsetX: -0.16,
+    restOffsetX: 0.0,
+    restOffsetY: -0.02,
+    mcpOffsetX: -0.12,
     mcpOffsetY: 1.44,
-    naturalBend: 0.008,
-    baseHalf: 0.295,
-    pipHalf: 0.222,
-    tipHalf: 0.18
+    naturalBend: 0.007,
+    baseHalf: 0.275,
+    pipHalf: 0.21,
+    tipHalf: 0.168
   },
   {
     id: 'r-pinky',
     side: 'right',
     slot: 'pinky',
     homeCode: 'Semicolon',
-    restOffsetX: -0.06,
-    restOffsetY: 0.26,
-    mcpOffsetX: -0.46,
-    mcpOffsetY: 1.58,
-    naturalBend: 0.014,
-    baseHalf: 0.275,
-    pipHalf: 0.205,
-    tipHalf: 0.165
+    restOffsetX: -0.02,
+    restOffsetY: 0.08,
+    mcpOffsetX: -0.34,
+    mcpOffsetY: 1.56,
+    naturalBend: 0.012,
+    baseHalf: 0.255,
+    pipHalf: 0.195,
+    tipHalf: 0.155
   },
   {
     id: 'r-thumb',
     side: 'right',
     slot: 'thumb',
     homeCode: 'KeyJ',
-    restOffsetX: -0.98,
-    restOffsetY: -0.36,
-    mcpOffsetX: -0.26,
-    mcpOffsetY: 2.42,
-    naturalBend: 0.022,
-    baseHalf: 0.285,
-    pipHalf: 0.232,
-    tipHalf: 0.192
+    restOffsetX: -0.85,
+    restOffsetY: 0.04,
+    mcpOffsetX: -0.24,
+    mcpOffsetY: 2.38,
+    naturalBend: 0.018,
+    baseHalf: 0.265,
+    pipHalf: 0.218,
+    tipHalf: 0.178
   }
 ]
 
@@ -373,7 +373,7 @@ function keyTargetPoint(
     const home = geometry.keys[finger.homeCode]
     return {
       x: home.x + finger.restOffsetX * unit,
-      y: key.y - 0.12 * rowStep
+      y: key.y + 0.02 * rowStep
     }
   }
   if (code === 'ShiftLeft' || code === 'Tab' || code === 'CapsLock') {
@@ -427,22 +427,27 @@ function buildFingerGeometry(
   base: Point,
   tip: Point,
   unit: number,
+  rowStep: number,
   press: number,
   active: number
 ): FingerGeometry {
   const mirror = cfg.side === 'left' ? 1 : -1
-  const { u, len } = unitVec(base, tip)
+  // Constrain phalanx scale to keycap aspect so fingertips always seat cleanly inside buttons
+  const fingerScale = Math.min(unit, rowStep * 1.12)
+  const pressPad = 1 + press * 0.045
+  const baseHalf = cfg.baseHalf * fingerScale
+  const pipHalf = cfg.pipHalf * fingerScale
+  const tipHalf = cfg.tipHalf * fingerScale * pressPad
+
+  const isThumb = cfg.slot === 'thumb'
+
+  // Seat the fingertip pad center squarely on the target key so the rounded apex stays inside the button
+  const rawDir = unitVec(base, tip)
+  const seatedTip = sub(tip, scale(rawDir.u, tipHalf * (isThumb ? 0.18 : 0.24)))
+  const { u, len } = unitVec(base, seatedTip)
   const rightN: Point = { x: -u.y, y: u.x }
   const innerN = scale(rightN, mirror)
   const outerN = scale(rightN, -mirror)
-
-  // Slight organic spread on keycap depression without puffing the middle of the finger
-  const pressPad = 1 + press * 0.045
-  const baseHalf = cfg.baseHalf * unit
-  const pipHalf = cfg.pipHalf * unit
-  const tipHalf = cfg.tipHalf * unit * pressPad
-
-  const isThumb = cfg.slot === 'thumb'
 
   // Slender, clean tapered human phalanx profile (no bulky mid-finger swell)
   const stations: Array<{ t: number; hw: number; bend: number }> = isThumb
@@ -469,13 +474,13 @@ function buildFingerGeometry(
     innerChain.push(add(spine, scale(innerN, st.hw)))
   }
 
-  const apex = add(tip, scale(u, tipHalf * (isThumb ? 0.5 : 0.46)))
+  const apex = add(seatedTip, scale(u, tipHalf * (isThumb ? 0.46 : 0.42)))
 
   return {
     id: cfg.id,
     slot: cfg.slot,
     base,
-    tip,
+    tip: seatedTip,
     u,
     outerN,
     innerN,
@@ -634,7 +639,7 @@ function buildHandRenderData(
       y: home.y + cfg.mcpOffsetY * rowStep + palm.dy + reachDy * (isThumb ? 0.1 : 0.14)
     }
 
-    bySlot[cfg.slot] = buildFingerGeometry(cfg, base, tip, unit, fState.press, fState.active)
+    bySlot[cfg.slot] = buildFingerGeometry(cfg, base, tip, unit, rowStep, fState.press, fState.active)
   }
 
   const pinky = bySlot.pinky

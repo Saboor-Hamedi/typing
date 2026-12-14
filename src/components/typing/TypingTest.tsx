@@ -8,6 +8,7 @@ import {
   Flame,
   GraduationCap,
   Hand,
+  Lightbulb,
   Target,
   TextCursor,
   Volume1,
@@ -27,6 +28,7 @@ import {
   type LessonDefinition
 } from '../../lib/lessons'
 import { LEVEL_COUNT, getLevel, levelTier, type LevelDefinition } from '../../lib/levels'
+import { KEYBOARD_LIGHTING_MODES } from '../../lib/lighting'
 import { SOUND_PROFILES, playClick } from '../../lib/sound'
 import { cn } from '../../lib/utils'
 import type { SoundProfile } from '../../types'
@@ -279,10 +281,12 @@ export default function TypingTest({
   const inputRef = useRef<HTMLInputElement>(null)
   const volumeRef = useRef<HTMLDivElement>(null)
   const caretRef = useRef<HTMLDivElement>(null)
+  const lightingRef = useRef<HTMLDivElement>(null)
   const savedLevelResult = useRef<object | null>(null)
   const savedLessonResult = useRef<object | null>(null)
   const [volumeOpen, setVolumeOpen] = useState(false)
   const [caretOpen, setCaretOpen] = useState(false)
+  const [lightingOpen, setLightingOpen] = useState(false)
   const [showHands, setShowHands] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('tz.workstationHands')
@@ -319,6 +323,7 @@ export default function TypingTest({
     if (zen) {
       setVolumeOpen(false)
       setCaretOpen(false)
+      setLightingOpen(false)
     }
   }, [zen])
 
@@ -385,15 +390,19 @@ export default function TypingTest({
   }, [engine.result, engine.status, lesson])
 
   useEffect(() => {
-    if (!volumeOpen && !caretOpen) return
+    if (!volumeOpen && !caretOpen && !lightingOpen) return
     const onPointerDown = (event: PointerEvent) => {
       if (volumeOpen && !volumeRef.current?.contains(event.target as Node)) setVolumeOpen(false)
       if (caretOpen && !caretRef.current?.contains(event.target as Node)) setCaretOpen(false)
+      if (lightingOpen && !lightingRef.current?.contains(event.target as Node)) {
+        setLightingOpen(false)
+      }
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setVolumeOpen(false)
         setCaretOpen(false)
+        setLightingOpen(false)
       }
     }
     document.addEventListener('pointerdown', onPointerDown)
@@ -402,7 +411,7 @@ export default function TypingTest({
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [volumeOpen, caretOpen])
+  }, [volumeOpen, caretOpen, lightingOpen])
 
   const previewVolume = (value: number, profile: SoundProfile = settings.soundProfile) => {
     if (settings.sound) playClick('key', value, profile)
@@ -643,6 +652,8 @@ export default function TypingTest({
               onRestart={restart}
               onFocusScreen={focusTyping}
               showKeyboard={settings.showKeyboard || Boolean(lesson)}
+              lighting={settings.keyboardLighting}
+              blindMode={settings.blindMode}
               screenContent={
                 <div
                   className="typing-canvas cursor-text"
@@ -671,6 +682,8 @@ export default function TypingTest({
                 <div className={cn('typing-keyboard', showHands && 'pb-5 sm:pb-6')}>
                   <VirtualKeyboard
                     variant="workstation"
+                    lighting={settings.keyboardLighting}
+                    blindMode={settings.blindMode}
                     expectedChar={engine.expectedChar ?? undefined}
                     lastCode={engine.lastCode}
                     lastCorrect={engine.lastCorrect}
@@ -736,6 +749,7 @@ export default function TypingTest({
                     aria-expanded={caretOpen}
                     onClick={() => {
                       setVolumeOpen(false)
+                      setLightingOpen(false)
                       setCaretOpen((open) => !open)
                     }}
                   >
@@ -812,6 +826,7 @@ export default function TypingTest({
                     aria-expanded={volumeOpen}
                     onClick={() => {
                       setCaretOpen(false)
+                      setLightingOpen(false)
                       const nextOpen = !volumeOpen
                       setVolumeOpen(nextOpen)
                       if (nextOpen) {
@@ -919,6 +934,86 @@ export default function TypingTest({
                     </div>
                   )}
                 </div>
+
+                <div ref={lightingRef} className="relative">
+                  <button
+                    className={cn(
+                      'icon-btn',
+                      (lightingOpen || settings.keyboardLighting !== 'off') &&
+                        'border-accent/40 bg-accent-soft text-accent'
+                    )}
+                    title={`Keyboard lighting · ${
+                      KEYBOARD_LIGHTING_MODES.find((m) => m.id === settings.keyboardLighting)
+                        ?.label ?? 'Theme Glow'
+                    }`}
+                    aria-label="Keyboard lighting"
+                    aria-expanded={lightingOpen}
+                    onClick={() => {
+                      setCaretOpen(false)
+                      setVolumeOpen(false)
+                      setLightingOpen((open) => !open)
+                    }}
+                  >
+                    <Lightbulb size={15} />
+                  </button>
+
+                  {lightingOpen && (
+                    <div
+                      role="dialog"
+                      aria-label="Keyboard lighting"
+                      className="pop-in absolute bottom-full right-0 z-30 mb-2 w-64 rounded-2xl border border-line/80 bg-surface/95 p-3 shadow-2xl shadow-black/50 backdrop-blur-xl"
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-faint">
+                        <span>TZ-65 lighting</span>
+                        <span className="text-accent">
+                          {
+                            KEYBOARD_LIGHTING_MODES.find((m) => m.id === settings.keyboardLighting)
+                              ?.label
+                          }
+                        </span>
+                      </div>
+
+                      <div className="mt-2.5 flex flex-col gap-1.5">
+                        {KEYBOARD_LIGHTING_MODES.map((preset) => {
+                          const active = settings.keyboardLighting === preset.id
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => {
+                                update({ keyboardLighting: preset.id })
+                                focusTyping()
+                              }}
+                              className={cn(
+                                'flex items-center justify-between rounded-xl border px-2.5 py-2 text-left transition-all',
+                                active
+                                  ? 'border-accent/60 bg-accent-soft text-accent'
+                                  : 'border-line/50 bg-elevated/30 text-sub hover:border-line hover:text-text'
+                              )}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-[11px] font-semibold leading-tight">
+                                  {preset.label}
+                                </div>
+                                <div className="mt-0.5 text-[9.5px] text-faint">{preset.hint}</div>
+                              </div>
+                              <div className="ml-2 flex shrink-0 items-center gap-1">
+                                {preset.swatches.map((color, idx) => (
+                                  <span
+                                    key={idx}
+                                    className="h-3 w-3 rounded-full ring-1 ring-black/25"
+                                    style={{ background: color }}
+                                  />
+                                ))}
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <button
                   className={cn(
                     'icon-btn',

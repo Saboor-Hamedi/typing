@@ -3,6 +3,7 @@ import { BookOpen, Check, Database, RefreshCw, SlidersHorizontal, Trash2, Volume
 import appPackage from '../../../package.json'
 import { useSettings } from '../../context/SettingsContext'
 import { CARET_STYLES } from '../../lib/carets'
+import { KEYBOARD_LIGHTING_MODES } from '../../lib/lighting'
 import { THEMES } from '../../lib/themes'
 import {
   clearHistory,
@@ -259,6 +260,51 @@ export default function SettingsView() {
                   </button>
                 )
               })}
+            </div>
+
+            <div className="mt-1 rounded-xl bg-elevated/25 px-4 py-3">
+              <div className="mb-2.5 flex items-center justify-between">
+                <span className="text-xs font-medium text-text">TZ-65 keyboard lighting</span>
+                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
+                  {KEYBOARD_LIGHTING_MODES.find((m) => m.id === settings.keyboardLighting)?.label ??
+                    'Theme Glow'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {KEYBOARD_LIGHTING_MODES.map((preset) => {
+                  const active = settings.keyboardLighting === preset.id
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => update({ keyboardLighting: preset.id })}
+                      className={cn(
+                        'rounded-xl border px-2.5 py-2 text-left transition-all',
+                        active
+                          ? 'border-accent/60 bg-accent-soft text-accent'
+                          : 'border-line/50 bg-bg/35 text-sub hover:border-line hover:text-text'
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1">
+                          {preset.swatches.map((color, idx) => (
+                            <span
+                              key={idx}
+                              className="h-3 w-3 rounded-full ring-1 ring-black/25"
+                              style={{ background: color }}
+                            />
+                          ))}
+                        </div>
+                        {active && <Check size={12} className="text-accent" />}
+                      </div>
+                      <div className="mt-1.5 text-[11px] font-semibold text-text">
+                        {preset.label}
+                      </div>
+                      <div className="mt-0.5 text-[9px] text-faint">{preset.hint}</div>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           </Section>
 
