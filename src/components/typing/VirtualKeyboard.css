@@ -227,8 +227,8 @@
 /* Exact 5px frame comes from .pc-keyboard-chassis; plate sits flush inside */
 .vk-stage-workstation .vk-board {
   max-width: 100%;
-  gap: 5px;
-  padding: 5px 5px 8px 5px;
+  gap: 4px;
+  padding: 4px 4px 6px 4px;
   border-radius: 6px;
   background: var(--pc-plate);
   border: 1px solid rgba(var(--pc-crt-phosphor-rgb), 0.18);
@@ -237,7 +237,7 @@
 }
 
 .vk-stage-workstation .vk-row {
-  gap: 5px;
+  gap: 4px;
 }
 
 .vk-stage-workstation[data-lighting]:not([data-lighting='off']) .vk-board {
@@ -251,10 +251,10 @@
     var(--pc-plate);
 }
 
-/* Classic sculpted popped-up 3D mechanical keycaps matching CRT glass */
+/* Compact sculpted 3D mechanical keycaps sized smaller than the monitor */
 .vk-stage-workstation .vk-key {
-  height: clamp(36px, min(4.3vw, 5.75vh), 52px);
-  border-radius: 5.5px 5.5px 6px 6px;
+  height: clamp(28px, min(3.7vw, 4.3vh), 38px);
+  border-radius: 5px 5px 5.5px 5.5px;
   background:
     radial-gradient(
       ellipse 78% 58% at 50% 36%,
@@ -264,12 +264,12 @@
     linear-gradient(180deg, var(--pc-key-top) 0%, var(--pc-key-bot) 100%);
   border-color: var(--pc-key-border);
   color: var(--pc-key-ink);
-  font-size: clamp(9.5px, 1.05vw, 13px);
+  font-size: clamp(8.5px, 0.95vw, 11.5px);
   font-weight: 600;
   text-shadow: 0 0 6px rgba(var(--pc-crt-phosphor-rgb), 0.3);
   box-shadow:
-    0 5px 0 var(--pc-key-skirt),
-    0 6px 9px -2px rgba(0, 0, 0, 0.62),
+    0 4px 0 var(--pc-key-skirt),
+    0 5px 8px -2px rgba(0, 0, 0, 0.6),
     inset 0 1.5px 0 rgba(var(--pc-crt-phosphor-rgb), 0.24),
     inset 0 -2px 3px rgba(0, 0, 0, 0.48);
   cursor: pointer;
@@ -678,38 +678,52 @@
     inset 0 -1px 3px rgba(186, 230, 253, 0.22);
 }
 
-/* ── Responsive & Accessibility (Proportional width + height preserves hand anatomy!) ── */
+/* ── Responsive & Accessibility (Matches compact keyboard width -> square keys & crisp hands!) ── */
 
 @media (max-height: 860px) {
   .vk-stage-workstation .vk-key {
-    height: clamp(32px, min(4.1vw, 5.1vh), 44px);
-    font-size: clamp(9px, 0.95vw, 12px);
+    height: clamp(26px, min(3.5vw, 3.85vh), 34px);
+    font-size: clamp(8px, 0.88vw, 10.5px);
   }
 }
 
 @media (max-height: 740px) {
   .vk-stage-workstation .vk-key {
-    height: clamp(29px, min(3.9vw, 4.6vh), 38px);
-    font-size: clamp(8.5px, 0.9vw, 11px);
-  }
-  .vk-sublabel {
-    font-size: 6.5px;
-    top: 2px;
-    left: 3.5px;
-  }
-}
-
-@media (max-height: 620px) {
-  .vk-stage-workstation .vk-key {
-    height: clamp(25px, min(3.6vw, 4.1vh), 32px);
-    font-size: 8.5px;
-    box-shadow: 0 3px 0 var(--pc-key-skirt);
+    height: clamp(23px, min(3.2vw, 3.35vh), 29px);
+    font-size: clamp(7.5px, 0.84vw, 9.5px);
+    box-shadow:
+      0 3px 0 var(--pc-key-skirt),
+      0 4px 6px -2px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
   .vk-sublabel {
     display: none;
   }
   .vk-stage-workstation .vk-key.vk-has-sub .vk-label {
     transform: none;
+  }
+}
+
+@media (max-height: 620px) {
+  .vk-stage-workstation .vk-board {
+    gap: 3px;
+    padding: 3px 3px 5px 3px;
+  }
+  .vk-stage-workstation .vk-row {
+    gap: 3px;
+  }
+  .vk-stage-workstation .vk-key {
+    height: clamp(19px, min(2.8vw, 2.85vh), 24px);
+    font-size: 7.5px;
+    box-shadow: 0 2.5px 0 var(--pc-key-skirt);
+  }
+}
+
+@media (max-height: 520px) {
+  .vk-stage-workstation .vk-key {
+    height: 17px;
+    font-size: 7px;
+    box-shadow: 0 2px 0 var(--pc-key-skirt);
   }
 }
 

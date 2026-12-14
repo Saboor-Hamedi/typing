@@ -465,7 +465,7 @@ export default function TypingTest({
     <div
       className={`typing-test-layout relative mx-auto flex h-full min-h-0 w-full flex-col ${
         zen || finished ? 'justify-center' : 'justify-between'
-      } ${zen ? 'max-w-[960px]' : 'max-w-[920px]'}`}
+      } max-w-[960px]`}
     >
       <input
         ref={inputRef}
@@ -668,7 +668,7 @@ export default function TypingTest({
                 </div>
               }
               keyboardSlot={
-                <div className={cn('typing-keyboard', showHands && 'pb-2')}>
+                <div className="typing-keyboard">
                   <VirtualKeyboard
                     variant="workstation"
                     keyboardStyle={settings.keyboardStyle}

@@ -1159,9 +1159,9 @@ export default function KeyboardHandsOverlay({
 
   if (!validGeometry || !animRef.current) return null
 
-  const extension = Math.round(rowStep * 0.82)
+  const extension = Math.round(rowStep * 0.54)
   const totalHeight = geometry.height + extension
-  const wristBottom = totalHeight + Math.round(unit * 0.06)
+  const wristBottom = totalHeight + Math.round(unit * 0.05)
 
   const leftHand = buildHandRenderData(
     'left',
@@ -1182,11 +1182,11 @@ export default function KeyboardHandsOverlay({
   const hands = [leftHand, rightHand].filter((h): h is HandRenderData => h !== null)
   const pressedKey = pressedCode ? geometry.keys[pressedCode] : undefined
 
-  const fadeStartRatio = clamp((geometry.height - rowStep * 0.14) / totalHeight, 0.56, 0.84)
+  const fadeStartRatio = clamp((geometry.height - rowStep * 0.16) / totalHeight, 0.58, 0.86)
   const fadeEndRatio = clamp(
-    (geometry.height + rowStep * 0.64) / totalHeight,
-    fadeStartRatio + 0.08,
-    0.95
+    (geometry.height + rowStep * 0.44) / totalHeight,
+    fadeStartRatio + 0.07,
+    0.96
   )
   const strokeScale = clamp(unit / 36, 0.72, 1.25)
 
