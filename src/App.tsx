@@ -167,8 +167,17 @@ export default function App() {
           ? `weak-${weakDrillKeys.join('')}`
           : 'free'
 
+  const toggleZen = () => {
+    if (!zen && view !== 'type' && view !== 'games') {
+      setActiveLevel(null)
+      setActiveLesson(null)
+      setView('type')
+    }
+    setZen((current) => !current)
+  }
+
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-bg text-text">
+    <div className="island-shell-bg relative flex h-screen w-screen flex-col overflow-hidden text-text">
       <div className="ambient">
         <div className="ambient-grid" />
       </div>
@@ -177,13 +186,11 @@ export default function App() {
 
       <ShortcutsSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col-reverse sm:flex-row">
-        {!zenActive && <Sidebar view={view} onChange={navigate} />}
-
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         <main
-          className={`relative min-w-0 flex-1 ${
-            view === 'type' || view === 'games' ? 'overflow-hidden' : 'overflow-y-auto'
-          }`}
+          className={`relative min-h-0 min-w-0 flex-1 ${
+            zenActive ? 'm-0 rounded-none' : 'island-stage mx-2.5 mt-2 rounded-2xl'
+          } ${view === 'type' || view === 'games' ? 'overflow-hidden' : 'overflow-y-auto'}`}
         >
           <ErrorBoundary
             key={view}
@@ -196,10 +203,10 @@ export default function App() {
                 zenActive && view === 'type'
                   ? 'justify-center px-4 py-4 sm:px-8'
                   : view === 'games'
-                    ? 'p-2.5 sm:p-4'
+                    ? 'p-2.5 sm:p-3.5'
                     : view === 'type'
-                      ? 'px-3 py-1.5 sm:px-5 sm:py-2 lg:px-8 lg:py-2'
-                      : 'px-3.5 py-5 sm:px-6 sm:py-7 lg:px-10 lg:py-8'
+                      ? 'px-3 py-1.5 sm:px-5 sm:py-2 lg:px-7 lg:py-2'
+                      : 'px-4 py-5 sm:px-6 sm:py-6 lg:px-9 lg:py-7'
               }`}
             >
               {view === 'type' && (
@@ -245,6 +252,15 @@ export default function App() {
             </div>
           </ErrorBoundary>
         </main>
+
+        {!zenActive && (
+          <Sidebar
+            view={view}
+            onChange={navigate}
+            onToggleZen={toggleZen}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
+          />
+        )}
       </div>
     </div>
   )

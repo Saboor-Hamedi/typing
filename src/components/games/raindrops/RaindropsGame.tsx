@@ -216,31 +216,30 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
       ctx.fillRect(0, 0, width, height)
     }
 
-    // Wind-slanted ambient rain streaks
-    ctx.strokeStyle = palette.line
+    // Wind-slanted ambient rain streaks (crisp cool silver-blue rain)
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.32)'
     ctx.lineWidth = 1
-    ctx.globalAlpha = 0.42
+    ctx.beginPath()
     for (const streak of AMBIENT_DROPS) {
       const sx = (streak.x / 100) * width
       const sy = ((streak.y / 100) * waterY + t * streak.speed) % Math.max(80, waterY)
-      ctx.beginPath()
       ctx.moveTo(sx, sy)
-      ctx.lineTo(sx - 3.5, sy + streak.len)
-      ctx.stroke()
+      ctx.lineTo(sx - 4, sy + streak.len)
     }
-    ctx.globalAlpha = 1
+    ctx.stroke()
 
-    // Rolling storm cloud canopy at top
+    // Realistic moody storm cloud canopy at top (layered dark indigo-slate clouds)
     ctx.save()
     for (const c of CLOUD_PUFFS) {
       const cx = c.xRatio * width + Math.sin(t * 0.35 + c.r) * 14
-      const cy = 10 + c.yOffset
-      const grad = ctx.createRadialGradient(cx, cy - 8, 6, cx, cy, c.r)
-      grad.addColorStop(0, palette.elevated)
-      grad.addColorStop(1, `${palette.surface}00`)
-      ctx.fillStyle = grad
+      const cy = 6 + c.yOffset
+      ctx.fillStyle = 'rgba(12, 21, 38, 0.65)'
       ctx.beginPath()
-      ctx.arc(cx, cy, c.r, 0, Math.PI * 2)
+      ctx.ellipse(cx, cy, c.r * 1.35, c.r * 0.68, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = 'rgba(30, 48, 76, 0.45)'
+      ctx.beginPath()
+      ctx.ellipse(cx - c.r * 0.12, cy - 5, c.r * 0.85, c.r * 0.42, 0, 0, Math.PI * 2)
       ctx.fill()
     }
     ctx.restore()
@@ -249,7 +248,7 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
     const maxFloodY = getWaterY(height, 1)
     ctx.save()
     ctx.setLineDash([5, 6])
-    ctx.strokeStyle = `${palette.error}45`
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.42)'
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(12, maxFloodY)
@@ -257,168 +256,212 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
     ctx.stroke()
     ctx.setLineDash([])
     ctx.font = '600 9px "JetBrains Mono Variable", monospace'
-    ctx.fillStyle = `${palette.error}80`
+    ctx.fillStyle = 'rgba(252, 165, 165, 0.78)'
     ctx.textAlign = 'right'
     ctx.fillText('FLOOD LINE', width - 14, maxFloodY - 6)
     ctx.restore()
 
-    // Rising reflective water basin with dual-wave surface
+    // Rising realistic sapphire-teal water basin with dual-wave surface & light caustics
     ctx.save()
     ctx.beginPath()
     ctx.moveTo(0, height)
     for (let x = 0; x <= width; x += 14) {
-      const wy =
-        waterY + Math.sin(x * 0.025 + t * 3.2) * 3 + Math.cos(x * 0.055 - t * 2.1) * 1.4
+      const wy = waterY + Math.sin(x * 0.025 + t * 3.2) * 3 + Math.cos(x * 0.055 - t * 2.1) * 1.4
       ctx.lineTo(x, wy)
     }
     ctx.lineTo(width, height)
     ctx.closePath()
     const poolGrad = ctx.createLinearGradient(0, waterY, 0, height)
-    poolGrad.addColorStop(0, `${palette.accent}36`)
-    poolGrad.addColorStop(0.45, `${palette.accent}18`)
-    poolGrad.addColorStop(1, `${palette.bg}e8`)
+    poolGrad.addColorStop(0, 'rgba(14, 116, 144, 0.72)')
+    poolGrad.addColorStop(0.35, 'rgba(12, 74, 110, 0.82)')
+    poolGrad.addColorStop(1, 'rgba(4, 14, 28, 0.96)')
     ctx.fillStyle = poolGrad
     ctx.fill()
 
-    // Surface specular crest
-    ctx.strokeStyle = palette.accent
-    ctx.globalAlpha = 0.65
-    ctx.lineWidth = 1.75
+    // Subtle shimmering surface light bands below crest
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    for (let x = 0; x <= width; x += 16) {
+      const wy = waterY + 9 + Math.sin(x * 0.03 - t * 2.4) * 2
+      if (x === 0) ctx.moveTo(x, wy)
+      else ctx.lineTo(x, wy)
+    }
+    ctx.stroke()
+
+    // Crisp specular water crest
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.82)'
+    ctx.lineWidth = 1.8
     ctx.beginPath()
     for (let x = 0; x <= width; x += 14) {
-      const wy =
-        waterY + Math.sin(x * 0.025 + t * 3.2) * 3 + Math.cos(x * 0.055 - t * 2.1) * 1.4
+      const wy = waterY + Math.sin(x * 0.025 + t * 3.2) * 3 + Math.cos(x * 0.055 - t * 2.1) * 1.4
       if (x === 0) ctx.moveTo(x, wy)
       else ctx.lineTo(x, wy)
     }
     ctx.stroke()
     ctx.restore()
 
-    // Expanding surface ripples
+    // Expanding surface water ripples (double concentric rings)
     for (const r of ripplesRef.current) {
-      ctx.strokeStyle = r.danger ? palette.error : palette.accent
-      ctx.globalAlpha = Math.max(0, r.life)
-      ctx.lineWidth = r.danger ? 2.2 : 1.6
+      const alpha = Math.max(0, r.life)
+      ctx.strokeStyle = r.danger ? `rgba(248, 113, 113, ${alpha})` : `rgba(186, 230, 253, ${alpha})`
+      ctx.lineWidth = r.danger ? 2 : 1.5
       ctx.beginPath()
-      ctx.ellipse(r.x, r.y, r.radius, r.radius * 0.28, 0, 0, Math.PI * 2)
+      ctx.ellipse(r.x, r.y, r.radius, r.radius * 0.26, 0, 0, Math.PI * 2)
       ctx.stroke()
+      if (r.radius > 10) {
+        ctx.strokeStyle = r.danger
+          ? `rgba(248, 113, 113, ${alpha * 0.45})`
+          : `rgba(125, 211, 252, ${alpha * 0.45})`
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.ellipse(r.x, r.y, r.radius * 0.62, r.radius * 0.16, 0, 0, Math.PI * 2)
+        ctx.stroke()
+      }
     }
-    ctx.globalAlpha = 1
 
-    // Active volumetric raindrops
-    ctx.font = '600 14px "JetBrains Mono Variable", monospace'
+    // Active photorealistic refractive glass raindrops
     ctx.textBaseline = 'middle'
     ctx.textAlign = 'left'
 
     for (const drop of dropsRef.current) {
-      const x = drop.xRatio * width + Math.sin(t * 1.8 + drop.swayOffset) * 4
+      const x = drop.xRatio * width + Math.sin(t * 1.8 + drop.swayOffset) * 3.5
       const y = drop.y
       const isLocked = drop.id === lockedRef.current
       const isDanger = y > waterY - 88
-      const sunColor = '#f59e0b'
+      const sunColor = '#fbbf24'
 
-      // Vertical falling wake trail
-      const wakeGrad = ctx.createLinearGradient(x, y - 56, x, y - 20)
-      wakeGrad.addColorStop(0, `${drop.isSunbeam ? sunColor : palette.accent}00`)
+      // Delicate vertical falling moisture wake
+      const wakeGrad = ctx.createLinearGradient(x, y - 62, x, y - 24)
+      wakeGrad.addColorStop(0, 'rgba(186, 230, 253, 0)')
       wakeGrad.addColorStop(
         1,
-        drop.isSunbeam ? `${sunColor}66` : isDanger ? `${palette.error}44` : `${palette.accent}44`
+        drop.isSunbeam
+          ? 'rgba(251, 191, 36, 0.55)'
+          : isDanger
+            ? 'rgba(248, 113, 113, 0.48)'
+            : 'rgba(186, 230, 253, 0.45)'
       )
       ctx.strokeStyle = wakeGrad
-      ctx.lineWidth = drop.isSunbeam ? 2.5 : 2
+      ctx.lineWidth = drop.isSunbeam ? 2.2 : 1.6
       ctx.beginPath()
-      ctx.moveTo(x, y - 54)
-      ctx.lineTo(x, y - 22)
+      ctx.moveTo(x, y - 62)
+      ctx.lineTo(x, y - 26)
       ctx.stroke()
 
-      // Volumetric glass teardrop silhouette
-      const radius = 21
+      // Optical 3D teardrop silhouette (unobstructed — word plaque sits cleanly below)
+      const radius = 20
       ctx.save()
-      if (drop.isSunbeam) {
-        const halo = ctx.createRadialGradient(x, y, 4, x, y, radius * 1.85)
-        halo.addColorStop(0, 'rgba(251, 191, 36, 0.35)')
-        halo.addColorStop(1, 'rgba(251, 191, 36, 0)')
+      if (drop.isSunbeam || isLocked) {
+        const halo = ctx.createRadialGradient(x, y, 4, x, y, radius * 1.9)
+        halo.addColorStop(
+          0,
+          drop.isSunbeam ? 'rgba(251, 191, 36, 0.38)' : 'rgba(56, 189, 248, 0.28)'
+        )
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)')
         ctx.fillStyle = halo
         ctx.beginPath()
-        ctx.arc(x, y, radius * 1.85, 0, Math.PI * 2)
+        ctx.arc(x, y, radius * 1.9, 0, Math.PI * 2)
         ctx.fill()
       }
 
       ctx.beginPath()
-      ctx.moveTo(x, y - radius * 1.55)
-      ctx.bezierCurveTo(x + radius * 1.05, y - radius * 0.25, x + radius, y + radius, x, y + radius)
+      ctx.moveTo(x, y - radius * 1.52)
       ctx.bezierCurveTo(
-        x - radius,
+        x + radius * 1.02,
+        y - radius * 0.22,
+        x + radius * 0.96,
         y + radius,
-        x - radius * 1.05,
-        y - radius * 0.25,
         x,
-        y - radius * 1.55
+        y + radius
+      )
+      ctx.bezierCurveTo(
+        x - radius * 0.96,
+        y + radius,
+        x - radius * 1.02,
+        y - radius * 0.22,
+        x,
+        y - radius * 1.52
       )
       ctx.closePath()
 
-      const dropGrad = ctx.createRadialGradient(x - 6, y - 4, 2, x, y + 4, radius * 1.35)
+      // Translucent refractive water body gradient
+      const dropGrad = ctx.createRadialGradient(x - 6, y - 5, 2, x + 2, y + 6, radius * 1.42)
       if (drop.isSunbeam) {
-        dropGrad.addColorStop(0, 'rgba(251, 191, 36, 0.72)')
-        dropGrad.addColorStop(1, `${palette.surface}ee`)
-      } else if (isLocked) {
-        dropGrad.addColorStop(0, `${palette.accent}66`)
-        dropGrad.addColorStop(1, `${palette.surface}ee`)
+        dropGrad.addColorStop(0, 'rgba(254, 249, 195, 0.88)')
+        dropGrad.addColorStop(0.45, 'rgba(251, 191, 36, 0.62)')
+        dropGrad.addColorStop(1, 'rgba(180, 83, 9, 0.78)')
       } else if (isDanger) {
-        dropGrad.addColorStop(0, `${palette.error}44`)
-        dropGrad.addColorStop(1, `${palette.surface}ee`)
+        dropGrad.addColorStop(0, 'rgba(254, 202, 202, 0.78)')
+        dropGrad.addColorStop(0.48, 'rgba(239, 68, 68, 0.52)')
+        dropGrad.addColorStop(1, 'rgba(127, 29, 29, 0.76)')
       } else {
-        dropGrad.addColorStop(0, `${palette.accent}2c`)
-        dropGrad.addColorStop(1, `${palette.surface}ea`)
+        dropGrad.addColorStop(0, 'rgba(224, 242, 254, 0.72)')
+        dropGrad.addColorStop(0.42, 'rgba(56, 189, 248, 0.38)')
+        dropGrad.addColorStop(0.82, 'rgba(14, 116, 144, 0.56)')
+        dropGrad.addColorStop(1, 'rgba(7, 50, 84, 0.78)')
       }
       ctx.fillStyle = dropGrad
       ctx.fill()
 
-      ctx.lineWidth = isLocked || drop.isSunbeam ? 2 : 1.25
+      // Glass edge rim
+      ctx.lineWidth = isLocked || drop.isSunbeam ? 1.8 : 1.15
       ctx.strokeStyle = drop.isSunbeam
-        ? sunColor
+        ? 'rgba(253, 224, 71, 0.92)'
         : isLocked
-          ? palette.accent
+          ? '#7dd3fc'
           : isDanger
-            ? palette.error
-            : palette.line
+            ? 'rgba(252, 165, 165, 0.85)'
+            : 'rgba(186, 230, 253, 0.65)'
       ctx.stroke()
 
-      // Curved glass specular highlight & bottom refraction caustic
-      ctx.fillStyle = '#ffffff4d'
+      // Primary curved upper-left optical specular glint + pinpoint dot
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)'
       ctx.beginPath()
-      ctx.ellipse(x - 7, y - 5, 3, 6.5, -0.35, 0, Math.PI * 2)
+      ctx.ellipse(x - 6.5, y - 4, 2.6, 6.2, -0.32, 0, Math.PI * 2)
       ctx.fill()
-      ctx.strokeStyle = drop.isSunbeam ? 'rgba(253, 224, 71, 0.55)' : 'rgba(186, 230, 253, 0.45)'
-      ctx.lineWidth = 1.4
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
       ctx.beginPath()
-      ctx.arc(x, y + 3, radius * 0.72, 0.35, Math.PI - 0.35)
+      ctx.arc(x - 3.2, y - 12.5, 1.4, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Bottom internal refracted caustic crescent (key realism cue)
+      ctx.strokeStyle = drop.isSunbeam
+        ? 'rgba(254, 240, 138, 0.82)'
+        : isDanger
+          ? 'rgba(254, 202, 202, 0.7)'
+          : 'rgba(224, 242, 254, 0.78)'
+      ctx.lineWidth = 2.1
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(x + 1, y + 3, radius * 0.68, 0.42, Math.PI - 0.52)
       ctx.stroke()
 
       if (drop.isSunbeam) {
-        ctx.font = '700 9px "JetBrains Mono Variable", monospace'
+        ctx.font = '700 8.5px "JetBrains Mono Variable", monospace'
         ctx.textAlign = 'center'
-        ctx.fillStyle = '#fbbf24'
-        ctx.fillText('SUN', x, y - radius * 1.65 - 6)
+        ctx.fillStyle = '#fde047'
+        ctx.fillText('SUN', x, y - radius * 1.65 - 5)
       }
       ctx.restore()
 
-      // High-contrast crisp word plaque centered on drop
-      ctx.font = '700 14px "JetBrains Mono Variable", monospace'
+      // Crisp frosted word plaque anchored cleanly below the droplet
+      const pillY = y + radius + 13
+      ctx.font = '700 13.5px "JetBrains Mono Variable", monospace'
       ctx.textAlign = 'left'
       const totalW = ctx.measureText(drop.text).width
-      const pillW = totalW + 22
-      ctx.fillStyle = 'rgba(7, 11, 20, 0.94)'
+      const pillW = totalW + 20
+      ctx.fillStyle = 'rgba(7, 13, 24, 0.88)'
       ctx.strokeStyle = drop.isSunbeam
         ? sunColor
         : isLocked
-          ? palette.accent
+          ? '#38bdf8'
           : isDanger
             ? palette.error
-            : 'rgba(148, 163, 184, 0.55)'
-      ctx.lineWidth = isLocked || drop.isSunbeam ? 2 : 1.2
+            : 'rgba(148, 163, 184, 0.42)'
+      ctx.lineWidth = isLocked || drop.isSunbeam ? 1.8 : 1.1
       ctx.beginPath()
-      ctx.roundRect(x - pillW / 2, y - 12.5, pillW, 25, 8)
+      ctx.roundRect(x - pillW / 2, pillY - 11.5, pillW, 23, 7)
       ctx.fill()
       ctx.stroke()
 
@@ -427,13 +470,13 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
       const restStr = drop.text.slice(drop.typed + 1)
       const startX = x - totalW / 2
 
-      ctx.fillStyle = drop.isSunbeam ? '#fbbf24' : palette.accent
-      ctx.fillText(typedStr, startX, y + 0.5)
+      ctx.fillStyle = drop.isSunbeam ? '#fde047' : '#38bdf8'
+      ctx.fillText(typedStr, startX, pillY + 0.5)
       const nextX = startX + ctx.measureText(typedStr).width
       ctx.fillStyle = isDanger ? '#fda4af' : '#ffffff'
-      ctx.fillText(nextChar, nextX, y + 0.5)
-      ctx.fillStyle = isLocked ? '#cbd5e1' : isDanger ? '#fca5a5' : '#94a3b8'
-      ctx.fillText(restStr, nextX + ctx.measureText(nextChar).width, y + 0.5)
+      ctx.fillText(nextChar, nextX, pillY + 0.5)
+      ctx.fillStyle = isLocked ? '#e2e8f0' : isDanger ? '#fca5a5' : '#94a3b8'
+      ctx.fillText(restStr, nextX + ctx.measureText(nextChar).width, pillY + 0.5)
     }
 
     // Splash & vapor particles
@@ -487,7 +530,10 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
 
       const metrics = actions.getMetrics()
       const maxLives = 4
-      const targetFlood = Math.min(1, Math.max(0, (maxLives - Math.min(maxLives, metrics.lives)) / maxLives))
+      const targetFlood = Math.min(
+        1,
+        Math.max(0, (maxLives - Math.min(maxLives, metrics.lives)) / maxLives)
+      )
       floodDisplayRef.current += (targetFlood - floodDisplayRef.current) * Math.min(1, dt * 4.5)
       sunburstRef.current = Math.max(0, sunburstRef.current - dt * 1.4)
 

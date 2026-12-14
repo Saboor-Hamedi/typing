@@ -295,6 +295,75 @@ body {
   border-radius: var(--radius);
   box-shadow: 0 10px 28px -14px var(--c-shadow);
 }
+
+/* ---------- Floating Island Shell ---------- */
+.island-shell-bg {
+  background:
+    radial-gradient(
+      70% 45% at 50% 100%,
+      color-mix(in srgb, var(--c-accent) 8%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      55% 40% at 12% 0%,
+      color-mix(in srgb, var(--c-accent) 5%, transparent) 0%,
+      transparent 70%
+    ),
+    var(--c-bg);
+}
+
+.island-bar {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c-elevated) 86%, transparent) 0%,
+    color-mix(in srgb, var(--c-surface) 92%, transparent) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--c-line) 82%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--c-text) 7%, transparent),
+    0 10px 28px -12px var(--c-shadow),
+    0 2px 6px -2px var(--c-shadow-soft);
+  backdrop-filter: blur(18px) saturate(125%);
+}
+
+.island-bar::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0 14% auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--c-accent) 42%, transparent) 50%,
+    transparent 100%
+  );
+}
+
+.island-stage {
+  background: linear-gradient(
+    168deg,
+    color-mix(in srgb, var(--c-surface) 76%, transparent) 0%,
+    color-mix(in srgb, var(--c-bg) 84%, transparent) 55%,
+    color-mix(in srgb, var(--c-accent) 4.5%, var(--c-surface)) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--c-line) 74%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--c-text) 5%, transparent),
+    0 14px 36px -18px var(--c-shadow);
+}
+
+.island-nav-active {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--c-accent) 22%, transparent) 0%,
+    color-mix(in srgb, var(--c-accent) 8%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 34%, transparent),
+    0 6px 18px -10px color-mix(in srgb, var(--c-accent) 55%, transparent);
+}
 .hairline {
   border-color: var(--c-line);
 }
@@ -937,6 +1006,17 @@ body {
 
 [data-tip][data-tip-align='right']:hover::after,
 [data-tip][data-tip-align='right']:focus-visible::after {
+  transform: translate(0, 0) scale(1);
+}
+
+[data-tip][data-tip-align='left']::after {
+  left: 0;
+  right: auto;
+  transform: translate(0, 4px) scale(0.96);
+}
+
+[data-tip][data-tip-align='left']:hover::after,
+[data-tip][data-tip-align='left']:focus-visible::after {
   transform: translate(0, 0) scale(1);
 }
 

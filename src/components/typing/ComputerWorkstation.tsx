@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { memo, useEffect, useState, type ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react'
 import type { TypingEngine } from '../../hooks/useTypingEngine'
 import {
@@ -84,6 +84,22 @@ const DOT_MATRIX_POINTS: Array<{ x: number; y: number }> = (() => {
 const DOT_MATRIX_WIDTH = DOT_WORD.length * (5 * 4.6) + (DOT_WORD.length - 1) * 7.5 + 2
 const DOT_MATRIX_HEIGHT = 7 * 4.6 + 2
 
+/** Memoized static dot-matrix SVG so 80+ circles never re-render on keystrokes. */
+const DotMatrixWordmark = memo(function DotMatrixWordmark() {
+  return (
+    <svg
+      viewBox={`0 0 ${DOT_MATRIX_WIDTH} ${DOT_MATRIX_HEIGHT}`}
+      className="pc-crt-wordmark"
+      role="img"
+      aria-label="TYPEZ"
+    >
+      {DOT_MATRIX_POINTS.map((pt, idx) => (
+        <circle key={idx} cx={pt.x} cy={pt.y} r="1.75" />
+      ))}
+    </svg>
+  )
+})
+
 /**
  * Coiled aviator cable routing from the left PC tower's bottom-front KB-LINK jack
  * cleanly down into the mechanical keyboard's upper-left rear port.
@@ -102,6 +118,53 @@ const CORD_COIL_CENTERS: Array<{ x: number; y: number; rot: number }> = [
   { x: 152, y: 21, rot: 28 },
   { x: 161, y: 25.5, rot: 56 }
 ]
+
+/** Memoized static braided/coiled cable geometry so keystrokes only animate the pulse path. */
+const CoiledCableBody = memo(function CoiledCableBody() {
+  return (
+    <>
+      <path
+        d={RETRO_CORD_PATH}
+        fill="none"
+        stroke="rgba(0, 0, 0, 0.28)"
+        strokeWidth="10"
+        strokeLinecap="round"
+        transform="translate(0, 3)"
+      />
+      <path
+        d={RETRO_CORD_PATH}
+        fill="none"
+        stroke="var(--pc-cord-dark)"
+        strokeWidth="5.8"
+        strokeLinecap="round"
+      />
+      {CORD_COIL_CENTERS.map((coil, idx) => (
+        <rect
+          key={idx}
+          x={coil.x - 2.7}
+          y={coil.y - 5.4}
+          width="5.2"
+          height="10.8"
+          rx="2.6"
+          fill="var(--pc-cord-light)"
+          stroke="var(--pc-cord-dark)"
+          strokeWidth="0.9"
+          transform={`rotate(${coil.rot} ${coil.x} ${coil.y})`}
+        />
+      ))}
+      <rect
+        x="110"
+        y="12.5"
+        width="16"
+        height="11"
+        rx="2.5"
+        fill="var(--pc-aviator-metal)"
+        stroke="var(--pc-cord-dark)"
+        strokeWidth="1"
+      />
+    </>
+  )
+})
 
 const PHOSPHOR_COLORS: Record<CrtPhosphor, string> = {
   emerald: '#6df2a7',
@@ -282,12 +345,22 @@ export default function ComputerWorkstation({
                 <div className="pc-crt-vignette" aria-hidden="true" />
                 <div className="pc-crt-reflection" aria-hidden="true" />
 
-                {/* Compact CRT utility bar (status + restart + clock) */}
+                {/* Compact CRT utility bar (status + native CRT Caps Lock badge + restart + clock) */}
                 <div className="pc-crt-topbar">
-                  <span className="pc-crt-status-pill select-none">
-                    <span className="pc-crt-status-dot" aria-hidden="true" />
-                    {engine.capsLock ? 'CAPS LOCK' : 'CRT-84 // READY'}
-                  </span>
+                  <div className="flex items-center gap-2.5">
+                    <span className="pc-crt-status-pill select-none">
+                      <span className="pc-crt-status-dot" aria-hidden="true" />
+                      CRT-84 // READY
+                    </span>
+                    <span
+                      className="pc-crt-caps-pill select-none"
+                      data-on={engine.capsLock ? 'true' : 'false'}
+                      aria-live="polite"
+                    >
+                      <span className="pc-crt-caps-dot" aria-hidden="true" />
+                      {engine.capsLock ? 'CAPS ON' : 'CAPS OFF'}
+                    </span>
+                  </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -310,16 +383,7 @@ export default function ComputerWorkstation({
 
                 {/* Iconic dot-matrix TYPEZ banner + interactive OS command prompt */}
                 <header className="pc-crt-banner">
-                  <svg
-                    viewBox={`0 0 ${DOT_MATRIX_WIDTH} ${DOT_MATRIX_HEIGHT}`}
-                    className="pc-crt-wordmark"
-                    role="img"
-                    aria-label="TYPEZ"
-                  >
-                    {DOT_MATRIX_POINTS.map((pt, idx) => (
-                      <circle key={idx} cx={pt.x} cy={pt.y} r="1.75" />
-                    ))}
-                  </svg>
+                  <DotMatrixWordmark />
                   {showPromptBar ? (
                     <nav
                       aria-label="Typing session command prompt"
@@ -563,12 +627,6 @@ export default function ComputerWorkstation({
               </div>
             </div>
           </div>
-
-          {/* Slim studio monitor base stand */}
-          <div className="pc-crt-stand" aria-hidden="true">
-            <span className="pc-crt-stand-neck" />
-            <span className="pc-crt-stand-foot" />
-          </div>
         </section>
       </div>
 
@@ -576,56 +634,11 @@ export default function ComputerWorkstation({
       {showKeyboard && (
         <div className="pc-cord-bridge" aria-hidden="true">
           <svg
-            viewBox="0 0 880 36"
+            viewBox="0 0 820 36"
             className="block h-full w-full overflow-visible"
             preserveAspectRatio="none"
           >
-            {/* Subtle ambient contact shadow */}
-            <path
-              d={RETRO_CORD_PATH}
-              fill="none"
-              stroke="rgba(0, 0, 0, 0.28)"
-              strokeWidth="10"
-              strokeLinecap="round"
-              transform="translate(0, 3)"
-            />
-
-            {/* Inner braided cord */}
-            <path
-              d={RETRO_CORD_PATH}
-              fill="none"
-              stroke="var(--pc-cord-dark)"
-              strokeWidth="5.8"
-              strokeLinecap="round"
-            />
-
-            {/* Coiled sleeve wraps */}
-            {CORD_COIL_CENTERS.map((coil, idx) => (
-              <rect
-                key={idx}
-                x={coil.x - 2.7}
-                y={coil.y - 5.4}
-                width="5.2"
-                height="10.8"
-                rx="2.6"
-                fill="var(--pc-cord-light)"
-                stroke="var(--pc-cord-dark)"
-                strokeWidth="0.9"
-                transform={`rotate(${coil.rot} ${coil.x} ${coil.y})`}
-              />
-            ))}
-
-            {/* Metallic GX16 aviator connector collar */}
-            <rect
-              x="110"
-              y="12.5"
-              width="16"
-              height="11"
-              rx="2.5"
-              fill="var(--pc-aviator-metal)"
-              stroke="var(--pc-cord-dark)"
-              strokeWidth="1"
-            />
+            <CoiledCableBody />
 
             {/* Live lighting-synced data pulse traveling through the cable */}
             {engine.pressId > 0 && (

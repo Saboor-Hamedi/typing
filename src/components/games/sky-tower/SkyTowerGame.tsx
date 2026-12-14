@@ -185,7 +185,13 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
 
     // Altitude & Zone telemetry on top-left
     const zone =
-      floors >= 24 ? 'STRATOSPHERE' : floors >= 12 ? 'CLOUD LAYER' : floors >= 5 ? 'MID-RISE' : 'SKYLINE BASE'
+      floors >= 24
+        ? 'STRATOSPHERE'
+        : floors >= 12
+          ? 'CLOUD LAYER'
+          : floors >= 5
+            ? 'MID-RISE'
+            : 'SKYLINE BASE'
     ctx.font = '700 20px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = palette.accent
     ctx.textAlign = 'left'
@@ -217,11 +223,21 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
 
       const floorGrad = ctx.createLinearGradient(x, y, x + blk.width, y)
       floorGrad.addColorStop(0, blk.isLobby ? 'rgba(250, 204, 21, 0.32)' : 'rgba(15, 23, 42, 0.94)')
-      floorGrad.addColorStop(0.35, blk.isLobby ? 'rgba(30, 41, 59, 0.96)' : 'rgba(30, 41, 59, 0.95)')
-      floorGrad.addColorStop(0.65, blk.isLobby ? 'rgba(51, 65, 85, 0.95)' : 'rgba(20, 31, 52, 0.96)')
+      floorGrad.addColorStop(
+        0.35,
+        blk.isLobby ? 'rgba(30, 41, 59, 0.96)' : 'rgba(30, 41, 59, 0.95)'
+      )
+      floorGrad.addColorStop(
+        0.65,
+        blk.isLobby ? 'rgba(51, 65, 85, 0.95)' : 'rgba(20, 31, 52, 0.96)'
+      )
       floorGrad.addColorStop(1, blk.isLobby ? 'rgba(250, 204, 21, 0.28)' : 'rgba(9, 13, 24, 0.96)')
       ctx.fillStyle = floorGrad
-      ctx.strokeStyle = blk.isLobby ? '#facc15' : isTop ? palette.accent : 'rgba(148, 163, 184, 0.5)'
+      ctx.strokeStyle = blk.isLobby
+        ? '#facc15'
+        : isTop
+          ? palette.accent
+          : 'rgba(148, 163, 184, 0.5)'
       ctx.lineWidth = blk.isLobby || isTop ? 1.9 : 1.2
       ctx.beginPath()
       ctx.roundRect(x, y, blk.width, BLOCK_H, 4)
@@ -312,10 +328,17 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       const typedStr = word.slice(0, typedRef.current)
       const restStr = word.slice(typedRef.current)
       const sx = craneX - tw / 2
-      ctx.fillStyle = palette.accent
+      const typedW = ctx.measureText(typedStr).width
+      ctx.fillStyle = '#facc15'
       ctx.fillText(typedStr, sx, blockY - 2)
-      ctx.fillStyle = palette.text
-      ctx.fillText(restStr, sx + ctx.measureText(typedStr).width, blockY - 2)
+      ctx.fillStyle = '#f8fafc'
+      ctx.fillText(restStr, sx + typedW, blockY - 2)
+      // Subtle cursor underline under the active next letter
+      if (restStr.length > 0) {
+        const nextW = ctx.measureText(restStr[0]).width
+        ctx.fillStyle = '#38bdf8'
+        ctx.fillRect(sx + typedW, blockY + 7, nextW, 2)
+      }
 
       // Crane drop fuse bar
       ctx.fillStyle = palette.elevated
@@ -472,7 +495,9 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
           isPerfect
         }
 
-        const speedBonus = Math.round((craneTimerRef.current / Math.max(0.1, craneMaxRef.current)) * 20)
+        const speedBonus = Math.round(
+          (craneTimerRef.current / Math.max(0.1, craneMaxRef.current)) * 20
+        )
         const alignBonus = isPerfect ? 25 : 0
         const gained = actions.completeWord(current, speedBonus + alignBonus)
 
@@ -501,15 +526,14 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
   })
 
   useEffect(() => {
-    drawFrame()
-    const img = bgImgRef.current
-    img?.addEventListener('load', drawFrame)
-    window.addEventListener('resize', drawFrame)
-    return () => {
-      img?.removeEventListener('load', drawFrame)
-      window.removeEventListener('resize', drawFrame)
-    }
-  }, [bgImgRef, drawFrame])
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell

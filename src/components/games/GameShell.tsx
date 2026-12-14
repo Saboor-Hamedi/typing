@@ -99,15 +99,16 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-2">
-      {/* Subtle Uniform Top HUD (fixed consistent height across all 20 games) */}
-      <header className="relative shrink-0 overflow-hidden rounded-xl border border-line/70 bg-surface/90 px-4 py-2 shadow-[0_6px_20px_-12px_var(--c-shadow-soft)] backdrop-blur">
+      {/* Subtle Uniform Top HUD (z-30 ensures custom tooltips always float above the game canvas) */}
+      <header className="island-bar relative z-30 shrink-0 rounded-2xl px-4 py-2">
         <div className="flex min-h-[38px] items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={onBack}
               className="icon-btn !h-8 !w-8 shrink-0"
-              title="Back to Games"
+              data-tip="Back to Games"
+              data-tip-pos="bottom"
               aria-label="Back to Games"
             >
               <ArrowLeft size={15} />
@@ -208,7 +209,9 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
                 type="button"
                 onClick={toggleSound}
                 className="icon-btn !h-8 !w-8"
-                title={soundEnabled ? 'Mute arcade sounds' : 'Enable arcade sounds'}
+                data-tip={soundEnabled ? 'Mute sounds' : 'Enable sounds'}
+                data-tip-pos="bottom"
+                data-tip-align="right"
                 aria-label={soundEnabled ? 'Mute sounds' : 'Enable sounds'}
               >
                 {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
@@ -217,7 +220,9 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
                 type="button"
                 onClick={toggleFavorite}
                 className={cn('icon-btn !h-8 !w-8', isFavorite && 'text-accent hover:text-accent')}
-                title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                data-tip={isFavorite ? 'Remove favorite' : 'Add to favorites'}
+                data-tip-pos="bottom"
+                data-tip-align="right"
                 aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
                 aria-pressed={isFavorite}
               >
@@ -228,7 +233,9 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
                   type="button"
                   onClick={togglePause}
                   className="icon-btn !h-8 !w-8"
-                  title={status === 'paused' ? 'Resume (Esc)' : 'Pause (Esc)'}
+                  data-tip={status === 'paused' ? 'Resume (Esc)' : 'Pause (Esc)'}
+                  data-tip-pos="bottom"
+                  data-tip-align="right"
                   aria-label={status === 'paused' ? 'Resume game' : 'Pause game'}
                 >
                   {status === 'paused' ? <Play size={14} /> : <Pause size={14} />}
@@ -238,7 +245,9 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
                 type="button"
                 onClick={restart}
                 className="icon-btn !h-8 !w-8"
-                title="Restart (Tab)"
+                data-tip="Restart (Tab)"
+                data-tip-pos="bottom"
+                data-tip-align="right"
                 aria-label="Restart game"
               >
                 <RotateCcw size={14} />
@@ -248,10 +257,7 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
         </div>
 
         {/* Live PB Ghost / Wave Progress Hairline */}
-        <div
-          className="absolute inset-x-0 bottom-0 h-[2px] bg-line/40"
-          title={hasPbGhost ? 'Progress toward Personal Best' : 'Wave progress'}
-        >
+        <div className="absolute inset-x-0 bottom-0 h-[2px] overflow-hidden rounded-b-xl bg-line/40">
           <div
             className={cn(
               'h-full transition-all duration-200',
@@ -265,7 +271,7 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
       {/* Identical Full-Bleed Playfield Stage Across All 20 Games */}
       <div
         className={cn(
-          'relative min-h-0 w-full flex-1 overflow-hidden rounded-xl border bg-surface/80 transition-all duration-150',
+          'relative min-h-0 w-full flex-1 overflow-hidden rounded-xl border bg-surface/80 transition-[border-color,box-shadow] duration-150',
           damageFlash && status === 'playing'
             ? 'translate-x-1 border-error/90 shadow-[inset_0_0_32px_-8px_var(--c-error)]'
             : healFlash && status === 'playing'
@@ -275,7 +281,17 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
                 : 'border-line/65'
         )}
       >
-        {children}
+        {/* Uniform stage blur whenever GameOverlayModal is visible (identical across all 20 games) */}
+        <div
+          className="relative h-full w-full transition-[filter,transform] duration-200"
+          style={
+            status !== 'playing'
+              ? { filter: 'blur(9px) brightness(0.74) saturate(0.92)', transform: 'scale(1.02)' }
+              : undefined
+          }
+        >
+          {children}
+        </div>
 
         {/* Subtle Floating Wave-Up / Streak Milestone / Shield Toast */}
         {banner && status === 'playing' && (
@@ -292,12 +308,7 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
         )}
 
         {/* Unified Compact Overlay Modal (Idle, Paused, Game Over) */}
-        <GameOverlayModal
-          meta={meta}
-          engine={engine}
-          onBack={onBack}
-          footerHint={footerHint}
-        />
+        <GameOverlayModal meta={meta} engine={engine} onBack={onBack} footerHint={footerHint} />
       </div>
     </div>
   )

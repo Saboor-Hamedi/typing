@@ -200,53 +200,37 @@ export function drawHumanHead(
   ctx.lineTo(7.1, 3.5)
   ctx.stroke()
 
-  // Athletic sweatband / runner's headband with subtle accent & wind-tail
+  // Clean athletic sweatband (no anime tail ribbons — reads unmistakably as a real human runner)
   ctx.fillStyle = accent
   ctx.beginPath()
-  ctx.moveTo(-6.4, -3.5)
-  ctx.quadraticCurveTo(0, -5.2, 6.6, -3.5)
-  ctx.lineTo(6.4, -2.1)
-  ctx.quadraticCurveTo(0, -3.7, -6.2, -2)
+  ctx.moveTo(-6.2, -3.5)
+  ctx.quadraticCurveTo(0, -5.0, 6.4, -3.5)
+  ctx.lineTo(6.2, -2.3)
+  ctx.quadraticCurveTo(0, -3.6, -6.0, -2.2)
   ctx.closePath()
   ctx.fill()
 
-  // Flowing headband tail ribbons behind head
-  ctx.fillStyle = accent
+  // Natural sculpted short athletic dark hair
+  ctx.fillStyle = '#1e2430'
   ctx.beginPath()
-  ctx.moveTo(-6, -3.2)
-  ctx.quadraticCurveTo(-13, -4.5 + wind, -20, -1.2 + wind * 1.4)
-  ctx.lineTo(-18.5, 0.8 + wind * 1.4)
-  ctx.quadraticCurveTo(-12, -2 + wind, -5.8, -1.6)
+  ctx.moveTo(6.2, -3.8)
+  ctx.bezierCurveTo(5.6, -8.2, 1.2, -10.0, -3.8, -8.8)
+  ctx.bezierCurveTo(-7.8, -7.8, -8.6, -3.2, -7.2, 0.8)
+  ctx.quadraticCurveTo(-5.8, 2.2, -4.0, 2.2)
+  ctx.lineTo(-3.2, -0.6)
+  ctx.quadraticCurveTo(-2.6, -3.4, 0.4, -4.2)
+  ctx.quadraticCurveTo(3.6, -4.8, 6.2, -3.8)
   ctx.closePath()
   ctx.fill()
 
-  // Realistic layered wind-swept dark hair
-  const hairGrad = ctx.createLinearGradient(-8, -9, 6, 1)
-  hairGrad.addColorStop(0, '#0f172a')
-  hairGrad.addColorStop(0.5, '#1e293b')
-  hairGrad.addColorStop(1, '#334155')
-  ctx.fillStyle = hairGrad
+  // Natural hair crown highlight
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)'
+  ctx.lineWidth = 1.1
   ctx.beginPath()
-  ctx.moveTo(6.6, -3.8)
-  ctx.bezierCurveTo(6.2, -7.8, 1.8, -9.8, -3.4, -8.8)
-  // Wind-swept hair locks flying back
-  ctx.quadraticCurveTo(-8.5, -8.4 + wind * 0.5, -11.5, -5.4 + wind * 0.8)
-  ctx.quadraticCurveTo(-8.2, -4.6, -7.4, -3.5)
-  ctx.quadraticCurveTo(-10.2, -2.2 + wind * 0.7, -9.6, 0.6 + wind * 0.6)
-  ctx.quadraticCurveTo(-6.5, 1.5, -4.4, 2.4)
-  ctx.lineTo(-3.2, -0.8)
-  ctx.quadraticCurveTo(-2.8, -3.5, 0.5, -4.2)
-  ctx.quadraticCurveTo(3.8, -4.8, 6.6, -3.8)
-  ctx.closePath()
-  ctx.fill()
-
-  // Subtle hair sheen highlight
-  ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.moveTo(-2.5, -7.4)
-  ctx.quadraticCurveTo(1.5, -8, 4.5, -6.2)
+  ctx.moveTo(-2.6, -7.6)
+  ctx.quadraticCurveTo(1.2, -8.2, 4.2, -6.2)
   ctx.stroke()
+  void wind
 
   ctx.restore()
 }
@@ -267,21 +251,24 @@ export function drawTypingZoneHero(ctx: CanvasRenderingContext2D, opts: HeroRend
   const py = groundY - altitude
   const inAir = altitude > 2
 
-  // Realistic soft ground contact shadow scaled by height
+  // Realistic soft ground contact shadow scaled by height (zero-allocation layered ellipses)
   if (alpha >= 0.85) {
     const shadowScale = Math.max(0.24, 1 - altitude / 240)
-    const shadowGrad = ctx.createRadialGradient(x, groundY + 2, 2, x, groundY + 2, 22 * shadowScale)
-    shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.42)')
-    shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)')
-    ctx.fillStyle = shadowGrad
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)'
     ctx.beginPath()
-    ctx.ellipse(x, groundY + 2, 22 * shadowScale, 5.5 * shadowScale, 0, 0, Math.PI * 2)
+    ctx.ellipse(x, groundY + 2, 28 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.34)'
+    ctx.beginPath()
+    ctx.ellipse(x, groundY + 2, 16 * shadowScale, 4 * shadowScale, 0, 0, Math.PI * 2)
     ctx.fill()
   }
 
   ctx.save()
   ctx.globalAlpha = alpha
   ctx.translate(x, py)
+  // Slightly larger human scale (1.22x) so facial features, jersey & limbs read crisply on HD canvases
+  ctx.scale(1.22, 1.22)
 
   // Aerodynamic wind-shear lines on fast-slam dive
   if (slamming && inAir) {
@@ -306,15 +293,15 @@ export function drawTypingZoneHero(ctx: CanvasRenderingContext2D, opts: HeroRend
     ctx.translate(0, 32)
   }
 
-  // Palette for realistic athletic sportswear (charcoal joggers, technical jacket, warm skin)
+  // High-contrast realistic athletic sportswear (dark running tights, crisp light-tech jersey, natural skin)
   const pantsDark = '#111827'
-  const pantsFront = '#1f2937'
-  const jacketBack = '#1e293b'
-  const jacketMain = '#334155'
-  const jacketLight = '#475569'
-  const shirtInner = '#f1f5f9'
-  const skinMid = '#dfa47e'
-  const skinShadow = '#bf815c'
+  const pantsFront = '#1e293b'
+  const jacketBack = '#cbd5e1'
+  const jacketMain = '#e2e8f0'
+  const jacketLight = '#f8fafc'
+  const shirtInner = '#ffffff'
+  const skinMid = '#e6ad86'
+  const skinShadow = '#c68a62'
 
   // ── LOW PARKOUR / BASEBALL SLIDE POSE ──────────────────────────────────────
   if (sliding) {
@@ -403,17 +390,33 @@ export function drawTypingZoneHero(ctx: CanvasRenderingContext2D, opts: HeroRend
     const ankleX = kneeX - Math.sin(shinWorldAng) * shinLen
     const ankleY = kneeY + Math.cos(shinWorldAng) * shinLen
 
-    const col = isFront ? pantsFront : pantsDark
-    drawTaperedLimb(ctx, hipX, hipY, kneeX, kneeY, 5.2, 3.8, col)
-    drawTaperedLimb(ctx, kneeX, kneeY, ankleX, ankleY, 3.6, 2.5, col)
+    const shortsCol = isFront ? pantsFront : pantsDark
+    const legSkin = isFront ? skinMid : skinShadow
+    const outline = 'rgba(15, 23, 42, 0.55)'
 
-    // Subtle knee fabric highlight on front leg
-    if (isFront) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)'
-      ctx.beginPath()
-      ctx.arc(kneeX + 1.2, kneeY - 0.5, 2.2, 0, Math.PI * 2)
-      ctx.fill()
-    }
+    // Athletic running shorts (upper thigh) + visible bare knee & muscular calf + white crew sock
+    const shortEndX = hipX + (kneeX - hipX) * 0.72
+    const shortEndY = hipY + (kneeY - hipY) * 0.72
+    const sockStartX = kneeX + (ankleX - kneeX) * 0.68
+    const sockStartY = kneeY + (ankleY - kneeY) * 0.68
+
+    // Bare lower thigh + knee + calf
+    drawTaperedLimb(ctx, shortEndX, shortEndY, kneeX, kneeY, 4.3, 3.6, legSkin, outline)
+    drawTaperedLimb(ctx, kneeX, kneeY, sockStartX, sockStartY, 3.6, 2.8, legSkin, outline)
+    // Athletic running shorts over upper thigh
+    drawTaperedLimb(ctx, hipX, hipY, shortEndX, shortEndY, 5.5, 4.7, shortsCol, outline)
+    // Crisp white athletic ankle/crew sock
+    drawTaperedLimb(
+      ctx,
+      sockStartX,
+      sockStartY,
+      ankleX,
+      ankleY,
+      2.8,
+      2.5,
+      isFront ? '#f8fafc' : '#cbd5e1',
+      outline
+    )
 
     drawRunningShoe(ctx, ankleX, ankleY, shoeAng, accent, isFront)
   }
@@ -433,15 +436,34 @@ export function drawTypingZoneHero(ctx: CanvasRenderingContext2D, opts: HeroRend
     const handX = elbowX - Math.sin(foreWorldAng) * foreLen
     const handY = elbowY + Math.cos(foreWorldAng) * foreLen
 
-    // Rolled-sleeve windbreaker upper arm + muscular forearm + hand
-    drawTaperedLimb(ctx, ax, ay, elbowX, elbowY, 3.6, 2.8, isFront ? jacketMain : jacketBack)
-    drawTaperedLimb(ctx, elbowX, elbowY, handX, handY, 2.6, 1.9, isFront ? skinMid : skinShadow)
+    const sleeveEndX = ax + (elbowX - ax) * 0.56
+    const sleeveEndY = ay + (elbowY - ay) * 0.56
+    const armSkin = isFront ? skinMid : skinShadow
+    const outline = 'rgba(15, 23, 42, 0.52)'
+
+    // Short-sleeve jersey shoulder + bare muscular bicep/forearm + runner's fist
+    drawTaperedLimb(ctx, sleeveEndX, sleeveEndY, elbowX, elbowY, 3.1, 2.7, armSkin, outline)
+    drawTaperedLimb(
+      ctx,
+      ax,
+      ay,
+      sleeveEndX,
+      sleeveEndY,
+      3.9,
+      3.4,
+      isFront ? jacketMain : jacketBack,
+      outline
+    )
+    drawTaperedLimb(ctx, elbowX, elbowY, handX, handY, 2.6, 1.9, armSkin, outline)
 
     // Sculpted closed runner hand
-    ctx.fillStyle = isFront ? skinMid : skinShadow
+    ctx.fillStyle = armSkin
+    ctx.strokeStyle = outline
+    ctx.lineWidth = 0.7
     ctx.beginPath()
     ctx.arc(handX, handY, 2.3, 0, Math.PI * 2)
     ctx.fill()
+    ctx.stroke()
   }
 
   // 1. Back arm & back leg (behind torso for true depth)

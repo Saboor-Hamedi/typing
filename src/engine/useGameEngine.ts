@@ -540,6 +540,8 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
       ) {
         if (optionsRef.current.onSpecialKey) {
           event.preventDefault()
+          // Ignore OS key-repeat so holding an arrow key never machine-guns sound or events
+          if (event.repeat) return
           triggerSound('key')
           optionsRef.current.onSpecialKey(event.key, actions)
         }
@@ -548,6 +550,7 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
 
       if (event.key.length === 1 && PRINTABLE_RE.test(event.key)) {
         event.preventDefault()
+        if (event.repeat) return
         if (event.key === ' ') triggerSound('space')
         optionsRef.current.onKey(event.key.toLowerCase(), actions)
       }

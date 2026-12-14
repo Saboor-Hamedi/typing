@@ -9,6 +9,8 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { fitCanvasToContainer, readCanvasPalette, useGameEngine } from '../../../engine'
+import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
+import aegisFleetBg from '../../../assets/images/aegis_fleet_bg_1797212958587.jpg'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
@@ -59,7 +61,10 @@ const COLS = 10
 const ROWS = 5
 const BALL_R = 7.5
 
-const TIER_COLORS: Record<Brick['tier'], { top: string; base: string; edge: string; glow: string }> = {
+const TIER_COLORS: Record<
+  Brick['tier'],
+  { top: string; base: string; edge: string; glow: string }
+> = {
   ruby: { top: '#fb7185', base: '#e11d48', edge: '#881337', glow: 'rgba(244, 63, 94, 0.35)' },
   amber: { top: '#fcd34d', base: '#f59e0b', edge: '#92400e', glow: 'rgba(245, 158, 11, 0.32)' },
   cyan: { top: '#67e8f9', base: '#06b6d4', edge: '#155e75', glow: 'rgba(6, 182, 212, 0.3)' },
@@ -71,6 +76,7 @@ const ROW_TIERS: Brick['tier'][] = ['ruby', 'amber', 'amber', 'cyan', 'emerald']
 export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('brick-breaker')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const backdropImgRef = useBackdropImage(aegisFleetBg)
   const bricksRef = useRef<Brick[]>([])
   const ballsRef = useRef<Ball[]>([])
   const shardsRef = useRef<Shard[]>([])
@@ -148,39 +154,28 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
     const t = clockRef.current
     ctx.clearRect(0, 0, width, height)
 
-    // Deep sci-fi reactor deck background with subtle radial spotlight
-    ctx.fillStyle = palette.bg
-    ctx.fillRect(0, 0, width, height)
+    // Photorealistic orbital sci-fi backdrop + batched perspective deck grid (1 draw call)
+    drawCoverBackdrop(ctx, backdropImgRef.current, width, height, {
+      fallbackTop: palette.bg,
+      fallbackBottom: palette.surface,
+      scrimTop: 0.62,
+      scrimBottom: 0.78,
+      vignetteStrength: 0.42
+    })
 
-    const bgSpot = ctx.createRadialGradient(
-      width * 0.5,
-      height * 0.28,
-      20,
-      width * 0.5,
-      height * 0.45,
-      Math.max(width, height) * 0.72
-    )
-    bgSpot.addColorStop(0, `${palette.accent}12`)
-    bgSpot.addColorStop(1, 'transparent')
-    ctx.fillStyle = bgSpot
-    ctx.fillRect(0, 0, width, height)
-
-    // Perspective tech grid lines
-    ctx.strokeStyle = `${palette.line}40`
+    ctx.strokeStyle = `${palette.line}32`
     ctx.lineWidth = 1
     const gridStep = 44
+    ctx.beginPath()
     for (let x = gridStep; x < width; x += gridStep) {
-      ctx.beginPath()
       ctx.moveTo(x, 0)
       ctx.lineTo(x, height)
-      ctx.stroke()
     }
     for (let y = gridStep; y < height; y += gridStep) {
-      ctx.beginPath()
       ctx.moveTo(0, y)
       ctx.lineTo(width, y)
-      ctx.stroke()
     }
+    ctx.stroke()
 
     // Side & top metallic bumper rails
     const railW = 6
@@ -222,20 +217,22 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
       ctx.roundRect(bx + 1, by + 3, brickW, brickH, 6)
       ctx.fill()
 
-      // Main beveled gradient body
-      const grad = ctx.createLinearGradient(bx, by, bx, by + brickH)
-      grad.addColorStop(0, b.hitFlash > 0 ? '#ffffff' : theme.top)
-      grad.addColorStop(0.5, theme.base)
-      grad.addColorStop(1, theme.edge)
-      ctx.fillStyle = grad
+      // Crisp zero-allocation beveled alloy body + bottom shadow rim + top crystal facet
+      ctx.fillStyle = b.hitFlash > 0 ? '#ffffff' : theme.base
       ctx.beginPath()
       ctx.roundRect(bx, by, brickW, brickH, 6)
       ctx.fill()
 
+      ctx.fillStyle = b.hitFlash > 0 ? '#ffffff' : theme.edge
+      ctx.fillRect(bx + 2, by + brickH - 4, brickW - 4, 3.5)
+
+      ctx.fillStyle = b.hitFlash > 0 ? '#ffffff' : theme.top
+      ctx.fillRect(bx + 2, by + 1, brickW - 4, 4.5)
+
       // Inner crystal facet sheen
       ctx.fillStyle = 'rgba(255, 255, 255, 0.28)'
       ctx.beginPath()
-      ctx.roundRect(bx + 3, by + 2.5, brickW - 6, 4.5, 2.5)
+      ctx.roundRect(bx + 3, by + 2.5, brickW - 6, 4, 2)
       ctx.fill()
 
       // Armored metallic rim & rivets for multi-HP bricks
@@ -250,7 +247,13 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
         ctx.fillStyle = 'rgba(255,255,255,0.75)'
         for (let p = 0; p < b.hp; p += 1) {
           ctx.beginPath()
-          ctx.arc(bx + brickW / 2 + (p - (b.hp - 1) / 2) * 8, by + brickH * 0.64, 1.8, 0, Math.PI * 2)
+          ctx.arc(
+            bx + brickW / 2 + (p - (b.hp - 1) / 2) * 8,
+            by + brickH * 0.64,
+            1.8,
+            0,
+            Math.PI * 2
+          )
           ctx.fill()
         }
 
@@ -292,7 +295,11 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
       ctx.stroke()
 
       ctx.fillStyle = capColor
-      ctx.fillText(cap.kind === 'wide' ? 'WIDE' : cap.kind === 'multi' ? '×2 BALL' : '+50', cap.x, cap.y + 0.5)
+      ctx.fillText(
+        cap.kind === 'wide' ? 'WIDE' : cap.kind === 'multi' ? '×2 BALL' : '+50',
+        cap.x,
+        cap.y + 0.5
+      )
     }
 
     // ── Shattered Brick Shards ──
@@ -328,7 +335,15 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
     hoverGlow.addColorStop(1, 'transparent')
     ctx.fillStyle = hoverGlow
     ctx.beginPath()
-    ctx.ellipse(paddleXRef.current * width, paddleY + paddleH + 4, paddleW * 0.55, 11, 0, 0, Math.PI * 2)
+    ctx.ellipse(
+      paddleXRef.current * width,
+      paddleY + paddleH + 4,
+      paddleW * 0.55,
+      11,
+      0,
+      0,
+      Math.PI * 2
+    )
     ctx.fill()
 
     // Impact pulse ring
@@ -494,15 +509,33 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
         ) {
           if (cap.kind === 'wide') {
             wideTimerRef.current = 10
-            popupsRef.current.push({ x: cap.x, y: paddleY - 12, text: 'WIDE PADDLE!', life: 0.9, color: '#34d399' })
+            popupsRef.current.push({
+              x: cap.x,
+              y: paddleY - 12,
+              text: 'WIDE PADDLE!',
+              life: 0.9,
+              color: '#34d399'
+            })
           } else if (cap.kind === 'multi') {
             if (ballsRef.current.length < 4) {
               ballsRef.current.push(spawnBall(waveRef.current, pCenter, paddleY - 14))
             }
-            popupsRef.current.push({ x: cap.x, y: paddleY - 12, text: 'MULTI-BALL!', life: 0.9, color: '#38bdf8' })
+            popupsRef.current.push({
+              x: cap.x,
+              y: paddleY - 12,
+              text: 'MULTI-BALL!',
+              life: 0.9,
+              color: '#38bdf8'
+            })
           } else {
             actions.completeWord('bonus', 50)
-            popupsRef.current.push({ x: cap.x, y: paddleY - 12, text: '+50 BONUS', life: 0.9, color: '#fbbf24' })
+            popupsRef.current.push({
+              x: cap.x,
+              y: paddleY - 12,
+              text: '+50 BONUS',
+              life: 0.9,
+              color: '#fbbf24'
+            })
           }
           actions.registerHit()
           continue
@@ -673,6 +706,16 @@ export default function BrickBreakerGame({ onBack }: { onBack: () => void }) {
     onKey: () => undefined,
     onSpecialKey: () => undefined
   })
+
+  useEffect(() => {
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell

@@ -114,7 +114,6 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
   const particlesRef = useRef<Particle[]>([])
   const floatsRef = useRef<FloatText[]>([])
 
-
   // Track Shift / Space boost key state cleanly
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -324,14 +323,7 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
     ctx.fill()
 
     // Glossy 3D ruby berry body
-    const bGrad = ctx.createRadialGradient(
-      bx - 3.5,
-      by - 4,
-      1.5,
-      bx,
-      by,
-      BERRY_RADIUS + bp * 0.35
-    )
+    const bGrad = ctx.createRadialGradient(bx - 3.5, by - 4, 1.5, bx, by, BERRY_RADIUS + bp * 0.35)
     bGrad.addColorStop(0, '#fda4af')
     bGrad.addColorStop(0.35, '#f43f5e')
     bGrad.addColorStop(0.85, '#be123c')
@@ -634,7 +626,9 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
       ctx.fill()
 
       // Prey-tracking golden slit eyes
-      const relPreyAng = normalizeAngle(Math.atan2(nearestPrey.y - hy, nearestPrey.x - hx) - headAng)
+      const relPreyAng = normalizeAngle(
+        Math.atan2(nearestPrey.y - hy, nearestPrey.x - hx) - headAng
+      )
       const pupilShift = Math.max(-1.1, Math.min(1.1, relPreyAng * 1.4))
 
       for (const side of [-1, 1]) {
@@ -755,7 +749,10 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
 
       // Consume queued turn smoothly once current angle is close enough
       const queue = turnQueueRef.current
-      if (queue.length > 0 && Math.abs(normalizeAngle(desiredAngleRef.current - angleRef.current)) < 0.28) {
+      if (
+        queue.length > 0 &&
+        Math.abs(normalizeAngle(desiredAngleRef.current - angleRef.current)) < 0.28
+      ) {
         desiredAngleRef.current = queue.shift()!
       }
 
@@ -949,6 +946,16 @@ export default function NeonSnakeGame({ onBack }: { onBack: () => void }) {
       else if (key === 'ArrowRight') queueCardinalDirection(0)
     }
   })
+
+  useEffect(() => {
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell

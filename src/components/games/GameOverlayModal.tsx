@@ -55,14 +55,14 @@ export default function GameOverlayModal({
 
   return (
     <div
-      className="absolute inset-0 z-20 flex items-center justify-center bg-bg/45 p-4 backdrop-blur-[2.5px] transition-opacity duration-150"
+      className="absolute inset-0 z-20 flex items-center justify-center bg-bg/40 p-4 transition-opacity duration-150"
       role="dialog"
       aria-modal="true"
       aria-label={`${meta.title} ${status}`}
     >
       <div
         className={cn(
-          'w-full rounded-xl border border-line/70 bg-surface/94 text-left shadow-[0_14px_38px_-14px_var(--c-shadow)] backdrop-blur-md',
+          'island-bar w-full rounded-2xl text-left',
           isPaused ? 'max-w-[268px] p-4' : 'max-w-[336px] p-4'
         )}
       >
@@ -99,7 +99,7 @@ export default function GameOverlayModal({
                         key={pack.id}
                         type="button"
                         onClick={() => setTrainingPack(pack.id)}
-                        title={pack.description}
+                        data-tip={pack.description}
                         className={cn(
                           'rounded-md py-1 text-[10px] font-medium transition-colors',
                           active
@@ -186,11 +186,7 @@ export default function GameOverlayModal({
                 <Play size={13} /> Resume
               </button>
               <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={restart}
-                  className="btn h-8 justify-center text-xs"
-                >
+                <button type="button" onClick={restart} className="btn h-8 justify-center text-xs">
                   <RotateCcw size={12} /> Restart
                 </button>
                 <button

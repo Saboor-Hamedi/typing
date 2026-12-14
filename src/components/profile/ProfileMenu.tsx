@@ -137,27 +137,22 @@ export default function ProfileMenu({
 
   return (
     <div ref={rootRef} className="relative flex items-center justify-center">
-      {active && (
-        <>
-          <span className="absolute -top-[9px] inset-x-2 h-[2px] rounded-b bg-accent sm:hidden" />
-          <span className="absolute inset-y-1.5 -left-[13px] hidden w-[2.5px] rounded-r bg-gradient-to-t from-accent/30 via-accent to-accent/30 sm:block" />
-        </>
-      )}
       <button
         type="button"
-        title={`${profile.displayName} · Lv.${currentLevel.level} ${currentLevel.name}`}
+        data-tip={`${profile.displayName} · Lv.${currentLevel.level} ${currentLevel.name}`}
+        data-tip-align="left"
         aria-label={`Profile: ${profile.displayName} (Level ${currentLevel.level})`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-current={active ? 'page' : undefined}
         onClick={() => setOpen((value) => !value)}
-        className="group relative flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="group relative flex h-9 w-9 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <span
           className={cn(
-            'relative block h-9 w-9 overflow-hidden rounded-full transition-all',
+            'relative block h-8 w-8 overflow-hidden rounded-full transition-all',
             active
-              ? 'ring-2 ring-accent shadow-[0_0_16px_-4px_var(--c-accent)]'
+              ? 'ring-2 ring-accent shadow-[0_0_14px_-3px_var(--c-accent)]'
               : 'ring-1 ring-line/80 group-hover:ring-accent/70'
           )}
         >
@@ -173,7 +168,7 @@ export default function ProfileMenu({
         <div
           role="dialog"
           aria-label="Profile and unlocked avatars"
-          className="pop-in absolute bottom-full right-0 z-50 mb-3 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-line/75 bg-surface/95 p-4 text-left shadow-[0_18px_48px_-14px_var(--c-shadow)] backdrop-blur-xl sm:bottom-0 sm:left-full sm:right-auto sm:mb-0 sm:ml-3"
+          className="pop-in absolute bottom-full left-0 z-50 mb-3 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-line/75 bg-surface/95 p-4 text-left shadow-[0_18px_48px_-14px_var(--c-shadow)] backdrop-blur-xl"
         >
           {/* Active Equipped Profile Header with Instant Rename */}
           <div className="flex items-center gap-3">

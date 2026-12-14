@@ -5,7 +5,7 @@
  * lines on clean phrase clears, and educational Training Pack integration.
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   fitCanvasToContainer,
   getActiveTrainingPack,
@@ -190,60 +190,124 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     ctx.fillRect(-20, 7, 5.5, 14)
     ctx.fillRect(14.5, 7, 5.5, 14)
 
-    // Sculpted GT chassis with metallic highlight
+    // Sculpted modern GT supercar silhouette (tapered nose splitter + wide rear haunches)
     ctx.fillStyle = bodyColor
     ctx.beginPath()
-    ctx.moveTo(-12, -27)
-    ctx.quadraticCurveTo(0, -33, 12, -27)
-    ctx.lineTo(16, -10)
-    ctx.lineTo(16, 21)
-    ctx.quadraticCurveTo(16, 27, 10, 27)
-    ctx.lineTo(-10, 27)
-    ctx.quadraticCurveTo(-16, 27, -16, 21)
-    ctx.lineTo(-16, -10)
+    ctx.moveTo(-11, -30)
+    ctx.quadraticCurveTo(0, -35.5, 11, -30)
+    ctx.bezierCurveTo(16.5, -24, 17.5, -12, 16.5, -2)
+    ctx.bezierCurveTo(18, 8, 18.5, 19, 14.5, 27)
+    ctx.quadraticCurveTo(0, 30.5, -14.5, 27)
+    ctx.bezierCurveTo(-18.5, 19, -18, 8, -16.5, -2)
+    ctx.bezierCurveTo(-17.5, -12, -16.5, -24, -11, -30)
     ctx.closePath()
     ctx.fill()
 
-    // Specular hood & fender sheen
-    const sheen = ctx.createLinearGradient(-15, -26, 15, 22)
-    sheen.addColorStop(0, 'rgba(255,255,255,0.28)')
-    sheen.addColorStop(0.45, 'rgba(255,255,255,0.03)')
-    sheen.addColorStop(1, 'rgba(0,0,0,0.24)')
+    // Front carbon splitter lip
+    ctx.fillStyle = '#0f172a'
+    ctx.beginPath()
+    ctx.moveTo(-11.5, -29.5)
+    ctx.quadraticCurveTo(0, -34.5, 11.5, -29.5)
+    ctx.lineTo(10, -27.5)
+    ctx.quadraticCurveTo(0, -31.8, -10, -27.5)
+    ctx.closePath()
+    ctx.fill()
+
+    // Specular metallic clear-coat bodywork highlight
+    const sheen = ctx.createLinearGradient(-17, -30, 17, 26)
+    sheen.addColorStop(0, 'rgba(255,255,255,0.34)')
+    sheen.addColorStop(0.38, 'rgba(255,255,255,0.06)')
+    sheen.addColorStop(0.65, 'rgba(0,0,0,0.08)')
+    sheen.addColorStop(1, 'rgba(0,0,0,0.32)')
     ctx.fillStyle = sheen
     ctx.fill()
 
-    // Center racing stripe
-    ctx.fillStyle = isPlayer ? 'rgba(255, 255, 255, 0.32)' : 'rgba(0, 0, 0, 0.22)'
-    ctx.fillRect(-2.5, -28, 5, 53)
-
-    // Carbon-glass cockpit canopy
-    ctx.fillStyle = '#0c121e'
+    // Sculpted hood air intakes
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.52)'
     ctx.beginPath()
-    ctx.roundRect(-10.5, -12, 21, 21, 6)
-    ctx.fill()
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)'
-    ctx.beginPath()
-    ctx.roundRect(-7.5, -10, 15, 4.5, 2)
+    ctx.roundRect(-9, -22, 4.5, 6.5, 1.5)
+    ctx.roundRect(4.5, -22, 4.5, 6.5, 1.5)
     ctx.fill()
 
-    // Side mirrors
+    // Subtle twin center racing pinstripes
+    ctx.fillStyle = isPlayer ? 'rgba(255, 255, 255, 0.36)' : 'rgba(0, 0, 0, 0.2)'
+    ctx.fillRect(-2.6, -31, 1.8, 58)
+    ctx.fillRect(0.8, -31, 1.8, 58)
+
+    // Curved panoramic tinted glass windshield & cabin roof
+    ctx.fillStyle = '#090e1a'
+    ctx.beginPath()
+    ctx.moveTo(-10.5, -11)
+    ctx.quadraticCurveTo(0, -16, 10.5, -11)
+    ctx.lineTo(12, 6)
+    ctx.quadraticCurveTo(0, 11.5, -12, 6)
+    ctx.closePath()
+    ctx.fill()
+
+    // Body-colored painted roof panel inside the glass greenhouse
     ctx.fillStyle = bodyColor
-    ctx.fillRect(-19, -8, 4, 3)
-    ctx.fillRect(15, -8, 4, 3)
+    ctx.beginPath()
+    ctx.roundRect(-7.5, -4, 15, 10, 4)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
+    ctx.beginPath()
+    ctx.roundRect(-6, -3, 12, 3.5, 2)
+    ctx.fill()
 
-    // Rear carbon GT spoiler wing
-    ctx.fillStyle = '#18181b'
-    ctx.fillRect(-16, 21, 32, 4.5)
-    ctx.fillStyle = 'rgba(255,255,255,0.16)'
-    ctx.fillRect(-15, 21, 30, 1)
+    // Diagonal glass sky reflection across curved windshield
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.34)'
+    ctx.beginPath()
+    ctx.moveTo(-8.5, -10.5)
+    ctx.quadraticCurveTo(0, -14.2, 8.5, -10.5)
+    ctx.lineTo(6.5, -6.5)
+    ctx.quadraticCurveTo(0, -9.2, -6.5, -6.5)
+    ctx.closePath()
+    ctx.fill()
 
-    // LED headlights & taillights
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(-10.5, -26, 5.5, 2.5)
-    ctx.fillRect(5, -26, 5.5, 2.5)
+    // Mid-engine rear bay louver slats
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)'
+    for (let ly = 11; ly <= 18; ly += 3.2) {
+      ctx.fillRect(-7.5, ly, 15, 1.6)
+    }
+
+    // Sculpted aero side mirrors
+    ctx.fillStyle = bodyColor
+    ctx.beginPath()
+    ctx.roundRect(-20, -9, 4.5, 3.2, 1.4)
+    ctx.roundRect(15.5, -9, 4.5, 3.2, 1.4)
+    ctx.fill()
+
+    // Carbon GT rear wing with sculpted endplates
+    ctx.fillStyle = '#111318'
+    ctx.fillRect(-17.5, 22, 35, 4.2)
+    ctx.fillStyle = '#27272a'
+    ctx.fillRect(-18.5, 20.5, 2.2, 7.2)
+    ctx.fillRect(16.3, 20.5, 2.2, 7.2)
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'
+    ctx.fillRect(-16.5, 22.3, 33, 1)
+
+    // Sharp twin-bar xenon LED headlights & full-width crimson LED taillight bar
+    ctx.fillStyle = '#f8fafc'
+    ctx.beginPath()
+    ctx.moveTo(-12, -28.5)
+    ctx.lineTo(-5.5, -30.2)
+    ctx.lineTo(-5.5, -28.2)
+    ctx.lineTo(-11.5, -26.5)
+    ctx.closePath()
+    ctx.fill()
+    ctx.beginPath()
+    ctx.moveTo(12, -28.5)
+    ctx.lineTo(5.5, -30.2)
+    ctx.lineTo(5.5, -28.2)
+    ctx.lineTo(11.5, -26.5)
+    ctx.closePath()
+    ctx.fill()
+
     ctx.fillStyle = '#ef4444'
-    ctx.fillRect(-11.5, 25, 6, 2.2)
-    ctx.fillRect(5.5, 25, 6, 2.2)
+    ctx.fillRect(-13, 26.8, 26, 2)
+    ctx.fillStyle = '#fca5a5'
+    ctx.fillRect(-11, 27.2, 7, 1)
+    ctx.fillRect(4, 27.2, 7, 1)
 
     ctx.restore()
 
@@ -309,18 +373,19 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
             ctx.arc(treeX - 3, py - 3, 10, 0, Math.PI * 2)
             ctx.fill()
           }
-          // Stadium light pole with warm glow spilling toward track
+          // Stadium light pole with warm glow spilling toward track (zero-allocation layered halos)
           const lampY = py + propSpacing * 0.5
-          const lampGlow = ctx.createRadialGradient(edgeX, lampY, 2, edgeX, lampY, 44)
-          lampGlow.addColorStop(0, 'rgba(254, 240, 138, 0.36)')
-          lampGlow.addColorStop(1, 'rgba(254, 240, 138, 0)')
-          ctx.fillStyle = lampGlow
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.08)'
           ctx.beginPath()
-          ctx.arc(edgeX, lampY, 44, 0, Math.PI * 2)
+          ctx.arc(edgeX, lampY, 42, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.18)'
+          ctx.beginPath()
+          ctx.arc(edgeX, lampY, 18, 0, Math.PI * 2)
           ctx.fill()
           ctx.fillStyle = '#fef08a'
           ctx.beginPath()
-          ctx.arc(edgeX, lampY, 3, 0, Math.PI * 2)
+          ctx.arc(edgeX, lampY, 3.2, 0, Math.PI * 2)
           ctx.fill()
         }
       }
@@ -398,7 +463,12 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
         for (let r = 0; r < 2; r += 1) {
           for (let c = 0; c < cols; c += 1) {
             ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(255,255,255,0.85)' : 'rgba(15,23,42,0.85)'
-            ctx.fillRect(roadLeft + c * sq, my - sq + r * sq, Math.min(sq, roadLeft + roadW - (roadLeft + c * sq)), sq)
+            ctx.fillRect(
+              roadLeft + c * sq,
+              my - sq + r * sq,
+              Math.min(sq, roadLeft + roadW - (roadLeft + c * sq)),
+              sq
+            )
           }
         }
         ctx.font = '700 9px "JetBrains Mono Variable", monospace'
@@ -484,7 +554,10 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
     const tachX = 56
     const tachY = 112
     const tachR = 30
-    const rpmNorm = Math.min(1, ((speedRef.current - 100) % 45) / 45 * 0.65 + (nitroRef.current > 0 ? 0.32 : 0.18))
+    const rpmNorm = Math.min(
+      1,
+      (((speedRef.current - 100) % 45) / 45) * 0.65 + (nitroRef.current > 0 ? 0.32 : 0.18)
+    )
     ctx.beginPath()
     ctx.arc(tachX, tachY, tachR, Math.PI * 0.75, Math.PI * 2.25)
     ctx.strokeStyle = palette.line
@@ -494,7 +567,8 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
 
     ctx.beginPath()
     ctx.arc(tachX, tachY, tachR, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * rpmNorm))
-    ctx.strokeStyle = nitroRef.current > 0.1 ? '#38bdf8' : rpmNorm > 0.82 ? '#ef4444' : palette.accent
+    ctx.strokeStyle =
+      nitroRef.current > 0.1 ? '#38bdf8' : rpmNorm > 0.82 ? '#ef4444' : palette.accent
     ctx.lineWidth = 5
     ctx.lineCap = 'round'
     ctx.stroke()
@@ -528,11 +602,7 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
 
     ctx.font = '600 10px "JetBrains Mono Variable", monospace'
     ctx.fillStyle =
-      nitroRef.current > 0.1
-        ? '#38bdf8'
-        : draftingRef.current
-          ? '#f2c14e'
-          : palette.sub
+      nitroRef.current > 0.1 ? '#38bdf8' : draftingRef.current ? '#f2c14e' : palette.sub
     ctx.fillText(
       nitroRef.current > 0.1
         ? 'NITRO ACTIVE'
@@ -584,7 +654,8 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       const ratio = Math.max(0, paceTimerRef.current / Math.max(0.1, paceMaxRef.current))
       ctx.fillStyle = palette.elevated
       ctx.fillRect(bx + 18, by + 46, boxW - 36, 3.5)
-      ctx.fillStyle = ratio < 0.25 ? palette.error : nitroRef.current > 0.1 ? '#38bdf8' : palette.accent
+      ctx.fillStyle =
+        ratio < 0.25 ? palette.error : nitroRef.current > 0.1 ? '#38bdf8' : palette.accent
       ctx.fillRect(bx + 18, by + 46, (boxW - 36) * ratio, 3.5)
     }
   }, [])
@@ -760,6 +831,16 @@ export default function StreetRacerGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     }
   })
+
+  useEffect(() => {
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell

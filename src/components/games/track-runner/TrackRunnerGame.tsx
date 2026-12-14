@@ -6,7 +6,7 @@
  * by one with zero blinking until the target shatters.
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import laneRushBgUrl from '../../../assets/images/lane_rush_bg_1797209859498.jpg'
 import {
   CanvasFxSystem,
@@ -133,7 +133,13 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
       lockedRef.current = null
       fxRef.current.triggerShake(0.9, -1, 0)
       fxRef.current.triggerHitStop(0.05)
-      fxRef.current.popup(width * 0.52, height * 0.36, `RAILGUN SWEEP · +${totalGained}`, '#facc15', true)
+      fxRef.current.popup(
+        width * 0.52,
+        height * 0.36,
+        `RAILGUN SWEEP · +${totalGained}`,
+        '#facc15',
+        true
+      )
       actions.playSfx('powerup')
       actions.announce('Railgun Sweep — All 3 Lanes Cleared!', 'powerup')
       spawnBarrier(actions)
@@ -459,7 +465,8 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
 
       recoilRef.current = Math.max(0, recoilRef.current - simDt * 12)
       gateHitRef.current = Math.max(0, gateHitRef.current - simDt * 2.8)
-      sledLaneYRef.current += (targetLaneRef.current - sledLaneYRef.current) * Math.min(1, simDt * 20)
+      sledLaneYRef.current +=
+        (targetLaneRef.current - sledLaneYRef.current) * Math.min(1, simDt * 20)
 
       const rect = canvasRef.current?.getBoundingClientRect()
       const width = rect?.width ?? 820
@@ -481,7 +488,10 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
           breaches += 1
           const gy = laneCenterY(b.lane, height)
           fxRef.current.burst(width * GATE_RATIO, gy, ['#ef4444', '#fca5a5'], { count: 18 })
-          fxRef.current.ring(width * GATE_RATIO, gy, '#ef4444', { startRadius: 12, expandSpeed: 180 })
+          fxRef.current.ring(width * GATE_RATIO, gy, '#ef4444', {
+            startRadius: 12,
+            expandSpeed: 180
+          })
           if (lockedRef.current === b.id) lockedRef.current = null
         } else {
           survivors.push(b)
@@ -602,9 +612,14 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
         ultChargeRef.current = Math.min(ULT_CHARGE_MAX, ultChargeRef.current + 1)
         const heavy = Boolean(target.isBoss || target.isRepair)
 
-        fxRef.current.burst(bx, by, heavy ? ['#facc15', '#fb923c', '#ffffff'] : ['#fbbf24', '#38bdf8'], {
-          count: heavy ? 28 : 16
-        })
+        fxRef.current.burst(
+          bx,
+          by,
+          heavy ? ['#facc15', '#fb923c', '#ffffff'] : ['#fbbf24', '#38bdf8'],
+          {
+            count: heavy ? 28 : 16
+          }
+        )
         fxRef.current.ring(bx, by, heavy ? '#facc15' : '#38bdf8', {
           startRadius: 10,
           expandSpeed: heavy ? 220 : 185
@@ -629,6 +644,16 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     }
   })
+
+  useEffect(() => {
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell

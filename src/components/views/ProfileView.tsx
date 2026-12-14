@@ -28,7 +28,11 @@ import {
   type GameHighScore,
   type GameId
 } from '../../engine'
-import { paginateArray, useInfiniteScroll, type InfiniteScrollPage } from '../../hooks/useInfiniteScroll'
+import {
+  paginateArray,
+  useInfiniteScroll,
+  type InfiniteScrollPage
+} from '../../hooks/useInfiniteScroll'
 import {
   clearKeyStats,
   getHistoryPage,
@@ -45,7 +49,13 @@ import {
 } from '../../lib/dataBus'
 import { LEVELS, LEVEL_COUNT, getLevel, levelTier } from '../../lib/levels'
 import { cn, formatDuration, timeAgo } from '../../lib/utils'
-import type { HistoryStats, KeyStatRecord, LevelRecord, MissedWordRecord, TestResult } from '../../types'
+import type {
+  HistoryStats,
+  KeyStatRecord,
+  LevelRecord,
+  MissedWordRecord,
+  TestResult
+} from '../../types'
 import { GAMES } from '../games/registry'
 import LevelArt from '../levels/LevelArt'
 import ProgressBar from '../levels/ProgressBar'
@@ -309,14 +319,13 @@ export default function ProfileView({
 
   // Active table mode: Overview -> Arcade table | Activity -> Tests or Ranks
   const activeTableKind =
-    activeTab === 'overview'
-      ? 'games'
-      : activeTab === 'activity'
-        ? activityView
-        : null
+    activeTab === 'overview' ? 'games' : activeTab === 'activity' ? activityView : null
 
   const fetchTablePage = useCallback(
-    async (cursor: number | null, limit: number): Promise<InfiniteScrollPage<ProfileRow, number>> => {
+    async (
+      cursor: number | null,
+      limit: number
+    ): Promise<InfiniteScrollPage<ProfileRow, number>> => {
       if (activeTableKind === 'tests') {
         const page = await getHistoryPage(cursor, limit)
         return {
@@ -785,8 +794,7 @@ export default function ProfileView({
                 { id: 'overview', label: 'Overview', icon: LayoutGrid },
                 {
                   id: 'keyboard',
-                  label:
-                    issueKeys.length > 0 ? `Keyboard (${issueKeys.length})` : 'Keyboard',
+                  label: issueKeys.length > 0 ? `Keyboard (${issueKeys.length})` : 'Keyboard',
                   icon: Keyboard
                 },
                 { id: 'activity', label: 'Activity', icon: History }
@@ -840,7 +848,9 @@ export default function ProfileView({
                         </span>
                         <span>
                           {currentLevel.targetWpm} wpm · {currentLevel.targetAccuracy}%
-                          {currentRecord?.best_wpm ? ` (${Math.round(currentRecord.best_wpm)})` : ''}
+                          {currentRecord?.best_wpm
+                            ? ` (${Math.round(currentRecord.best_wpm)})`
+                            : ''}
                         </span>
                       </>
                     ) : (
@@ -990,10 +1000,21 @@ export default function ProfileView({
                     {GAMES.length} games · read-only
                   </span>
                 </div>
-                <div ref={tableScrollRef} className="max-h-[340px] overflow-y-auto overflow-x-auto">
+                <div
+                  ref={tableScrollRef}
+                  className="max-h-[340px] overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]"
+                >
                   {tableRows.length > 0 ? (
-                    <table className="w-full text-left text-xs">
-                      <thead className="sticky top-0 z-10 bg-bg/95 backdrop-blur-sm">
+                    <table className="w-full table-fixed text-left text-xs">
+                      <colgroup>
+                        <col className="w-[34%]" />
+                        <col className="w-[20%]" />
+                        <col className="w-[10%]" />
+                        <col className="w-[14%]" />
+                        <col className="w-[11%]" />
+                        <col className="w-[11%]" />
+                      </colgroup>
+                      <thead className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm">
                         <tr className="border-b border-line/50 text-[10px] uppercase tracking-[0.12em] text-faint">
                           <th className="py-2 pr-3 font-medium">Game</th>
                           <th className="py-2 pr-3 font-medium">Style</th>
@@ -1012,25 +1033,25 @@ export default function ProfileView({
                               key={getRowKey(row)}
                               className="border-b border-line/25 last:border-0 hover:bg-surface/40"
                             >
-                              <td className="py-2 pr-3 font-medium text-text">
-                                <span className="inline-flex items-center gap-1.5">
+                              <td className="truncate py-2 pr-3 font-medium text-text">
+                                <span className="inline-flex max-w-full items-center gap-1.5">
                                   {g.score.isFavorite && (
-                                    <Star size={10} className="fill-accent text-accent" />
+                                    <Star size={10} className="shrink-0 fill-accent text-accent" />
                                   )}
-                                  {g.title}
+                                  <span className="truncate">{g.title}</span>
                                 </span>
                               </td>
-                              <td className="py-2 pr-3 text-sub">{g.category}</td>
-                              <td className="tnum py-2 px-2 text-right text-sub">
+                              <td className="truncate py-2 pr-3 text-sub">{g.category}</td>
+                              <td className="tnum whitespace-nowrap py-2 px-2 text-right text-sub">
                                 {g.score.plays}
                               </td>
-                              <td className="tnum py-2 px-2 text-right font-medium text-accent">
+                              <td className="tnum whitespace-nowrap py-2 px-2 text-right font-medium text-accent">
                                 {g.score.bestScore.toLocaleString()}
                               </td>
-                              <td className="tnum py-2 px-2 text-right text-sub">
+                              <td className="tnum whitespace-nowrap py-2 px-2 text-right text-sub">
                                 {g.score.bestWpm}
                               </td>
-                              <td className="tnum py-2 pl-2 text-right text-sub">
+                              <td className="tnum whitespace-nowrap py-2 pl-2 text-right text-sub">
                                 {g.score.bestCombo}×
                               </td>
                             </tr>
@@ -1165,8 +1186,7 @@ export default function ProfileView({
                             <div className="min-w-0 flex-1">
                               <div className="tnum flex items-baseline justify-between text-[11px]">
                                 <span className="text-sub">
-                                  <span className="text-error">{k.misses} miss</span> · {k.hits}{' '}
-                                  hit
+                                  <span className="text-error">{k.misses} miss</span> · {k.hits} hit
                                 </span>
                                 <span className="font-medium text-text">
                                   {k.accuracy.toFixed(1)}%
@@ -1185,8 +1205,8 @@ export default function ProfileView({
                     </div>
                   ) : (
                     <p className="py-6 text-xs text-sub">
-                      No problem keys recorded yet — complete a few typing tests to pinpoint
-                      tricky keys.
+                      No problem keys recorded yet — complete a few typing tests to pinpoint tricky
+                      keys.
                     </p>
                   )}
                 </div>
@@ -1284,10 +1304,32 @@ export default function ProfileView({
                 <span className="text-[11px] text-faint">Read-only verified history</span>
               </div>
 
-              <div ref={tableScrollRef} className="max-h-[420px] overflow-y-auto overflow-x-auto">
+              <div
+                ref={tableScrollRef}
+                className="max-h-[420px] overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]"
+              >
                 {tableRows.length > 0 ? (
-                  <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 z-10 bg-bg/95 backdrop-blur-sm">
+                  <table className="w-full table-fixed text-left text-xs">
+                    {activityView === 'tests' ? (
+                      <colgroup>
+                        <col className="w-[20%]" />
+                        <col className="w-[18%]" />
+                        <col className="w-[12%]" />
+                        <col className="w-[12%]" />
+                        <col className="w-[14%]" />
+                        <col className="w-[12%]" />
+                        <col className="w-[12%]" />
+                      </colgroup>
+                    ) : (
+                      <colgroup>
+                        <col className="w-[28%]" />
+                        <col className="w-[18%]" />
+                        <col className="w-[20%]" />
+                        <col className="w-[18%]" />
+                        <col className="w-[16%]" />
+                      </colgroup>
+                    )}
+                    <thead className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm">
                       <tr className="border-b border-line/50 text-[10px] uppercase tracking-[0.12em] text-faint">
                         {activityView === 'tests' ? (
                           <>

@@ -6,7 +6,7 @@
  * `drawWordPlaque`.
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import dungeonBgUrl from '../../../assets/images/dungeon_quest_bg_1797182594861.jpg'
 import {
   CanvasFxSystem,
@@ -413,6 +413,16 @@ export default function BossRaidGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     }
   })
+
+  useEffect(() => {
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell

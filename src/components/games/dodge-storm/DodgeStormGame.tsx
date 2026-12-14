@@ -9,6 +9,8 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { fitCanvasToContainer, readCanvasPalette, useGameEngine } from '../../../engine'
+import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
+import aegisFleetBg from '../../../assets/images/aegis_fleet_bg_1797212958587.jpg'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
@@ -50,7 +52,7 @@ const STARFIELD = Array.from({ length: 64 }, (_, i) => ({
 
 function createAsteroidVertices(sides = 9): number[] {
   return Array.from({ length: sides }, (_, idx) => {
-    const jitter = 0.72 + ((Math.sin(idx * 3.7 + Math.random() * 6) + 1) * 0.5) * 0.42
+    const jitter = 0.72 + (Math.sin(idx * 3.7 + Math.random() * 6) + 1) * 0.5 * 0.42
     return jitter
   })
 }
@@ -58,6 +60,7 @@ function createAsteroidVertices(sides = 9): number[] {
 export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('dodge-storm')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const backdropImgRef = useBackdropImage(aegisFleetBg)
   const playerRef = useRef({ x: 400, y: 240, vx: 0, vy: 0, angle: -Math.PI / 2 })
   const keysRef = useRef({ up: false, down: false, left: false, right: false })
   const asteroidsRef = useRef<Asteroid[]>([])
@@ -121,21 +124,15 @@ export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
     const p = playerRef.current
     ctx.clearRect(0, 0, width, height)
 
-    // Deep cosmos backdrop with subtle atmospheric nebula clouds
-    ctx.fillStyle = palette.bg
-    ctx.fillRect(0, 0, width, height)
-
-    const neb1 = ctx.createRadialGradient(width * 0.24, height * 0.28, 12, width * 0.24, height * 0.28, width * 0.38)
-    neb1.addColorStop(0, `${palette.accent}14`)
-    neb1.addColorStop(1, 'transparent')
-    ctx.fillStyle = neb1
-    ctx.fillRect(0, 0, width, height)
-
-    const neb2 = ctx.createRadialGradient(width * 0.78, height * 0.72, 12, width * 0.78, height * 0.72, width * 0.36)
-    neb2.addColorStop(0, `${palette.error}10`)
-    neb2.addColorStop(1, 'transparent')
-    ctx.fillStyle = neb2
-    ctx.fillRect(0, 0, width, height)
+    // Photorealistic deep-space orbital backdrop with subtle player-driven parallax
+    drawCoverBackdrop(ctx, backdropImgRef.current, width, height, {
+      fallbackTop: palette.bg,
+      fallbackBottom: '#040814',
+      scrimTop: 0.52,
+      scrimBottom: 0.68,
+      panX: Math.max(-18, Math.min(18, -(p.x - width * 0.5) * 0.03)),
+      vignetteStrength: 0.42
+    })
 
     // Twinkling parallax starfield
     for (const s of STARFIELD) {
@@ -281,7 +278,8 @@ export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
     ctx.globalAlpha = 1
 
     // ── Sculpted Twin-Wing Interceptor Starfighter ──
-    const blinkOff = invulnRef.current > 0 && dashTimerRef.current <= 0 && Math.floor(t * 18) % 2 === 0
+    const blinkOff =
+      invulnRef.current > 0 && dashTimerRef.current <= 0 && Math.floor(t * 18) % 2 === 0
     if (!blinkOff) {
       ctx.save()
       ctx.translate(p.x, p.y)
@@ -298,68 +296,113 @@ export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
         ctx.stroke()
       }
 
-      // Dual engine plasma plumes
+      // Twin vectoring afterburner exhaust cones with bright core shock-diamonds
       const thrusting = Math.hypot(p.vx, p.vy) > 30 || dashTimerRef.current > 0
-      const flameLen = (thrusting ? 14 : 6) + Math.sin(t * 50) * 3.5 + (dashTimerRef.current > 0 ? 10 : 0)
-      for (const wy of [-6.5, 6.5]) {
-        const fGrad = ctx.createLinearGradient(-11, wy, -11 - flameLen, wy)
+      const flameLen =
+        (thrusting ? 17 : 7) + Math.sin(t * 52) * 3.5 + (dashTimerRef.current > 0 ? 12 : 0)
+      for (const wy of [-4.8, 4.8]) {
+        const fGrad = ctx.createLinearGradient(-15, wy, -15 - flameLen, wy)
         fGrad.addColorStop(0, '#ffffff')
-        fGrad.addColorStop(0.45, palette.accent)
+        fGrad.addColorStop(0.35, '#38bdf8')
+        fGrad.addColorStop(0.7, palette.accent)
         fGrad.addColorStop(1, 'transparent')
         ctx.fillStyle = fGrad
         ctx.beginPath()
-        ctx.moveTo(-10, wy - 2.6)
-        ctx.lineTo(-10 - flameLen, wy)
-        ctx.lineTo(-10, wy + 2.6)
+        ctx.moveTo(-14.5, wy - 2.4)
+        ctx.lineTo(-14.5 - flameLen, wy)
+        ctx.lineTo(-14.5, wy + 2.4)
         ctx.closePath()
         ctx.fill()
       }
 
-      // Swept metallic twin wings
-      ctx.fillStyle = '#334155'
-      ctx.strokeStyle = palette.accent
-      ctx.lineWidth = 1.2
+      // Swept supersonic delta main wings with trailing ailerons
+      ctx.fillStyle = '#475569'
+      ctx.strokeStyle = '#94a3b8'
+      ctx.lineWidth = 1
       ctx.beginPath()
-      ctx.moveTo(8, 0)
-      ctx.lineTo(-8, -17)
-      ctx.lineTo(-14, -14)
-      ctx.lineTo(-9, -4)
-      ctx.lineTo(-9, 4)
-      ctx.lineTo(-14, 14)
-      ctx.lineTo(-8, 17)
+      ctx.moveTo(9, 0)
+      ctx.lineTo(-4, -21)
+      ctx.lineTo(-10, -21)
+      ctx.lineTo(-11, -7)
+      ctx.lineTo(-11, 7)
+      ctx.lineTo(-10, 21)
+      ctx.lineTo(-4, 21)
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
 
-      // Wingtip accent stripes
-      ctx.fillStyle = palette.accent
-      ctx.fillRect(-11, -15, 4, 2.5)
-      ctx.fillRect(-11, 12.5, 4, 2.5)
-
-      // Sleek forward fuselage
-      const hullGrad = ctx.createLinearGradient(-12, 0, 19, 0)
-      hullGrad.addColorStop(0, '#475569')
-      hullGrad.addColorStop(0.6, '#e2e8f0')
-      hullGrad.addColorStop(1, '#ffffff')
-      ctx.fillStyle = hullGrad
+      // Rear twin horizontal tail stabilizers
+      ctx.fillStyle = '#334155'
       ctx.beginPath()
-      ctx.moveTo(20, 0)
-      ctx.quadraticCurveTo(8, -7, -11, -6.5)
-      ctx.lineTo(-13, 0)
-      ctx.lineTo(-11, 6.5)
-      ctx.quadraticCurveTo(8, 7, 20, 0)
+      ctx.moveTo(-10, -5)
+      ctx.lineTo(-17, -12.5)
+      ctx.lineTo(-20, -11)
+      ctx.lineTo(-15, -4)
+      ctx.lineTo(-15, 4)
+      ctx.lineTo(-20, 11)
+      ctx.lineTo(-17, 12.5)
+      ctx.lineTo(-10, 5)
       ctx.closePath()
       ctx.fill()
 
-      // Tinted cyan-accent glass cockpit canopy
-      ctx.fillStyle = '#0f172a'
+      // Realistic aviation wingtip navigation lights (Red Port / Green Starboard)
+      ctx.fillStyle = '#ef4444'
       ctx.beginPath()
-      ctx.ellipse(3.5, 0, 6.5, 3.2, 0, 0, Math.PI * 2)
+      ctx.arc(-7.5, -20.5, 1.8, 0, Math.PI * 2)
       ctx.fill()
+      ctx.fillStyle = '#22c55e'
+      ctx.beginPath()
+      ctx.arc(-7.5, 20.5, 1.8, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Squadron accent chevrons on wings
       ctx.fillStyle = palette.accent
+      ctx.fillRect(-7, -15, 3.2, 5.5)
+      ctx.fillRect(-7, 9.5, 3.2, 5.5)
+
+      // Blended-wing metallic fuselage + tapered nose radome
+      const hullGrad = ctx.createLinearGradient(-16, -6, 24, 6)
+      hullGrad.addColorStop(0, '#334155')
+      hullGrad.addColorStop(0.5, '#cbd5e1')
+      hullGrad.addColorStop(0.82, '#f8fafc')
+      hullGrad.addColorStop(1, '#64748b')
+      ctx.fillStyle = hullGrad
       ctx.beginPath()
-      ctx.ellipse(4.2, -0.7, 4.4, 1.4, 0, 0, Math.PI * 2)
+      ctx.moveTo(25, 0)
+      ctx.quadraticCurveTo(14, -5.2, 2, -6.2)
+      ctx.lineTo(-15, -7)
+      ctx.lineTo(-17, -4.5)
+      ctx.lineTo(-14, 0)
+      ctx.lineTo(-17, 4.5)
+      ctx.lineTo(-15, 7)
+      ctx.lineTo(2, 6.2)
+      ctx.quadraticCurveTo(14, 5.2, 25, 0)
+      ctx.closePath()
       ctx.fill()
+
+      // Subtle dark nose radome cone & fuselage spine seam
+      ctx.fillStyle = '#1e293b'
+      ctx.beginPath()
+      ctx.moveTo(25, 0)
+      ctx.lineTo(18.5, -2.2)
+      ctx.lineTo(18.5, 2.2)
+      ctx.closePath()
+      ctx.fill()
+
+      // Sculpted teardrop tinted glass cockpit canopy + curved sky glint
+      ctx.fillStyle = '#090e1a'
+      ctx.beginPath()
+      ctx.ellipse(6.5, 0, 7.2, 2.8, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.58)'
+      ctx.beginPath()
+      ctx.ellipse(7.5, -0.7, 4.8, 1.1, -0.06, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Twin dark titanium exhaust nozzles
+      ctx.fillStyle = '#0f172a'
+      ctx.fillRect(-16.5, -6.6, 3.2, 3.4)
+      ctx.fillRect(-16.5, 3.2, 3.2, 3.4)
 
       ctx.restore()
     }
@@ -558,6 +601,16 @@ export default function DodgeStormGame({ onBack }: { onBack: () => void }) {
     },
     onSpecialKey: () => undefined
   })
+
+  useEffect(() => {
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell

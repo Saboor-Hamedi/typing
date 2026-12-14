@@ -6,7 +6,7 @@
  * launches cleanly over the obstacle right at athletic takeoff range.
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   drawTypingZoneHero,
   fitCanvasToContainer,
@@ -14,6 +14,8 @@ import {
   useGameEngine,
   type GameEngineActions
 } from '../../../engine'
+import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
+import skyscraperCityBg from '../../../assets/images/skyscraper_city_bg_1797214367003.jpg'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
@@ -72,6 +74,7 @@ const KINDS: ObstacleKind[] = ['hvac', 'gap', 'barrier', 'vent']
 export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('rooftop-runner')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const backdropImgRef = useBackdropImage(skyscraperCityBg)
   const obstaclesRef = useRef<Obstacle[]>([])
   const dustRef = useRef<DustPuff[]>([])
   const popupsRef = useRef<FloatPopup[]>([])
@@ -148,78 +151,72 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
 
     ctx.clearRect(0, 0, width, height)
 
-    // Rich dusk-to-midnight cyberpunk sunset sky gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY)
-    skyGrad.addColorStop(0, '#090d24')
-    skyGrad.addColorStop(0.48, '#1e1b4b')
-    skyGrad.addColorStop(0.82, '#4c1d4f')
-    skyGrad.addColorStop(1, '#9a3412')
-    ctx.fillStyle = skyGrad
-    ctx.fillRect(0, 0, width, groundY)
+    // Photorealistic twilight city skyline backdrop with gentle parallax drift
+    drawCoverBackdrop(ctx, backdropImgRef.current, width, height, {
+      fallbackTop: '#0b1224',
+      fallbackBottom: '#1e1b38',
+      scrimTop: 0.24,
+      scrimBottom: 0.44,
+      panX: -((scrollRef.current * 0.04) % 18),
+      vignetteStrength: 0.32
+    })
 
     // Subtle twilight stars high in the sky
-    for (let i = 0; i < 24; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       const sx = ((i * 53 + 17) % 100) * (width / 100)
-      const sy = ((i * 29 + 7) % 45) * (groundY / 100)
-      const alpha = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2 + i))
+      const sy = ((i * 29 + 7) % 36) * (groundY / 100)
+      const alpha = 0.2 + 0.38 * (0.5 + 0.5 * Math.sin(t * 2 + i))
       ctx.fillStyle = `rgba(224, 242, 254, ${alpha})`
-      ctx.fillRect(sx, sy, 1.8, 1.8)
+      ctx.fillRect(sx, sy, 1.6, 1.6)
     }
 
-    // Warm golden moon & atmospheric sunset halo
-    const moonGrad = ctx.createRadialGradient(width * 0.84, height * 0.2, 12, width * 0.84, height * 0.2, 64)
-    moonGrad.addColorStop(0, 'rgba(254, 240, 138, 0.52)')
-    moonGrad.addColorStop(0.45, 'rgba(251, 146, 60, 0.22)')
-    moonGrad.addColorStop(1, 'rgba(251, 146, 60, 0)')
-    ctx.fillStyle = moonGrad
-    ctx.beginPath()
-    ctx.arc(width * 0.84, height * 0.2, 64, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#fef3c7'
-    ctx.beginPath()
-    ctx.arc(width * 0.84, height * 0.2, 21, 0, Math.PI * 2)
-    ctx.fill()
-
-    // Layer 1: Far skyline parallax
-    ctx.fillStyle = `${palette.line}50`
+    // Layer 1: Distant architectural skyscraper silhouettes (deep atmospheric depth)
+    ctx.fillStyle = 'rgba(8, 13, 26, 0.58)'
     let fx = -(scrollRef.current * 0.1) % 920
     for (let pass = 0; pass < 3; pass += 1) {
       for (const b of FAR_TOWERS) {
         if (fx + b.w > 0 && fx < width) {
-          ctx.fillRect(fx, groundY - b.h, b.w - 8, b.h)
+          ctx.fillRect(fx, groundY - b.h * 0.88, b.w - 8, b.h * 0.88)
         }
         fx += b.w
       }
     }
 
-    // Layer 2: Mid-ground skyline with lit windows, water towers & aircraft beacons
+    // Layer 2: Mid-ground glass skyscrapers with warm/cool lit offices & aviation beacons
     let mx = -(scrollRef.current * 0.26) % 880
     for (let pass = 0; pass < 3; pass += 1) {
       for (const b of MID_TOWERS) {
         if (mx + b.w > 0 && mx < width) {
-          const top = groundY - b.h
-          ctx.fillStyle = `${palette.elevated}d0`
-          ctx.fillRect(mx, top, b.w - 6, b.h)
+          const top = groundY - b.h * 0.84
+          ctx.fillStyle = 'rgba(11, 17, 32, 0.86)'
+          ctx.fillRect(mx, top, b.w - 6, b.h * 0.84)
+          // Subtle rim highlight along left architectural edge
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.14)'
+          ctx.fillRect(mx, top, 1.5, b.h * 0.84)
 
           if (b.hasAntenna) {
             const ax = mx + (b.w - 6) / 2
-            ctx.strokeStyle = palette.line
-            ctx.lineWidth = 1.5
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)'
+            ctx.lineWidth = 1.4
             ctx.beginPath()
             ctx.moveTo(ax, top)
-            ctx.lineTo(ax, top - 20)
+            ctx.lineTo(ax, top - 22)
             ctx.stroke()
-            if (Math.sin(t * 4 + b.h) > 0.2) {
-              ctx.fillStyle = palette.error
+            if (Math.sin(t * 4 + b.h) > 0.15) {
+              ctx.fillStyle = 'rgba(239, 68, 68, 0.35)'
               ctx.beginPath()
-              ctx.arc(ax, top - 21, 2.2, 0, Math.PI * 2)
+              ctx.arc(ax, top - 23, 5, 0, Math.PI * 2)
+              ctx.fill()
+              ctx.fillStyle = '#f87171'
+              ctx.beginPath()
+              ctx.arc(ax, top - 23, 2, 0, Math.PI * 2)
               ctx.fill()
             }
           }
 
           if (b.hasWaterTower) {
             const wx = mx + 10
-            ctx.strokeStyle = palette.line
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)'
             ctx.lineWidth = 1.2
             ctx.beginPath()
             ctx.moveTo(wx + 2, top)
@@ -227,7 +224,7 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
             ctx.moveTo(wx + 14, top)
             ctx.lineTo(wx + 11, top - 9)
             ctx.stroke()
-            ctx.fillStyle = palette.surface
+            ctx.fillStyle = '#1e293b'
             ctx.fillRect(wx + 2, top - 20, 12, 11)
             ctx.beginPath()
             ctx.moveTo(wx, top - 20)
@@ -237,11 +234,14 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
             ctx.fill()
           }
 
-          // Subtle architectural windows
-          ctx.fillStyle = `${palette.accent}28`
-          for (let wy = top + 10; wy < groundY - 14; wy += 16) {
-            for (let wx = mx + 7; wx < mx + b.w - 16; wx += 12) {
-              ctx.fillRect(wx, wy, 5, 6)
+          // Realistic varied warm-amber & cool-cyan office window grid
+          for (let wy = top + 10; wy < groundY - 16; wy += 14) {
+            for (let wx = mx + 7; wx < mx + b.w - 15; wx += 11) {
+              const seed = (Math.floor(wx) * 7 + Math.floor(wy) * 13) % 7
+              if (seed === 0 || seed === 3) continue
+              ctx.fillStyle =
+                seed % 2 === 0 ? 'rgba(251, 191, 36, 0.36)' : 'rgba(125, 211, 252, 0.24)'
+              ctx.fillRect(wx, wy, 5, 5)
             }
           }
         }
@@ -249,73 +249,85 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
       }
     }
 
-    // Subtle rooftop wind streaks
-    ctx.strokeStyle = palette.line
+    // Subtle high-altitude wind streaks
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.16)'
     ctx.lineWidth = 1
-    ctx.globalAlpha = 0.26
+    ctx.beginPath()
     for (const s of WIND_STREAKS) {
       const sx = width - ((t * s.speed + s.offset) % (width + 120))
       const sy = height * s.y
-      ctx.beginPath()
       ctx.moveTo(sx, sy)
       ctx.lineTo(sx + s.len, sy)
-      ctx.stroke()
     }
-    ctx.globalAlpha = 1
+    ctx.stroke()
 
-    // Layer 3: Foreground concrete rooftop decks (carved cleanly where gaps exist)
+    // Layer 3: Foreground weathered concrete & steel rooftop deck
     const gaps = obstaclesRef.current.filter((o) => o.kind === 'gap')
-    ctx.fillStyle = palette.surface
+    const deckGrad = ctx.createLinearGradient(0, groundY, 0, height)
+    deckGrad.addColorStop(0, '#283244')
+    deckGrad.addColorStop(0.14, '#1b2232')
+    deckGrad.addColorStop(1, '#0b0f1a')
+    ctx.fillStyle = deckGrad
     ctx.fillRect(0, groundY, width, height - groundY)
 
-    // Parapet concrete slabs
-    ctx.strokeStyle = palette.line
-    ctx.lineWidth = 1
-    for (let gx = -(scrollRef.current % 90); gx < width; gx += 90) {
+    // Concrete roof parapet coping band
+    ctx.fillStyle = '#334155'
+    ctx.fillRect(0, groundY, width, 7)
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.22)'
+    ctx.fillRect(0, groundY, width, 1.5)
+
+    // Architectural concrete slab seams & recessed facade windows below parapet
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)'
+    ctx.lineWidth = 1.2
+    for (let gx = -(scrollRef.current % 96); gx < width; gx += 96) {
       ctx.beginPath()
       ctx.moveTo(gx, groundY)
-      ctx.lineTo(gx, groundY + 18)
+      ctx.lineTo(gx, height)
       ctx.stroke()
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.12)'
+      ctx.fillRect(gx + 14, groundY + 26, 28, 18)
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.1)'
+      ctx.fillRect(gx + 52, groundY + 26, 28, 18)
     }
 
-    // Top deck ledge highlight
-    ctx.strokeStyle = palette.accent
-    ctx.globalAlpha = 0.7
-    ctx.lineWidth = 2.5
-    ctx.beginPath()
-    ctx.moveTo(0, groundY)
-    ctx.lineTo(width, groundY)
-    ctx.stroke()
+    // Illuminated safety ledge trim
+    ctx.fillStyle = palette.accent
+    ctx.globalAlpha = 0.72
+    ctx.fillRect(0, groundY + 7, width, 2)
     ctx.globalAlpha = 1
 
-    // Carve real vertical building-chasm gaps out of the rooftop deck
+    // Carve real deep urban chasm gaps with alley light rising from below
     for (const gap of gaps) {
       const left = gap.x - gap.width / 2
       const chasmGrad = ctx.createLinearGradient(0, groundY, 0, height)
-      chasmGrad.addColorStop(0, palette.bg)
-      chasmGrad.addColorStop(1, '#04060a')
+      chasmGrad.addColorStop(0, '#040711')
+      chasmGrad.addColorStop(0.65, '#070d1c')
+      chasmGrad.addColorStop(1, 'rgba(251, 146, 60, 0.18)')
       ctx.fillStyle = chasmGrad
       ctx.fillRect(left, groundY - 2, gap.width, height - groundY + 4)
 
-      // Building edge ledges flanking the gap
-      ctx.fillStyle = gap.cleared ? palette.accent : palette.error
-      ctx.fillRect(left - 3, groundY, 4, 16)
-      ctx.fillRect(left + gap.width - 1, groundY, 4, 16)
+      // Structural steel concrete edge pillars flanking the chasm
+      ctx.fillStyle = '#475569'
+      ctx.fillRect(left - 5, groundY, 5, height - groundY)
+      ctx.fillRect(left + gap.width, groundY, 5, height - groundY)
+      ctx.fillStyle = gap.cleared ? '#22c55e' : '#ef4444'
+      ctx.fillRect(left - 4, groundY, 4, 14)
+      ctx.fillRect(left + gap.width, groundY, 4, 14)
     }
 
-    // Dust & neon sprint puffs
+    // Dust & sprint puffs
     for (const d of dustRef.current) {
       ctx.fillStyle = d.color
-      ctx.globalAlpha = Math.max(0, d.life * 1.6)
+      ctx.globalAlpha = Math.max(0, d.life * 1.5)
       ctx.beginPath()
       ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2)
       ctx.fill()
     }
     ctx.globalAlpha = 1
 
-    // Rooftop obstacles & word tags
+    // Realistic rooftop obstacles & high-contrast word plaques
     const activeTarget = obstaclesRef.current.find((o) => !o.cleared)
-    ctx.font = '600 13px "JetBrains Mono Variable", monospace'
+    ctx.font = '700 13px "JetBrains Mono Variable", monospace'
     ctx.textBaseline = 'middle'
     ctx.textAlign = 'left'
 
@@ -325,57 +337,100 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
       const top = groundY - obs.height
 
       if (obs.kind !== 'gap') {
-        ctx.fillStyle = obs.cleared ? `${palette.accent}24` : palette.elevated
-        ctx.strokeStyle = obs.cleared ? palette.accent : isCurrent ? palette.error : palette.line
-        ctx.lineWidth = isCurrent ? 2 : 1.25
-        ctx.beginPath()
-        ctx.roundRect(left, top, obs.width, obs.height, 6)
-        ctx.fill()
-        ctx.stroke()
-
-        // Architectural detail
         if (obs.kind === 'hvac') {
-          ctx.fillStyle = obs.cleared ? `${palette.accent}55` : `${palette.line}99`
-          ctx.fillRect(left + 6, top + 8, obs.width - 12, 4)
-          ctx.fillRect(left + 6, top + 16, obs.width - 12, 4)
-          ctx.fillRect(left + 6, top + 24, obs.width - 12, 4)
+          // Brushed galvanized steel HVAC condenser unit
+          const hvacGrad = ctx.createLinearGradient(left, top, left, groundY)
+          hvacGrad.addColorStop(0, obs.cleared ? '#1e3a2f' : '#475569')
+          hvacGrad.addColorStop(1, obs.cleared ? '#0f241c' : '#1e293b')
+          ctx.fillStyle = hvacGrad
+          ctx.strokeStyle = obs.cleared ? '#22c55e' : isCurrent ? '#f97316' : '#64748b'
+          ctx.lineWidth = isCurrent ? 2 : 1.2
+          ctx.beginPath()
+          ctx.roundRect(left, top, obs.width, obs.height, 4)
+          ctx.fill()
+          ctx.stroke()
+          // Top metallic lip & fan grille housing
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.22)'
+          ctx.fillRect(left + 2, top + 1, obs.width - 4, 3)
+          // Recessed dark air intake louvers
+          ctx.fillStyle = 'rgba(9, 13, 24, 0.72)'
+          for (let ly = top + 9; ly < groundY - 6; ly += 7) {
+            ctx.fillRect(left + 6, ly, obs.width - 12, 3.5)
+          }
+          // Status LED
+          ctx.fillStyle = obs.cleared ? '#4ade80' : '#ef4444'
+          ctx.beginPath()
+          ctx.arc(left + obs.width - 6, top + 6, 2, 0, Math.PI * 2)
+          ctx.fill()
         } else if (obs.kind === 'barrier') {
-          ctx.fillStyle = obs.cleared ? palette.accent : `${palette.error}85`
-          ctx.fillRect(left + 4, top + 6, obs.width - 8, 5)
-        } else if (obs.kind === 'vent') {
-          ctx.fillStyle = obs.cleared ? `${palette.accent}55` : `${palette.line}aa`
-          ctx.fillRect(left - 3, top, obs.width + 6, 7)
+          // Industrial rooftop hazard barricade with warning chevrons & steel legs
+          ctx.fillStyle = '#334155'
+          ctx.fillRect(left + 4, top + 12, 4, obs.height - 12)
+          ctx.fillRect(left + obs.width - 8, top + 12, 4, obs.height - 12)
+          ctx.fillStyle = obs.cleared ? '#15803d' : '#f59e0b'
+          ctx.strokeStyle = '#0f172a'
+          ctx.lineWidth = 1.2
+          ctx.beginPath()
+          ctx.roundRect(left, top, obs.width, 16, 3)
+          ctx.fill()
+          ctx.stroke()
+          // Diagonal hazard stripes
+          ctx.fillStyle = '#0f172a'
+          for (let sx = left + 5; sx < left + obs.width - 6; sx += 11) {
+            ctx.beginPath()
+            ctx.moveTo(sx, top + 1)
+            ctx.lineTo(sx + 5, top + 1)
+            ctx.lineTo(sx + 1, top + 15)
+            ctx.lineTo(sx - 4, top + 15)
+            ctx.closePath()
+            ctx.fill()
+          }
+        } else {
+          // Sheet-metal rooftop exhaust turbine vent
+          const ventGrad = ctx.createLinearGradient(left, top, left + obs.width, top)
+          ventGrad.addColorStop(0, '#334155')
+          ventGrad.addColorStop(0.5, '#64748b')
+          ventGrad.addColorStop(1, '#1e293b')
+          ctx.fillStyle = ventGrad
+          ctx.strokeStyle = obs.cleared ? '#22c55e' : isCurrent ? '#f97316' : '#94a3b8'
+          ctx.lineWidth = isCurrent ? 1.8 : 1.1
+          ctx.fillRect(left + 3, top + 8, obs.width - 6, obs.height - 8)
+          ctx.beginPath()
+          ctx.roundRect(left - 3, top, obs.width + 6, 10, 3)
+          ctx.fill()
+          ctx.stroke()
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.78)'
+          ctx.fillRect(left + 6, top + 13, obs.width - 12, 5)
         }
       }
 
-      // Floating tag above obstacle or gap
+      // High-contrast floating word plaque above obstacle or gap
       const tagY = obs.kind === 'gap' ? groundY - 26 : top - 22
       if (!obs.cleared) {
         const tw = ctx.measureText(obs.text).width
-        const pw = tw + 18
-        ctx.fillStyle = palette.surface
-        ctx.strokeStyle = isCurrent ? palette.accent : palette.line
-        ctx.lineWidth = isCurrent ? 1.8 : 1
+        const pw = tw + 20
+        ctx.fillStyle = 'rgba(7, 11, 22, 0.92)'
+        ctx.strokeStyle = isCurrent ? '#facc15' : 'rgba(148, 163, 184, 0.45)'
+        ctx.lineWidth = isCurrent ? 2 : 1.1
         ctx.beginPath()
-        ctx.roundRect(obs.x - pw / 2, tagY - 11, pw, 22, 7)
+        ctx.roundRect(obs.x - pw / 2, tagY - 12, pw, 24, 7)
         ctx.fill()
         ctx.stroke()
 
         const typedStr = obs.text.slice(0, obs.typed)
         const restStr = obs.text.slice(obs.typed)
         const tx = obs.x - tw / 2
-        ctx.fillStyle = palette.accent
+        ctx.fillStyle = '#facc15'
         ctx.fillText(typedStr, tx, tagY + 0.5)
-        ctx.fillStyle = isCurrent ? palette.text : palette.sub
+        ctx.fillStyle = isCurrent ? '#f8fafc' : '#cbd5e1'
         ctx.fillText(restStr, tx + ctx.measureText(typedStr).width, tagY + 0.5)
       } else if (!obs.vaulted && obs.x > runnerX + 35) {
-        // Logical armed-vault badge showing the runner is primed to leap on approach
         ctx.font = '700 10px "JetBrains Mono Variable", monospace'
         ctx.textAlign = 'center'
-        ctx.fillStyle = palette.accent
+        ctx.fillStyle = '#4ade80'
         ctx.fillText('VAULT READY', obs.x, tagY)
         ctx.textAlign = 'left'
-        ctx.font = '600 13px "JetBrains Mono Variable", monospace'
+        ctx.font = '700 13px "JetBrains Mono Variable", monospace'
       }
     }
 
@@ -544,7 +599,8 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
           runnerYRef.current = 0
           runnerVyRef.current = 0
           flipAngleRef.current = 0
-          if (wasInAir) emitDust(runnerX, groundY, 10, comboRef.current >= 5 ? '#f2c14e' : palette.accent)
+          if (wasInAir)
+            emitDust(runnerX, groundY, 10, comboRef.current >= 5 ? '#f2c14e' : palette.accent)
         }
       }
 
@@ -630,6 +686,16 @@ export default function RooftopRunnerGame({ onBack }: { onBack: () => void }) {
       }
     }
   })
+
+  useEffect(() => {
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell

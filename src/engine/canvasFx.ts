@@ -201,8 +201,7 @@ export class CanvasFxSystem {
     const drag = opts.drag ?? (kind === 'dust' ? 0.91 : kind === 'splash' ? 0.96 : 0.97)
     const sizeMin = opts.sizeMin ?? (kind === 'coin' ? 4.8 : kind === 'splash' ? 2.4 : 2)
     const sizeMax = opts.sizeMax ?? (kind === 'coin' ? 5.6 : kind === 'splash' ? 5.2 : 4.2)
-    const upwardBias =
-      opts.upwardBias ?? (kind === 'coin' ? 90 : kind === 'splash' ? 145 : 25)
+    const upwardBias = opts.upwardBias ?? (kind === 'coin' ? 90 : kind === 'splash' ? 145 : 25)
     const lifeMin = opts.lifeMin ?? (kind === 'coin' ? 0.78 : kind === 'splash' ? 0.4 : 0.3)
     const lifeMax = opts.lifeMax ?? (kind === 'coin' ? 1.18 : kind === 'splash' ? 0.75 : 0.58)
 
@@ -754,13 +753,27 @@ export function drawWordPlaque(ctx: CanvasRenderingContext2D, opts: WordPlaqueOp
   const left = x - boxW / 2
   const top = y - boxH / 2
 
+  const radius = fontSize >= 18 ? 11 : 7
+
+  // Grounded elevation contact shadow behind the word plaque
+  ctx.fillStyle = 'rgba(2, 6, 14, 0.42)'
+  ctx.beginPath()
+  ctx.roundRect(left + 1, top + 3.5, boxW, boxH, radius)
+  ctx.fill()
+
   ctx.fillStyle = bgColor
   ctx.strokeStyle = borderColor
   ctx.lineWidth = highlighted ? 1.85 : 1.2
   ctx.beginPath()
-  ctx.roundRect(left, top, boxW, boxH, fontSize >= 18 ? 11 : 7)
+  ctx.roundRect(left, top, boxW, boxH, radius)
   ctx.fill()
   ctx.stroke()
+
+  // Crisp top glass bevel specular rim for tactile realism
+  ctx.fillStyle = highlighted ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.06)'
+  ctx.beginPath()
+  ctx.roundRect(left + 2, top + 1.5, boxW - 4, 2.2, 2)
+  ctx.fill()
 
   if (caption) {
     ctx.font = '700 9px "Inter Variable", sans-serif'

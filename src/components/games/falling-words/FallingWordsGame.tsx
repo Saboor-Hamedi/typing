@@ -5,7 +5,7 @@
  * fires real physical anti-air shells that destroy each letter cleanly on impact.
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   CanvasFxSystem,
   drawWordPlaque,
@@ -14,6 +14,8 @@ import {
   useGameEngine,
   type GameEngineActions
 } from '../../../engine'
+import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
+import aegisFleetBg from '../../../assets/images/aegis_fleet_bg_1797212958587.jpg'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
@@ -45,6 +47,7 @@ const ULT_CHARGE_MAX = 5
 export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('falling-words')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const backdropImgRef = useBackdropImage(aegisFleetBg)
   const fxRef = useRef(new CanvasFxSystem())
 
   const meteorsRef = useRef<MeteorWord[]>([])
@@ -73,7 +76,9 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
     })
 
     const topBusy = active.filter((w) => w.y < 120)
-    const openLanes = LANES.filter((lane) => topBusy.every((w) => Math.abs(w.xRatio - lane) >= 0.12))
+    const openLanes = LANES.filter((lane) =>
+      topBusy.every((w) => Math.abs(w.xRatio - lane) >= 0.12)
+    )
     const pool = openLanes.length > 0 ? openLanes : LANES
     const xRatio = pool[Math.floor(Math.random() * pool.length)]
     const speed = (38 + (level - 1) * 7.5) * (0.9 + Math.random() * 0.24)
@@ -135,7 +140,13 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       lockedRef.current = null
       fxRef.current.triggerShake(0.9, 0, 1)
       fxRef.current.triggerHitStop(0.05)
-      fxRef.current.popup(width * 0.5, height * 0.38, `ORBITAL BARRAGE · +${totalGained}`, '#facc15', true)
+      fxRef.current.popup(
+        width * 0.5,
+        height * 0.38,
+        `ORBITAL BARRAGE · +${totalGained}`,
+        '#facc15',
+        true
+      )
       actions.playSfx('powerup')
       actions.announce('Orbital Flak Barrage — Sky Cleared!', 'powerup')
       spawnMeteor(actions)
@@ -160,28 +171,14 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
     ctx.save()
     fx.applyCamera(ctx)
 
-    // Orbital deep-space sky with nebula clouds and Earth limb
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, height)
-    bgGrad.addColorStop(0, '#040714')
-    bgGrad.addColorStop(0.55, '#0b1430')
-    bgGrad.addColorStop(0.86, '#10244a')
-    bgGrad.addColorStop(1, '#14335e')
-    ctx.fillStyle = bgGrad
-    ctx.fillRect(0, 0, width, height)
-
-    const neb1 = ctx.createRadialGradient(
-      width * 0.22,
-      height * 0.26,
-      10,
-      width * 0.22,
-      height * 0.26,
-      width * 0.36
-    )
-    neb1.addColorStop(0, 'rgba(99, 102, 241, 0.2)')
-    neb1.addColorStop(0.55, 'rgba(56, 189, 248, 0.08)')
-    neb1.addColorStop(1, 'rgba(0, 0, 0, 0)')
-    ctx.fillStyle = neb1
-    ctx.fillRect(0, 0, width, height)
+    // Photorealistic deep-space orbital backdrop with atmospheric depth
+    drawCoverBackdrop(ctx, backdropImgRef.current, width, height, {
+      fallbackTop: '#040714',
+      fallbackBottom: '#14335e',
+      scrimTop: 0.45,
+      scrimBottom: 0.62,
+      vignetteStrength: 0.38
+    })
 
     // Distant ringed planet
     ctx.save()
@@ -302,7 +299,13 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad)
       }
       ctx.closePath()
-      ctx.fillStyle = m.isBoss ? (m.hp < m.maxHp ? '#7c2d12' : '#451a03') : m.isEmp ? '#422006' : '#334155'
+      ctx.fillStyle = m.isBoss
+        ? m.hp < m.maxHp
+          ? '#7c2d12'
+          : '#451a03'
+        : m.isEmp
+          ? '#422006'
+          : '#334155'
       ctx.fill()
       ctx.lineWidth = isLocked || m.isEmp || m.isBoss ? 2.1 : 1.25
       ctx.strokeStyle = m.isBoss
@@ -492,7 +495,10 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
           ? survivors.find((m) => m.id === lockedRef.current)
           : undefined) ?? [...survivors].sort((a, b) => b.y - a.y)[0]
       if (aimTarget) {
-        const desired = Math.atan2(aimTarget.y - (height - 22), aimTarget.xRatio * width - width / 2)
+        const desired = Math.atan2(
+          aimTarget.y - (height - 22),
+          aimTarget.xRatio * width - width / 2
+        )
         turretAngleRef.current += (desired - turretAngleRef.current) * Math.min(1, simDt * 16)
       }
 
@@ -648,6 +654,16 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     }
   })
+
+  useEffect(() => {
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell

@@ -5,7 +5,7 @@
  * fires real physical bullets with knockback and destroys one letter cleanly.
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   CanvasFxSystem,
   drawWordPlaque,
@@ -511,7 +511,10 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
         if (threat.dist <= CORE_DIST) {
           breaches += 1
           fxRef.current.burst(width / 2, height / 2, ['#ef4444', '#fca5a5'], { count: 18 })
-          fxRef.current.ring(width / 2, height / 2, '#ef4444', { startRadius: 24, expandSpeed: 185 })
+          fxRef.current.ring(width / 2, height / 2, '#ef4444', {
+            startRadius: 24,
+            expandSpeed: 185
+          })
           if (lockedRef.current === threat.id) lockedRef.current = null
         } else {
           survivors.push(threat)
@@ -621,7 +624,11 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
         fxRef.current.popup(
           x,
           y - 16,
-          target.isBoss ? `CARRIER DESTROYED +${gained}` : target.isEmp ? `EMP BLAST +${gained}` : `+${gained}`,
+          target.isBoss
+            ? `CARRIER DESTROYED +${gained}`
+            : target.isEmp
+              ? `EMP BLAST +${gained}`
+              : `+${gained}`,
           heavy ? '#facc15' : '#fbbf24',
           heavy
         )
@@ -648,6 +655,16 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     }
   })
+
+  useEffect(() => {
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell

@@ -653,18 +653,6 @@ export default function TypingTest({
                   onClick={focusTyping}
                 >
                   <div className="typing-spotlight" />
-                  <div
-                    className="caps-edge-blob"
-                    data-active={engine.capsLock}
-                    aria-live="polite"
-                    aria-hidden={!engine.capsLock}
-                  >
-                    <span className="caps-edge-aura" />
-                    <span className="caps-edge-tab">
-                      <span className="caps-edge-dot" />
-                      <span className="caps-edge-label">caps</span>
-                    </span>
-                  </div>
                   {engine.loading ? <LoadingStream /> : <WordStream engine={engine} />}
                 </div>
               }

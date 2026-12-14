@@ -5,7 +5,7 @@
  * hit-stop on Brute/Grenadier kills, and letter-by-letter destruction (zero blinking).
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import streetBgUrl from '../../../assets/images/zombie_outbreak_bg_1797182594768.jpg'
 import {
   CanvasFxSystem,
@@ -85,7 +85,8 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
 
     const text = actions.nextWord({
       minLength: kind === 'boss' || kind === 'brute' ? 5 : kind === 'sprinter' ? 3 : 4,
-      maxLength: kind === 'boss' || kind === 'brute' ? 9 : kind === 'sprinter' ? 5 : Math.min(8, 5 + level),
+      maxLength:
+        kind === 'boss' || kind === 'brute' ? 9 : kind === 'sprinter' ? 5 : Math.min(8, 5 + level),
       excludeFirstLetters: active.map((z) => z.text[0] ?? ''),
       excludeWords: active.map((z) => z.text)
     })
@@ -542,7 +543,8 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
               : target.kind === 'grenadier'
                 ? 30
                 : 15
-        const heavy = target.kind === 'boss' || target.kind === 'brute' || target.kind === 'grenadier'
+        const heavy =
+          target.kind === 'boss' || target.kind === 'brute' || target.kind === 'grenadier'
         const gained = actions.completeWord(target.text, bonus)
 
         fxRef.current.triggerShake(heavy ? 0.85 : 0.35, -nx, -ny)
@@ -598,6 +600,16 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     }
   })
+
+  useEffect(() => {
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell

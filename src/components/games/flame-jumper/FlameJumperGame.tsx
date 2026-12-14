@@ -13,6 +13,8 @@ import {
   readCanvasPalette,
   useGameEngine
 } from '../../../engine'
+import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
+import skyHopperBg from '../../../assets/images/sky_hopper_bg_1797206759703.jpg'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
@@ -34,6 +36,7 @@ const HAZARD_KINDS: HazardKind[] = ['fire', 'fireball', 'spikes', 'drone']
 export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('flame-jumper')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const backdropImgRef = useBackdropImage(skyHopperBg)
   const fxRef = useRef(new CanvasFxSystem())
   const hazardsRef = useRef<Hazard[]>([])
   const playerYRef = useRef(0)
@@ -58,11 +61,16 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
     const rect = canvasRef.current?.getBoundingClientRect()
     if (rect) {
       const accent = readCanvasPalette().accent
-      fxRef.current.burst(rect.width * 0.2, rect.height * 0.8 - playerYRef.current, [accent, '#ffffff'], {
-        count: isDouble ? 14 : 9,
-        kind: 'dust',
-        gravity: 160
-      })
+      fxRef.current.burst(
+        rect.width * 0.2,
+        rect.height * 0.8 - playerYRef.current,
+        [accent, '#ffffff'],
+        {
+          count: isDouble ? 14 : 9,
+          kind: 'dust',
+          gravity: 160
+        }
+      )
       if (isDouble) {
         fxRef.current.ring(rect.width * 0.2, rect.height * 0.8 - playerYRef.current, accent, {
           startRadius: 8,
@@ -112,15 +120,22 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
     ctx.clearRect(0, 0, width, height)
     ctx.save()
     fxRef.current.applyCamera(ctx)
-    ctx.fillStyle = palette.bg
-    ctx.fillRect(-16, -16, width + 32, height + 32)
+    drawCoverBackdrop(ctx, backdropImgRef.current, width, height, {
+      fallbackTop: palette.bg,
+      fallbackBottom: '#1c0f0a',
+      scrimTop: 0.48,
+      scrimBottom: 0.66,
+      panX: -((scrollRef.current * 0.03) % 16),
+      vignetteStrength: 0.4
+    })
 
-    // Warm horizon atmospheric glow
-    const skyGlow = ctx.createLinearGradient(0, groundY - 170, 0, groundY)
-    skyGlow.addColorStop(0, 'transparent')
-    skyGlow.addColorStop(1, 'rgba(249, 115, 22, 0.08)')
-    ctx.fillStyle = skyGlow
-    ctx.fillRect(0, groundY - 170, width, 170)
+    // Rising ambient volcanic ash embers
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.45)'
+    for (let i = 0; i < 14; i += 1) {
+      const ex = width - ((scrollRef.current * 0.35 + i * 97) % (width + 40)) + 20
+      const ey = groundY - ((t * 28 + i * 53) % (groundY * 0.85))
+      ctx.fillRect(ex, ey, 2.2, 2.2)
+    }
 
     // Distant volcanic mountain parallax (2 depth layers)
     ctx.fillStyle = `${palette.line}45`
@@ -169,81 +184,202 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
     for (const h of hazardsRef.current) {
       const baseY = groundY - h.altitude
       if (h.kind === 'fire') {
-        const f1 = Math.sin(t * 20 + h.id) * 6
-        const f2 = Math.cos(t * 17 + h.id) * 5
+        const f1 = Math.sin(t * 18 + h.id) * 6.5
+        const f2 = Math.cos(t * 15 + h.id * 1.7) * 5.5
+        const f3 = Math.sin(t * 23 + h.id * 0.9) * 4
+        const hw = h.width * 0.5
 
-        // Lava vent base plate
-        ctx.fillStyle = '#292524'
+        // Warm ambient firelight spill onto basalt deck (layered zero-blur glow)
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.14)'
         ctx.beginPath()
-        ctx.roundRect(h.x - h.width * 0.56, baseY - 5, h.width * 1.12, 7, 3)
+        ctx.ellipse(h.x, baseY - 10, h.width * 1.15, h.height * 0.85, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.14)'
+        ctx.beginPath()
+        ctx.ellipse(h.x, baseY - 8, h.width * 0.72, h.height * 0.52, 0, 0, Math.PI * 2)
         ctx.fill()
 
-        const glow = ctx.createRadialGradient(h.x, baseY - 14, 4, h.x, baseY - 14, h.width)
-        glow.addColorStop(0, 'rgba(249,115,22,0.42)')
-        glow.addColorStop(1, 'transparent')
-        ctx.fillStyle = glow
+        // Cracked forged magma pit base with red-hot glowing fissure
+        ctx.fillStyle = '#1c1917'
         ctx.beginPath()
-        ctx.arc(h.x, baseY - 14, h.width, 0, Math.PI * 2)
+        ctx.roundRect(h.x - hw * 1.15, baseY - 6, h.width * 1.15, 8, 3)
         ctx.fill()
-
         ctx.fillStyle = '#ea580c'
+        ctx.fillRect(h.x - hw * 0.85, baseY - 4.5, h.width * 0.85, 2.5)
+
+        // Layer 1: Deep crimson outer licking flames (3 organic tongues)
+        ctx.fillStyle = '#dc2626'
         ctx.beginPath()
-        ctx.moveTo(h.x - h.width / 2, baseY - 2)
-        ctx.quadraticCurveTo(h.x - h.width * 0.28, baseY - h.height - f1, h.x, baseY - h.height * 0.65)
-        ctx.quadraticCurveTo(h.x + h.width * 0.28, baseY - h.height + f2, h.x + h.width / 2, baseY - 2)
+        ctx.moveTo(h.x - hw, baseY - 3)
+        ctx.bezierCurveTo(
+          h.x - hw * 1.05,
+          baseY - h.height * 0.55,
+          h.x - hw * 0.55 + f2 * 0.5,
+          baseY - h.height * 0.95 + f1,
+          h.x - hw * 0.32 + f1 * 0.4,
+          baseY - h.height * 0.92 + f2 * 0.4
+        )
+        ctx.bezierCurveTo(
+          h.x - hw * 0.12,
+          baseY - h.height * 0.55,
+          h.x - hw * 0.08 + f3 * 0.5,
+          baseY - h.height * 1.15 - f1 * 0.5,
+          h.x + f2 * 0.35,
+          baseY - h.height * 1.12 - f3 * 0.3
+        )
+        ctx.bezierCurveTo(
+          h.x + hw * 0.22,
+          baseY - h.height * 0.6,
+          h.x + hw * 0.55 - f1 * 0.4,
+          baseY - h.height * 0.92 + f2,
+          h.x + hw * 0.48 + f3 * 0.3,
+          baseY - h.height * 0.85
+        )
+        ctx.bezierCurveTo(
+          h.x + hw * 0.95,
+          baseY - h.height * 0.48,
+          h.x + hw * 1.05,
+          baseY - h.height * 0.22,
+          h.x + hw,
+          baseY - 3
+        )
         ctx.closePath()
         ctx.fill()
 
+        // Layer 2: Rich luminous burnt-orange mid-flame
+        ctx.fillStyle = '#f97316'
+        ctx.beginPath()
+        ctx.moveTo(h.x - hw * 0.78, baseY - 3)
+        ctx.bezierCurveTo(
+          h.x - hw * 0.72,
+          baseY - h.height * 0.65,
+          h.x - hw * 0.18 + f1 * 0.45,
+          baseY - h.height * 0.98,
+          h.x + f3 * 0.4,
+          baseY - h.height * 0.96 - f2 * 0.3
+        )
+        ctx.bezierCurveTo(
+          h.x + hw * 0.26 - f2 * 0.35,
+          baseY - h.height * 0.72,
+          h.x + hw * 0.78,
+          baseY - h.height * 0.45,
+          h.x + hw * 0.78,
+          baseY - 3
+        )
+        ctx.closePath()
+        ctx.fill()
+
+        // Layer 3: Incandescent golden-amber inner flame
         ctx.fillStyle = '#facc15'
         ctx.beginPath()
-        ctx.moveTo(h.x - h.width * 0.28, baseY - 2)
-        ctx.quadraticCurveTo(h.x, baseY - h.height * 0.85 + f1 * 0.5, h.x + h.width * 0.28, baseY - 2)
+        ctx.moveTo(h.x - hw * 0.46, baseY - 3)
+        ctx.quadraticCurveTo(
+          h.x - hw * 0.12 + f2 * 0.3,
+          baseY - h.height * 0.72,
+          h.x + f1 * 0.25,
+          baseY - h.height * 0.68
+        )
+        ctx.quadraticCurveTo(h.x + hw * 0.28, baseY - h.height * 0.44, h.x + hw * 0.46, baseY - 3)
         ctx.closePath()
         ctx.fill()
+
+        // Layer 4: White-hot thermal core + rising ember sparks
+        ctx.fillStyle = '#fefce8'
+        ctx.beginPath()
+        ctx.ellipse(h.x, baseY - 8, hw * 0.28, h.height * 0.18, 0, 0, Math.PI * 2)
+        ctx.fill()
+
+        ctx.fillStyle = '#fde047'
+        for (let e = 0; e < 3; e += 1) {
+          const phase = (t * 2.2 + h.id * 0.7 + e * 0.33) % 1
+          const ex = h.x + Math.sin(t * 7 + e * 2.4 + h.id) * (hw * 0.55)
+          const ey = baseY - h.height * (0.55 + phase * 0.85)
+          ctx.globalAlpha = 1 - phase
+          ctx.fillRect(ex, ey, 2.2, 2.2)
+        }
+        ctx.globalAlpha = 1
       } else if (h.kind === 'fireball') {
         const r = h.width / 2
         const cy = baseY - r - Math.abs(Math.sin(t * 7.5 + h.id)) * 16
 
-        // Flame tail
-        const tail = ctx.createLinearGradient(h.x - r, cy, h.x + r * 2.8, cy)
-        tail.addColorStop(0, 'rgba(239, 68, 68, 0.7)')
-        tail.addColorStop(1, 'rgba(249, 115, 22, 0)')
-        ctx.fillStyle = tail
+        // Layered multi-tone plasma wake tail
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.35)'
         ctx.beginPath()
-        ctx.moveTo(h.x, cy - r * 0.85)
-        ctx.lineTo(h.x + r * 2.8, cy)
-        ctx.lineTo(h.x, cy + r * 0.85)
+        ctx.moveTo(h.x, cy - r * 0.95)
+        ctx.lineTo(h.x + r * 3.2, cy)
+        ctx.lineTo(h.x, cy + r * 0.95)
         ctx.closePath()
         ctx.fill()
 
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.55)'
+        ctx.beginPath()
+        ctx.moveTo(h.x, cy - r * 0.58)
+        ctx.lineTo(h.x + r * 2.1, cy)
+        ctx.lineTo(h.x, cy + r * 0.58)
+        ctx.closePath()
+        ctx.fill()
+
+        // Glowing outer corona
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.28)'
+        ctx.beginPath()
+        ctx.arc(h.x, cy, r * 1.45, 0, Math.PI * 2)
+        ctx.fill()
+
+        // Incandescent molten core + dark cooled magma crust patches
         const orb = ctx.createRadialGradient(h.x - 3, cy - 3, 2, h.x, cy, r)
-        orb.addColorStop(0, '#fef08a')
-        orb.addColorStop(0.5, '#f97316')
-        orb.addColorStop(1, '#b91c1c')
+        orb.addColorStop(0, '#fefce8')
+        orb.addColorStop(0.35, '#facc15')
+        orb.addColorStop(0.7, '#f97316')
+        orb.addColorStop(1, '#991b1b')
         ctx.fillStyle = orb
         ctx.beginPath()
         ctx.arc(h.x, cy, r, 0, Math.PI * 2)
         ctx.fill()
+
+        // Rotating dark basalt crust fragments on the fireball
+        ctx.save()
+        ctx.translate(h.x, cy)
+        ctx.rotate(-t * 5 + h.id)
+        ctx.fillStyle = 'rgba(28, 25, 23, 0.55)'
+        ctx.beginPath()
+        ctx.arc(-r * 0.32, -r * 0.25, r * 0.26, 0, Math.PI * 2)
+        ctx.arc(r * 0.3, r * 0.22, r * 0.22, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
       } else if (h.kind === 'spikes') {
         const count = 3
         const sw = h.width / count
-        ctx.fillStyle = '#1e293b'
-        ctx.fillRect(h.x - h.width / 2 - 2, baseY - 4, h.width + 4, 4)
+        // Heavy bolted steel base plate
+        ctx.fillStyle = '#0f172a'
+        ctx.beginPath()
+        ctx.roundRect(h.x - h.width / 2 - 3, baseY - 5, h.width + 6, 6, 2)
+        ctx.fill()
+        ctx.fillStyle = '#ef4444'
+        ctx.fillRect(h.x - h.width / 2, baseY - 3.5, h.width, 1.5)
+
+        // Forged metallic double-bevel blades
         for (let i = 0; i < count; i += 1) {
           const sx = h.x - h.width / 2 + i * sw
-          ctx.fillStyle = palette.error
+          // Left shadow facet
+          ctx.fillStyle = '#475569'
           ctx.beginPath()
-          ctx.moveTo(sx, baseY - 3)
-          ctx.lineTo(sx + sw / 2, baseY - h.height)
-          ctx.lineTo(sx + sw, baseY - 3)
+          ctx.moveTo(sx + 1, baseY - 4)
+          ctx.lineTo(sx + sw * 0.5, baseY - h.height)
+          ctx.lineTo(sx + sw * 0.5, baseY - 4)
           ctx.closePath()
           ctx.fill()
-          ctx.fillStyle = 'rgba(255,255,255,0.28)'
+          // Right bright specular steel facet
+          ctx.fillStyle = '#cbd5e1'
           ctx.beginPath()
           ctx.moveTo(sx + sw * 0.5, baseY - h.height)
-          ctx.lineTo(sx + sw * 0.68, baseY - 3)
-          ctx.lineTo(sx + sw * 0.5, baseY - 3)
+          ctx.lineTo(sx + sw - 1, baseY - 4)
+          ctx.lineTo(sx + sw * 0.5, baseY - 4)
           ctx.closePath()
+          ctx.fill()
+          // Razor tip glint
+          ctx.fillStyle = '#ffffff'
+          ctx.beginPath()
+          ctx.arc(sx + sw * 0.5, baseY - h.height + 2, 1.4, 0, Math.PI * 2)
           ctx.fill()
         }
       } else {
@@ -372,7 +508,11 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
             const accent = readCanvasPalette().accent
             fxRef.current.triggerShake(0.55, 0, 1)
             fxRef.current.burst(px, groundY - 2, [accent, '#ffffff'], { count: 16, kind: 'spark' })
-            fxRef.current.ring(px, groundY - 2, accent, { startRadius: 10, expandSpeed: 160, duration: 0.3 })
+            fxRef.current.ring(px, groundY - 2, accent, {
+              startRadius: 10,
+              expandSpeed: 160,
+              duration: 0.3
+            })
           }
         }
       }
@@ -425,14 +565,21 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
           const err = readCanvasPalette().error
           fxRef.current.triggerShake(0.95, -1, 0.3)
           fxRef.current.triggerHitStop(0.045)
-          fxRef.current.burst(px, groundY - playerYRef.current - 22, [err, '#fca5a5'], { count: 18 })
+          fxRef.current.burst(px, groundY - playerYRef.current - 22, [err, '#fca5a5'], {
+            count: 18
+          })
           fxRef.current.popup(px, groundY - playerYRef.current - 58, '-1 SHIELD', err, true)
           actions.loseLife(1)
         } else if (!h.scored && !h.hit && hRight < pLeft) {
           h.scored = true
           actions.registerHit()
           actions.completeWord(h.kind, 15)
-          fxRef.current.popup(px + 10, groundY - playerYRef.current - 62, '+15', readCanvasPalette().accent)
+          fxRef.current.popup(
+            px + 10,
+            groundY - playerYRef.current - 62,
+            '+15',
+            readCanvasPalette().accent
+          )
         }
         if (h.x > -80) kept.push(h)
       }
@@ -449,6 +596,16 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
       if (key === 'ArrowDown') doFastDropOrSlide()
     }
   })
+
+  useEffect(() => {
+    if (engine.status !== 'playing') drawFrame()
+  })
+
+  useEffect(() => {
+    const onResize = () => drawFrame()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [drawFrame])
 
   return (
     <GameShell
