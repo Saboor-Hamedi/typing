@@ -1,7 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react'
 import type { TypingEngine } from '../../hooks/useTypingEngine'
-import type { KeyboardLightingMode } from '../../types'
+import {
+  TIME_LIMITS,
+  WORD_LIMITS,
+  type CrtBrightness,
+  type CrtPhosphor,
+  type Difficulty,
+  type KeyboardLightingMode,
+  type Mode,
+  type QuoteLength
+} from '../../types'
 import { useSettings } from '../../context/SettingsContext'
 import { cn, formatTime } from '../../lib/utils'
 
@@ -13,9 +22,29 @@ interface ComputerWorkstationProps {
   screenContent: ReactNode
   keyboardSlot?: ReactNode
   showKeyboard?: boolean
+  /** Render the interactive terminal command prompt (time/words/quote/difficulty/modifiers) inside the CRT screen. */
+  showPromptBar?: boolean
   lighting?: KeyboardLightingMode
   blindMode?: boolean
 }
+
+const PROMPT_MODES: { id: Mode; label: string }[] = [
+  { id: 'time', label: 'time' },
+  { id: 'words', label: 'words' },
+  { id: 'quote', label: 'quote' }
+]
+
+const PROMPT_DIFFICULTIES: { id: Difficulty; label: string }[] = [
+  { id: 'mixed', label: 'mix' },
+  { id: 'beginner', label: 'easy' },
+  { id: 'intermediate', label: 'med' },
+  { id: 'advanced', label: 'hard' }
+]
+
+const PROMPT_QUOTES: { id: QuoteLength; label: string }[] = [
+  { id: 'short', label: 'short' },
+  { id: 'long', label: 'long' }
+]
 
 function formatClock(date: Date): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -56,30 +85,35 @@ const DOT_MATRIX_WIDTH = DOT_WORD.length * (5 * 4.6) + (DOT_WORD.length - 1) * 7
 const DOT_MATRIX_HEIGHT = 7 * 4.6 + 2
 
 /**
- * Coiled keyboard cord path running from the keyboard's upper-left rear cable exit
- * smoothly across the wooden desk and curving into the CPU unit's front-left DIN jack.
+ * Coiled aviator cable routing from the left PC tower's bottom-front KB-LINK jack
+ * cleanly down into the mechanical keyboard's upper-left rear port.
  */
-const RETRO_CORD_PATH =
-  'M 185 36 C 148 36, 128 28, 126 17 C 124 7, 152 3, 212 3 L 222 3'
+const RETRO_CORD_PATH = 'M 72 2 C 72 16, 86 18, 120 18 C 154 18, 168 22, 168 35'
 
 const CORD_COIL_CENTERS: Array<{ x: number; y: number; rot: number }> = [
-  { x: 178, y: 35.5, rot: 2 },
-  { x: 169, y: 34.8, rot: 8 },
-  { x: 160, y: 33.4, rot: 14 },
-  { x: 151, y: 31.4, rot: 22 },
-  { x: 142, y: 28.6, rot: 34 },
-  { x: 134, y: 24.6, rot: 52 },
-  { x: 128, y: 19.4, rot: 74 },
-  { x: 127, y: 13.4, rot: 102 },
-  { x: 132, y: 8.6, rot: 130 },
-  { x: 141, y: 5.8, rot: 152 },
-  { x: 151, y: 4.3, rot: 166 },
-  { x: 161, y: 3.5, rot: 174 },
-  { x: 171, y: 3.2, rot: 178 },
-  { x: 181, y: 3.1, rot: 180 },
-  { x: 191, y: 3.0, rot: 180 },
-  { x: 201, y: 3.0, rot: 180 }
+  { x: 74, y: 10, rot: 78 },
+  { x: 82, y: 15.5, rot: 36 },
+  { x: 92, y: 17.5, rot: 12 },
+  { x: 102, y: 18, rot: 0 },
+  { x: 112, y: 18, rot: 0 },
+  { x: 122, y: 18, rot: 0 },
+  { x: 132, y: 18.2, rot: 6 },
+  { x: 142, y: 19, rot: 14 },
+  { x: 152, y: 21, rot: 28 },
+  { x: 161, y: 25.5, rot: 56 }
 ]
+
+const PHOSPHOR_COLORS: Record<CrtPhosphor, string> = {
+  emerald: '#6df2a7',
+  amber: '#fbbf24',
+  ice: '#5eead4'
+}
+
+const PHOSPHOR_LABELS: Record<CrtPhosphor, string> = {
+  emerald: 'Emerald',
+  amber: 'Amber',
+  ice: 'Ice'
+}
 
 export default function ComputerWorkstation({
   engine,
@@ -89,12 +123,14 @@ export default function ComputerWorkstation({
   screenContent,
   keyboardSlot,
   showKeyboard = true,
+  showPromptBar = false,
   lighting = 'accent',
   blindMode = false
 }: ComputerWorkstationProps) {
-  const { settings } = useSettings()
+  const { settings, update } = useSettings()
   const [clock, setClock] = useState(() => formatClock(new Date()))
-  const [crtBrightness, setCrtBrightness] = useState<'normal' | 'bright' | 'soft'>('normal')
+  const crtBrightness: CrtBrightness = settings.crtBrightness
+  const crtPhosphor: CrtPhosphor = settings.crtPhosphor
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -114,44 +150,403 @@ export default function ComputerWorkstation({
   const isRunning = engine.status === 'running'
   const comboLabel = engine.flowLevel >= 3 ? 'BLAZING' : engine.flowLevel >= 2 ? 'FLOW' : 'STREAK'
 
+  const phosphorHex = PHOSPHOR_COLORS[crtPhosphor]
   const cableAccentColor =
     lighting === 'rgb'
-      ? '#a855f7'
+      ? '#38bdf8'
       : lighting === 'aurora'
         ? '#2dd4bf'
         : lighting === 'ember'
           ? '#f97316'
-          : '#5ef29d'
+          : phosphorHex
   const pulseColor = blindMode || engine.lastCorrect ? cableAccentColor : '#ff6b6b'
 
   const cycleBrightness = () => {
-    setCrtBrightness((prev) =>
-      prev === 'normal' ? 'bright' : prev === 'bright' ? 'soft' : 'normal'
-    )
+    const next: CrtBrightness =
+      crtBrightness === 'normal' ? 'bright' : crtBrightness === 'bright' ? 'soft' : 'normal'
+    update({ crtBrightness: next })
+    onFocusScreen()
+  }
+
+  const cyclePhosphor = () => {
+    const next: CrtPhosphor =
+      crtPhosphor === 'emerald' ? 'amber' : crtPhosphor === 'amber' ? 'ice' : 'emerald'
+    update({ crtPhosphor: next })
     onFocusScreen()
   }
 
   return (
-    <div className="pc-workstation" data-crt-brightness={crtBrightness}>
-      {/* Warm wooden desk surface plane grounding the CPU unit and mechanical keyboard */}
-      <div className="pc-desk-surface" aria-hidden="true" />
+    <div
+      className="pc-workstation"
+      data-crt-brightness={crtBrightness}
+      data-crt-phosphor={crtPhosphor}
+      data-lighting={lighting}
+    >
+      {/* ── Top Deck: Left Vertical PC Tower + Gap + Right Studio CRT Monitor ─ */}
+      <div className="pc-top-deck">
+        {/* Left: Standalone Vertical Desktop Computer Tower */}
+        <aside className="pc-tower-unit" aria-label="Desktop computer tower">
+          <div className="pc-tower-accent-strip" aria-hidden="true" />
 
-      {/* ── Retro CRT Computer Monitor ───────────────────────────────────── */}
-      <section className="pc-crt-monitor" aria-label="Retro CRT computer monitor">
-        <div className="pc-crt-outer-shell">
-          <div className="pc-crt-recess">
-            {/* Curved dark phosphor CRT glass tube */}
-            <div className="pc-crt-glass" onClick={onFocusScreen}>
-              <div className="pc-crt-scanlines" aria-hidden="true" />
-              <div className="pc-crt-vignette" aria-hidden="true" />
-              <div className="pc-crt-reflection" aria-hidden="true" />
+          <div className="pc-tower-top">
+            <div className="flex items-center gap-1.5">
+              <span className="pc-cpu-badge" aria-hidden="true">
+                <span className="pc-cpu-badge-dot" />
+              </span>
+              <span className="pc-chassis-label select-none">TZ-84</span>
+            </div>
+            <span
+              className={cn('pc-led pc-floppy-led', engine.pressId > 0 && 'pc-led-tx')}
+              data-on={isRunning || engine.pressId > 0}
+              data-standby={!isRunning && engine.pressId === 0}
+              data-tip="Drive activity"
+              data-tip-pos="right"
+              style={{ ['--pc-led-color' as string]: cableAccentColor }}
+            />
+          </div>
 
-              {/* Compact CRT utility bar (restart + caps + clock) */}
-              <div className="pc-crt-topbar">
-                <span className="font-mono text-[9.5px] tracking-[0.14em] text-[#5ef29d]/60 select-none">
-                  {engine.capsLock ? 'CAPS ON' : 'CRT-84'}
-                </span>
-                <div className="flex items-center gap-2">
+          {/* 5.25" Drive bay with boot diskette */}
+          <div className="pc-floppy-bay">
+            <div className="pc-floppy-header">
+              <span className="pc-floppy-slot-guide" aria-hidden="true" />
+              <span className="pc-floppy-latch" aria-hidden="true" />
+            </div>
+            <div className="pc-floppy-slot">
+              <div className="pc-floppy-disk">
+                <span className="pc-floppy-label select-none">TypeZ OS</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Front precision cooling louver grille */}
+          <div className="pc-tower-grille" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+
+          {/* Hardware status LEDs */}
+          <div className="pc-tower-leds">
+            <span className="pc-tower-led-row" data-tip="Caps Lock indicator" data-tip-pos="right">
+              <span
+                className="pc-led"
+                data-on={engine.capsLock}
+                style={{ ['--pc-led-color' as string]: cableAccentColor }}
+              />
+              <span className={cn(engine.capsLock && 'pc-chassis-label-active')}>CAPS</span>
+            </span>
+            <span className="pc-tower-led-row" data-tip="Num Lock indicator" data-tip-pos="right">
+              <span
+                className="pc-led"
+                data-on={engine.numLock}
+                style={{ ['--pc-led-color' as string]: '#38bdf8' }}
+              />
+              <span className={cn(engine.numLock && 'pc-chassis-label-active')}>NUM</span>
+            </span>
+            <span className="pc-tower-led-row" data-tip="Typing streak flow" data-tip-pos="right">
+              <span
+                className="pc-led"
+                data-on={engine.flowLevel >= 1}
+                style={{
+                  ['--pc-led-color' as string]:
+                    engine.flowLevel >= 3
+                      ? '#fb7185'
+                      : engine.flowLevel >= 2
+                        ? '#2dd4bf'
+                        : cableAccentColor
+                }}
+              />
+              <span className={cn(engine.flowLevel >= 1 && 'pc-chassis-label-active')}>FLOW</span>
+            </span>
+          </div>
+
+          {/* Bottom aviator keyboard link port */}
+          <div className="pc-tower-port">
+            <div className="pc-cpu-din-jack" data-tip="Keyboard aviator link" data-tip-pos="right">
+              <span className="pc-cpu-din-plug" />
+            </div>
+            <span className="pc-chassis-label select-none">KB-LINK</span>
+          </div>
+        </aside>
+
+        {/* Right: Studio CRT Computer Monitor */}
+        <section className="pc-crt-monitor" aria-label="Studio CRT computer monitor">
+          <div className="pc-crt-outer-shell">
+            <div className="pc-crt-recess">
+              {/* Curved dark phosphor CRT glass tube */}
+              <div className="pc-crt-glass" onClick={onFocusScreen}>
+                <div className="pc-crt-scanlines" aria-hidden="true" />
+                <div className="pc-crt-vignette" aria-hidden="true" />
+                <div className="pc-crt-reflection" aria-hidden="true" />
+
+                {/* Compact CRT utility bar (status + restart + clock) */}
+                <div className="pc-crt-topbar">
+                  <span className="pc-crt-status-pill select-none">
+                    <span className="pc-crt-status-dot" aria-hidden="true" />
+                    {engine.capsLock ? 'CAPS LOCK' : 'CRT-84 // READY'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        onRestart()
+                        event.currentTarget.blur()
+                      }}
+                      data-tip="Restart test (Tab)"
+                      data-tip-pos="bottom"
+                      data-tip-align="right"
+                      aria-label="Restart typing test"
+                      className="pc-crt-restart-btn"
+                    >
+                      <RotateCcw size={11} />
+                    </button>
+                    <span className="tnum pc-crt-clock">{clock}</span>
+                  </div>
+                </div>
+
+                {/* Iconic dot-matrix TYPEZ banner + interactive OS command prompt */}
+                <header className="pc-crt-banner">
+                  <svg
+                    viewBox={`0 0 ${DOT_MATRIX_WIDTH} ${DOT_MATRIX_HEIGHT}`}
+                    className="pc-crt-wordmark"
+                    role="img"
+                    aria-label="TYPEZ"
+                  >
+                    {DOT_MATRIX_POINTS.map((pt, idx) => (
+                      <circle key={idx} cx={pt.x} cy={pt.y} r="1.75" />
+                    ))}
+                  </svg>
+                  {showPromptBar ? (
+                    <nav
+                      aria-label="Typing session command prompt"
+                      className={cn('pc-crt-cmdbar', isRunning && 'pc-crt-cmdbar-dim')}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <span className="pc-crt-cmd-prefix" aria-hidden="true">
+                        C:\TYPEZ&gt;
+                      </span>
+
+                      <div className="pc-crt-cmd-group">
+                        {PROMPT_MODES.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            className="pc-crt-cmd-btn"
+                            data-active={settings.mode === m.id}
+                            onClick={(event) => {
+                              update({ mode: m.id })
+                              event.currentTarget.blur()
+                              onFocusScreen()
+                            }}
+                          >
+                            {m.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <span className="pc-crt-cmd-sep" aria-hidden="true" />
+
+                      <div className="pc-crt-cmd-group">
+                        {settings.mode === 'time'
+                          ? TIME_LIMITS.map((limit) => (
+                              <button
+                                key={limit}
+                                type="button"
+                                className="pc-crt-cmd-btn tnum"
+                                data-active={settings.timeLimit === limit}
+                                onClick={(event) => {
+                                  update({ timeLimit: limit })
+                                  event.currentTarget.blur()
+                                  onFocusScreen()
+                                }}
+                              >
+                                {limit}s
+                              </button>
+                            ))
+                          : settings.mode === 'words'
+                            ? WORD_LIMITS.map((limit) => (
+                                <button
+                                  key={limit}
+                                  type="button"
+                                  className="pc-crt-cmd-btn tnum"
+                                  data-active={settings.wordLimit === limit}
+                                  onClick={(event) => {
+                                    update({ wordLimit: limit })
+                                    event.currentTarget.blur()
+                                    onFocusScreen()
+                                  }}
+                                >
+                                  {limit}
+                                </button>
+                              ))
+                            : PROMPT_QUOTES.map((q) => (
+                                <button
+                                  key={q.id}
+                                  type="button"
+                                  className="pc-crt-cmd-btn"
+                                  data-active={settings.quoteLength === q.id}
+                                  onClick={(event) => {
+                                    update({ quoteLength: q.id })
+                                    event.currentTarget.blur()
+                                    onFocusScreen()
+                                  }}
+                                >
+                                  {q.label}
+                                </button>
+                              ))}
+                      </div>
+
+                      <span className="pc-crt-cmd-sep" aria-hidden="true" />
+
+                      <div className="pc-crt-cmd-group">
+                        {PROMPT_DIFFICULTIES.map((diff) => (
+                          <button
+                            key={diff.id}
+                            type="button"
+                            className="pc-crt-cmd-btn"
+                            data-active={settings.difficulty === diff.id}
+                            onClick={(event) => {
+                              update({ difficulty: diff.id })
+                              event.currentTarget.blur()
+                              onFocusScreen()
+                            }}
+                          >
+                            {diff.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {settings.mode !== 'quote' && (
+                        <>
+                          <span className="pc-crt-cmd-sep" aria-hidden="true" />
+                          <div className="pc-crt-cmd-group">
+                            <button
+                              type="button"
+                              className="pc-crt-cmd-btn"
+                              data-active={settings.punctuation}
+                              onClick={(event) => {
+                                update({ punctuation: !settings.punctuation })
+                                event.currentTarget.blur()
+                                onFocusScreen()
+                              }}
+                            >
+                              @#
+                            </button>
+                            <button
+                              type="button"
+                              className="pc-crt-cmd-btn"
+                              data-active={settings.numbers}
+                              onClick={(event) => {
+                                update({ numbers: !settings.numbers })
+                                event.currentTarget.blur()
+                                onFocusScreen()
+                              }}
+                            >
+                              123
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </nav>
+                  ) : (
+                    <p className="pc-crt-subtitle">{sessionTitle}</p>
+                  )}
+                </header>
+
+                {/* Active phosphor typing stream */}
+                <div className="pc-screen-body cursor-text">{screenContent}</div>
+
+                {/* Phosphor terminal stats, segmented progress rail & ready prompt */}
+                <footer className="pc-crt-footer">
+                  <div className="pc-crt-stats">
+                    <span className="tnum">
+                      <strong>{settings.liveWpm ? engine.wpm : '--'}</strong> WPM
+                    </span>
+                    <span className="tnum">
+                      <strong>{engine.accuracy.toFixed(0)}%</strong> ACC
+                    </span>
+                    <span className="tnum">
+                      <strong>{progressValue}</strong> {isTime ? 'LEFT' : 'WORDS'}
+                    </span>
+                    <span className={cn('tnum', engine.errors > 0 && !blindMode && 'pc-crt-err')}>
+                      <strong>{engine.errors}</strong> ERRORS
+                    </span>
+                    {engine.streak >= 8 && (
+                      <span className="hidden tnum sm:inline">
+                        <strong>{engine.streak}x</strong> {comboLabel}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Retro segmented phosphor progress bar */}
+                  <div className="pc-crt-progress-track" aria-hidden="true">
+                    <div className="pc-crt-progress-fill" style={{ width: `${pct}%` }} />
+                  </div>
+
+                  <div className="pc-crt-prompt-row">
+                    <span>{isRunning ? 'Typing...' : 'Ready - type on keyboard'}</span>
+                    <span className="hidden sm:inline">
+                      {engine.capsLock ? 'SHIFT/CAPS' : 'ONLINE'}
+                    </span>
+                  </div>
+                </footer>
+              </div>
+            </div>
+
+            {/* Molded CRT monitor lower control bezel (brightness + phosphor tint + power) */}
+            <div className="pc-crt-controls">
+              <div className="flex items-center gap-2.5">
+                <span className="pc-crt-model-tag select-none">TYPEZ · CRT-84</span>
+                <span className="pc-crt-vent" aria-hidden="true" />
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                {/* Brightness rotary dial */}
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    cycleBrightness()
+                    event.currentTarget.blur()
+                  }}
+                  data-tip={`Brightness: ${crtBrightness}`}
+                  aria-label="Adjust CRT screen brightness"
+                  className="pc-crt-dial"
+                  data-level={crtBrightness}
+                >
+                  <span className="pc-crt-dial-notch" />
+                </button>
+
+                {/* Phosphor color tint dial — syncs both computer screen and keyboard buttons */}
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    cyclePhosphor()
+                    event.currentTarget.blur()
+                  }}
+                  data-tip={`Screen & Keys: ${PHOSPHOR_LABELS[crtPhosphor]}`}
+                  aria-label="Switch CRT & keyboard phosphor color"
+                  className="pc-crt-dial pc-crt-dial-tint"
+                  data-tint={crtPhosphor}
+                >
+                  <span className="pc-crt-dial-notch" />
+                </button>
+
+                <span className="pc-crt-divider" aria-hidden="true" />
+
+                {/* Physical square power/reset switch + glowing phosphor LED */}
+                <div className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="pc-led pc-crt-power-led"
+                    data-on="true"
+                    style={{ ['--pc-led-color' as string]: cableAccentColor }}
+                  />
                   <button
                     type="button"
                     onClick={(event) => {
@@ -159,235 +554,60 @@ export default function ComputerWorkstation({
                       onRestart()
                       event.currentTarget.blur()
                     }}
-                    title="Restart typing test (Tab)"
-                    aria-label="Restart typing test"
-                    className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded text-[#78f7b0]/70 transition-colors hover:bg-[#5ef29d]/15 hover:text-[#b4ffd3]"
-                  >
-                    <RotateCcw size={11} />
-                  </button>
-                  <span className="tnum font-mono text-[9.5px] text-[#5ef29d]/60">{clock}</span>
+                    data-tip="Reset session (Tab)"
+                    data-tip-align="right"
+                    aria-label="Reset typing session"
+                    className="pc-crt-power-btn"
+                  />
                 </div>
               </div>
-
-              {/* Iconic dot-matrix TYPEZ banner + session subtitle */}
-              <header className="pc-crt-banner">
-                <svg
-                  viewBox={`0 0 ${DOT_MATRIX_WIDTH} ${DOT_MATRIX_HEIGHT}`}
-                  className="pc-crt-wordmark"
-                  role="img"
-                  aria-label="TYPEZ"
-                >
-                  {DOT_MATRIX_POINTS.map((pt, idx) => (
-                    <circle key={idx} cx={pt.x} cy={pt.y} r="1.75" />
-                  ))}
-                </svg>
-                <p className="pc-crt-subtitle">{sessionTitle}</p>
-              </header>
-
-              {/* Active phosphor typing stream */}
-              <div className="pc-screen-body cursor-text">{screenContent}</div>
-
-              {/* Phosphor terminal stats, segmented progress rail & ready prompt */}
-              <footer className="pc-crt-footer">
-                <div className="pc-crt-stats">
-                  <span className="tnum">
-                    <strong>{settings.liveWpm ? engine.wpm : '--'}</strong> WPM
-                  </span>
-                  <span className="tnum">
-                    <strong>{engine.accuracy.toFixed(0)}%</strong> ACC
-                  </span>
-                  <span className="tnum">
-                    <strong>{progressValue}</strong> {isTime ? 'LEFT' : 'WORDS'}
-                  </span>
-                  <span className={cn('tnum', engine.errors > 0 && !blindMode && 'pc-crt-err')}>
-                    <strong>{engine.errors}</strong> ERRORS
-                  </span>
-                  {engine.streak >= 8 && (
-                    <span className="hidden tnum sm:inline">
-                      <strong>{engine.streak}x</strong> {comboLabel}
-                    </span>
-                  )}
-                </div>
-
-                {/* Retro segmented phosphor progress bar */}
-                <div className="pc-crt-progress-track" aria-hidden="true">
-                  <div className="pc-crt-progress-fill" style={{ width: `${pct}%` }} />
-                </div>
-
-                <div className="pc-crt-prompt-row">
-                  <span>{isRunning ? 'Typing...' : 'Ready - type on keyboard'}</span>
-                  <span className="hidden sm:inline">
-                    {engine.capsLock ? 'SHIFT/CAPS' : 'ONLINE'}
-                  </span>
-                </div>
-              </footer>
             </div>
           </div>
 
-          {/* Molded CRT monitor lower control bezel (dials + power button + green LED) */}
-          <div className="pc-crt-controls">
-            <span className="pc-crt-model-tag select-none">TYPEZ · CRT-84</span>
-
-            <div className="flex items-center gap-3">
-              {/* Recessed grille / contrast vent */}
-              <span className="pc-crt-vent" aria-hidden="true" />
-
-              {/* Brightness rotary dial */}
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  cycleBrightness()
-                  event.currentTarget.blur()
-                }}
-                title={`CRT brightness: ${crtBrightness} (click to adjust)`}
-                aria-label="Adjust CRT screen brightness"
-                className="pc-crt-dial"
-                data-level={crtBrightness}
-              >
-                <span className="pc-crt-dial-notch" />
-              </button>
-
-              {/* Contrast rotary dial */}
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  cycleBrightness()
-                  event.currentTarget.blur()
-                }}
-                title="CRT contrast dial"
-                aria-label="Adjust CRT contrast"
-                className="pc-crt-dial pc-crt-dial-contrast"
-              >
-                <span className="pc-crt-dial-notch" />
-              </button>
-
-              <span className="h-4 w-px bg-black/15" aria-hidden="true" />
-
-              {/* Physical square power button + glowing green power LED */}
-              <div className="flex flex-col items-center gap-[3px]">
-                <span
-                  aria-hidden="true"
-                  className="pc-led pc-crt-power-led"
-                  data-on="true"
-                  style={{ ['--pc-led-color' as string]: '#5ef29d' }}
-                />
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    onRestart()
-                    event.currentTarget.blur()
-                  }}
-                  title="Power / Reset session (Tab)"
-                  aria-label="Reset typing session"
-                  className="pc-crt-power-btn"
-                />
-              </div>
-            </div>
+          {/* Slim studio monitor base stand */}
+          <div className="pc-crt-stand" aria-hidden="true">
+            <span className="pc-crt-stand-neck" />
+            <span className="pc-crt-stand-foot" />
           </div>
-        </div>
+        </section>
+      </div>
 
-        {/* Low swivel base riser connecting CRT monitor to horizontal CPU desktop case */}
-        <div className="pc-crt-riser" aria-hidden="true" />
-      </section>
-
-      {/* ── Horizontal Desktop PC System Unit (CPU + 5.25" Floppy Drive) ─── */}
-      <section className="pc-cpu-unit" aria-label="Desktop computer system unit">
-        <div className="pc-cpu-faceplate">
-          {/* Left side: case badge, vent seam & front-left DIN keyboard jack */}
-          <div className="pc-cpu-left">
-            <div className="pc-cpu-top-row">
-              <span className="pc-cpu-badge" aria-hidden="true" />
-              <div className="pc-cpu-vents" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-                <span />
-              </div>
-            </div>
-
-            <div className="pc-cpu-groove" aria-hidden="true" />
-
-            <div className="pc-cpu-port-row">
-              {/* Front-left recessed DIN keyboard connector plug */}
-              <div className="pc-cpu-din-jack" title="Keyboard DIN-5 connected">
-                <span className="pc-cpu-din-plug" />
-              </div>
-              <span className="font-mono text-[7.5px] font-semibold tracking-[0.16em] text-[#5e5648]/80 select-none">
-                KB-IN
-              </span>
-            </div>
-          </div>
-
-          {/* Right side: 5.25" Floppy Disk Drive bay with "TypeZ - Boot Disk" */}
-          <div className="pc-floppy-bay">
-            <div className="pc-floppy-header">
-              <span className="pc-floppy-slot-guide" aria-hidden="true" />
-              <span
-                key={engine.pressId}
-                className={cn('pc-led pc-floppy-led', engine.pressId > 0 && 'pc-led-tx')}
-                data-on={isRunning || engine.pressId > 0}
-                data-standby={!isRunning && engine.pressId === 0}
-                style={{ ['--pc-led-color' as string]: '#5ef29d' }}
-                title="Floppy disk activity"
-              />
-              {/* Mechanical drive turn-latch */}
-              <span className="pc-floppy-latch" aria-hidden="true" />
-            </div>
-
-            {/* Dark floppy drive mouth with inserted black diskette + white printed label */}
-            <div className="pc-floppy-slot">
-              <div className="pc-floppy-disk">
-                <span className="pc-floppy-label select-none">TypeZ - Boot Disk</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        {/* Recessed rubber feet grounding the CPU case on the desk */}
-        <div className="pc-cpu-feet" aria-hidden="true">
-          <span />
-          <span />
-        </div>
-      </section>
-
-      {/* ── Coiled Spiral Beige Keyboard Cable (CPU DIN port ↔ Keyboard) ── */}
+      {/* ── Coiled Aviator Keyboard Cable (Left Tower ↔ Keyboard) ───────── */}
       {showKeyboard && (
         <div className="pc-cord-bridge" aria-hidden="true">
           <svg
-            viewBox="0 0 820 38"
+            viewBox="0 0 880 36"
             className="block h-full w-full overflow-visible"
-            preserveAspectRatio="xMidYMid meet"
+            preserveAspectRatio="none"
           >
-            {/* Soft contact shadow on the wooden desk */}
+            {/* Subtle ambient contact shadow */}
             <path
               d={RETRO_CORD_PATH}
               fill="none"
-              stroke="rgba(0, 0, 0, 0.48)"
-              strokeWidth="12"
+              stroke="rgba(0, 0, 0, 0.28)"
+              strokeWidth="10"
               strokeLinecap="round"
-              transform="translate(0, 4)"
+              transform="translate(0, 3)"
             />
 
-            {/* Inner core cord */}
+            {/* Inner braided cord */}
             <path
               d={RETRO_CORD_PATH}
               fill="none"
               stroke="var(--pc-cord-dark)"
-              strokeWidth="6.5"
+              strokeWidth="5.8"
               strokeLinecap="round"
             />
 
-            {/* Realistic beige spiral coils wrapping along the desk */}
+            {/* Coiled sleeve wraps */}
             {CORD_COIL_CENTERS.map((coil, idx) => (
               <rect
                 key={idx}
-                x={coil.x - 3}
-                y={coil.y - 6.2}
-                width="5.6"
-                height="12.4"
-                rx="2.8"
+                x={coil.x - 2.7}
+                y={coil.y - 5.4}
+                width="5.2"
+                height="10.8"
+                rx="2.6"
                 fill="var(--pc-cord-light)"
                 stroke="var(--pc-cord-dark)"
                 strokeWidth="0.9"
@@ -395,19 +615,19 @@ export default function ComputerWorkstation({
               />
             ))}
 
-            {/* Molded DIN strain-relief boot entering CPU front-left jack */}
+            {/* Metallic GX16 aviator connector collar */}
             <rect
-              x="212"
-              y="-3"
-              width="14"
-              height="12"
+              x="110"
+              y="12.5"
+              width="16"
+              height="11"
               rx="2.5"
-              fill="var(--pc-cord-light)"
+              fill="var(--pc-aviator-metal)"
               stroke="var(--pc-cord-dark)"
               strokeWidth="1"
             />
 
-            {/* Live data pulse traveling through the coiled cable into the CPU */}
+            {/* Live lighting-synced data pulse traveling through the cable */}
             {engine.pressId > 0 && (
               <path
                 key={engine.pressId}
@@ -423,68 +643,13 @@ export default function ComputerWorkstation({
         </div>
       )}
 
-      {/* ── Classic Retro Mechanical Desktop Keyboard ────────────────────── */}
+      {/* ── Precision Classic Popped-Up Mechanical Keyboard (exact 5px bezel) ── */}
       {showKeyboard && keyboardSlot && (
         <section
           className="pc-keyboard-chassis"
           data-lighting={lighting}
-          aria-label="Connected retro mechanical keyboard"
+          aria-label="Connected mechanical keyboard"
         >
-          {/* Slim top molded keyboard bezel with real hardware LEDs */}
-          <div className="pc-kb-header">
-            <span className="font-mono text-[8.5px] font-semibold tracking-[0.2em] text-[#5e5648]/85 select-none">
-              TZ-65 MECHANICAL
-            </span>
-            <div className="flex items-center gap-3 font-mono text-[8.5px] font-medium tracking-wider text-[#625a4c]">
-              <span className="flex items-center gap-1.5" title="Caps Lock status">
-                <span
-                  className="pc-led"
-                  data-on={engine.capsLock}
-                  style={{ ['--pc-led-color' as string]: '#5ef29d' }}
-                />
-                <span className={cn(engine.capsLock && 'font-semibold text-[#1f1c16]')}>CAPS</span>
-              </span>
-              <span className="hidden items-center gap-1.5 sm:flex" title="Num Lock status">
-                <span
-                  className="pc-led"
-                  data-on={engine.numLock}
-                  style={{ ['--pc-led-color' as string]: '#38bdf8' }}
-                />
-                <span className={cn(engine.numLock && 'font-semibold text-[#1f1c16]')}>NUM</span>
-              </span>
-              <span
-                className="hidden items-center gap-1.5 sm:flex"
-                title="Typing streak flow indicator"
-              >
-                <span
-                  className="pc-led"
-                  data-on={engine.flowLevel >= 1}
-                  style={{
-                    ['--pc-led-color' as string]:
-                      engine.flowLevel >= 3
-                        ? '#fb7185'
-                        : engine.flowLevel >= 2
-                          ? '#2dd4bf'
-                          : cableAccentColor
-                  }}
-                />
-                <span className={cn(engine.flowLevel >= 1 && 'font-semibold text-[#1f1c16]')}>
-                  FLOW
-                </span>
-              </span>
-              <span className="flex items-center gap-1.5" title="Keyboard DIN/USB link connected">
-                <span
-                  key={engine.pressId}
-                  className={cn('pc-led', engine.pressId > 0 && 'pc-led-tx')}
-                  data-on={isRunning || engine.pressId > 0}
-                  data-standby={!isRunning && engine.pressId === 0}
-                  style={{ ['--pc-led-color' as string]: '#34d399' }}
-                />
-                <span className="font-semibold text-[#2b261e]">USB</span>
-              </span>
-            </div>
-          </div>
-
           {keyboardSlot}
 
           {/* Subtle front acrylic LED diffuser bar along the keyboard lip */}

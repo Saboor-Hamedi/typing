@@ -1,0 +1,1511 @@
+/* ── Studio CRT Computer Workstation (Table-Free, Screen-Synced Palette) ──── */
+
+.pc-workstation {
+  /* Anodized graphite studio chassis (Complete Dark default) */
+  --pc-shell-hi: #2a2f37;
+  --pc-shell-mid: #1d2128;
+  --pc-shell-lo: #13161b;
+  --pc-shell-edge: #383f4a;
+  --pc-shell-deep: #0b0d11;
+  --pc-recess-top: #0f1216;
+  --pc-recess-bot: #22272f;
+  --pc-chassis-ink: rgba(212, 222, 234, 0.62);
+  --pc-chassis-ink-hi: rgba(242, 248, 255, 0.92);
+  --pc-cord-light: #363d48;
+  --pc-cord-dark: #14181f;
+  --pc-aviator-metal: #94a3b8;
+  --pc-plate: #090c0e;
+
+  /* Synchronized CRT Screen + Keyboard Phosphor Palette (Emerald default) */
+  --pc-crt-bg-hi: #10281d;
+  --pc-crt-bg-mid: #081710;
+  --pc-crt-bg-lo: #030a07;
+  --pc-crt-phosphor: #6df2a7;
+  --pc-crt-phosphor-rgb: 109, 242, 167;
+  --pc-crt-phosphor-bright: #d8ffe9;
+
+  /* Screen-matched dark glass-carbon keycap tokens (consumed by VirtualKeyboard.css) */
+  --pc-key-top: #102119;
+  --pc-key-bot: #09140f;
+  --pc-key-skirt: #040907;
+  --pc-key-border: rgba(109, 242, 167, 0.24);
+  --pc-mod-top: #0c1813;
+  --pc-mod-bot: #07100c;
+  --pc-mod-skirt: #030705;
+  --pc-mod-border: rgba(109, 242, 167, 0.16);
+  --pc-key-ink: rgba(206, 255, 228, 0.9);
+  --pc-key-sub-ink: rgba(109, 242, 167, 0.48);
+  --pc-mod-ink: rgba(142, 236, 184, 0.72);
+
+  /* Synchronized lighting theme tokens (applied to tower, monitor, and keyboard) */
+  --pc-led-a: var(--pc-crt-phosphor);
+  --pc-led-b: var(--pc-crt-phosphor);
+  --pc-led-c: var(--pc-crt-phosphor);
+
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 920px;
+  margin-inline: auto;
+  padding: 0;
+  isolation: isolate;
+}
+
+/* Unified Workstation Lighting Modes (applies to Tower + Monitor + Keyboard) */
+.pc-workstation[data-lighting='accent'] {
+  --pc-led-a: var(--pc-crt-phosphor);
+  --pc-led-b: var(--pc-crt-phosphor);
+  --pc-led-c: var(--pc-crt-phosphor);
+}
+
+.pc-workstation[data-lighting='rgb'] {
+  --pc-led-a: #38bdf8;
+  --pc-led-b: #a855f7;
+  --pc-led-c: #fb7185;
+}
+
+.pc-workstation[data-lighting='aurora'] {
+  --pc-led-a: #2dd4bf;
+  --pc-led-b: #38bdf8;
+  --pc-led-c: #818cf8;
+}
+
+.pc-workstation[data-lighting='ember'] {
+  --pc-led-a: #f59e0b;
+  --pc-led-b: #f97316;
+  --pc-led-c: #fb7185;
+}
+
+/* Complete White theme: precision brushed silver-titanium hardware housing */
+[data-theme='white'] .pc-workstation {
+  --pc-shell-hi: #eef1f5;
+  --pc-shell-mid: #dfe4ec;
+  --pc-shell-lo: #c9d0dc;
+  --pc-shell-edge: #b4bdcc;
+  --pc-shell-deep: #8b95a6;
+  --pc-recess-top: #b8c0ce;
+  --pc-recess-bot: #e3e7ee;
+  --pc-chassis-ink: rgba(45, 55, 72, 0.72);
+  --pc-chassis-ink-hi: rgba(17, 24, 39, 0.94);
+  --pc-cord-light: #475569;
+  --pc-cord-dark: #1e293b;
+  --pc-aviator-metal: #cbd5e1;
+}
+
+/* Complete Parchment theme: warm anodized titanium-stone hardware housing */
+[data-theme='parchment'] .pc-workstation {
+  --pc-shell-hi: #e4ddd0;
+  --pc-shell-mid: #d5ccbc;
+  --pc-shell-lo: #bfb5a2;
+  --pc-shell-edge: #a79c88;
+  --pc-shell-deep: #7f7563;
+  --pc-recess-top: #ada28e;
+  --pc-recess-bot: #dad2c3;
+  --pc-chassis-ink: rgba(68, 56, 42, 0.78);
+  --pc-chassis-ink-hi: rgba(32, 24, 16, 0.95);
+  --pc-cord-light: #4b4338;
+  --pc-cord-dark: #221e18;
+  --pc-aviator-metal: #c4baaa;
+}
+
+/* Phosphor Tint: Amber (syncs screen + keyboard buttons together) */
+.pc-workstation[data-crt-phosphor='amber'] {
+  --pc-crt-bg-hi: #251a0c;
+  --pc-crt-bg-mid: #140d05;
+  --pc-crt-bg-lo: #080502;
+  --pc-crt-phosphor: #fbbf24;
+  --pc-crt-phosphor-rgb: 251, 191, 36;
+  --pc-crt-phosphor-bright: #fef3c7;
+  --pc-key-top: #1f170c;
+  --pc-key-bot: #120d06;
+  --pc-key-skirt: #070502;
+  --pc-key-border: rgba(251, 191, 36, 0.26);
+  --pc-mod-top: #171109;
+  --pc-mod-bot: #0e0a05;
+  --pc-mod-skirt: #050402;
+  --pc-mod-border: rgba(251, 191, 36, 0.17);
+  --pc-key-ink: rgba(254, 240, 199, 0.92);
+  --pc-key-sub-ink: rgba(251, 191, 36, 0.52);
+  --pc-mod-ink: rgba(252, 211, 77, 0.74);
+}
+
+/* Phosphor Tint: Ice Cyan (syncs screen + keyboard buttons together) */
+.pc-workstation[data-crt-phosphor='ice'] {
+  --pc-crt-bg-hi: #0c2230;
+  --pc-crt-bg-mid: #06131c;
+  --pc-crt-bg-lo: #02080d;
+  --pc-crt-phosphor: #5eead4;
+  --pc-crt-phosphor-rgb: 94, 234, 212;
+  --pc-crt-phosphor-bright: #e0fffa;
+  --pc-key-top: #0d1d26;
+  --pc-key-bot: #071117;
+  --pc-key-skirt: #03070b;
+  --pc-key-border: rgba(94, 234, 212, 0.26);
+  --pc-mod-top: #0a161d;
+  --pc-mod-bot: #060d12;
+  --pc-mod-skirt: #020508;
+  --pc-mod-border: rgba(94, 234, 212, 0.17);
+  --pc-key-ink: rgba(214, 255, 249, 0.92);
+  --pc-key-sub-ink: rgba(94, 234, 212, 0.5);
+  --pc-mod-ink: rgba(134, 239, 224, 0.74);
+}
+
+/* ── Top Deck: Left Vertical PC Tower + Gap + Right Studio CRT Monitor ────── */
+
+.pc-top-deck {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+  gap: 14px;
+  width: 100%;
+}
+
+/* Left Standalone Desktop PC Tower */
+.pc-tower-unit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  width: 150px;
+  flex-shrink: 0;
+  padding: 10px 10px 10px 13px;
+  border-radius: 13px 13px 10px 10px;
+  background: linear-gradient(
+    180deg,
+    var(--pc-shell-hi) 0%,
+    var(--pc-shell-mid) 56%,
+    var(--pc-shell-lo) 100%
+  );
+  border: 1px solid var(--pc-shell-edge);
+  border-bottom: 5px solid var(--pc-shell-deep);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.22),
+    0 20px 38px -16px rgba(0, 0, 0, 0.54);
+  contain: layout style;
+  z-index: 3;
+}
+
+[data-theme='white'] .pc-tower-unit,
+[data-theme='parchment'] .pc-tower-unit {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    0 18px 34px -16px rgba(15, 23, 42, 0.22);
+}
+
+/* Lighting-synced vertical LED accent bar on the left tower edge */
+.pc-tower-accent-strip {
+  position: absolute;
+  left: 4px;
+  top: 12px;
+  bottom: 12px;
+  width: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    var(--pc-led-a) 0%,
+    var(--pc-led-b) 50%,
+    var(--pc-led-c) 100%
+  );
+  opacity: 0.75;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--pc-led-b) 55%, transparent);
+  transition: opacity 200ms ease;
+}
+
+.pc-workstation[data-lighting='off'] .pc-tower-accent-strip {
+  opacity: 0;
+}
+
+.pc-tower-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pc-tower-grille {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 2px;
+}
+
+.pc-tower-grille span {
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(0, 0, 0, 0.38);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.pc-tower-leds {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 7px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--pc-recess-top) 0%, var(--pc-recess-bot) 100%);
+  border: 1px solid rgba(0, 0, 0, 0.28);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--pc-chassis-ink);
+}
+
+.pc-tower-led-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pc-tower-port {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(0, 0, 0, 0.22);
+}
+
+/* ── Studio CRT Monitor (Right Side, Lighting-Synced) ─────────────────────── */
+
+.pc-crt-monitor {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  z-index: 3;
+}
+
+.pc-crt-outer-shell {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  width: 100%;
+  padding: 10px 12px 0 12px;
+  border-radius: 15px 15px 9px 9px;
+  background: linear-gradient(
+    180deg,
+    var(--pc-shell-hi) 0%,
+    var(--pc-shell-mid) 56%,
+    var(--pc-shell-lo) 100%
+  );
+  border: 1px solid var(--pc-shell-edge);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.24),
+    inset 2px 0 0 rgba(255, 255, 255, 0.09),
+    inset -2px 0 0 rgba(0, 0, 0, 0.22),
+    0 22px 44px -16px rgba(0, 0, 0, 0.56),
+    0 0 28px -12px color-mix(in srgb, var(--pc-led-b) 34%, transparent);
+}
+
+.pc-workstation[data-lighting='off'] .pc-crt-outer-shell {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.24),
+    inset 2px 0 0 rgba(255, 255, 255, 0.09),
+    inset -2px 0 0 rgba(0, 0, 0, 0.22),
+    0 22px 44px -16px rgba(0, 0, 0, 0.56);
+}
+
+[data-theme='white'] .pc-crt-outer-shell,
+[data-theme='parchment'] .pc-crt-outer-shell {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    inset 2px 0 0 rgba(255, 255, 255, 0.4),
+    inset -2px 0 0 rgba(0, 0, 0, 0.08),
+    0 18px 36px -16px rgba(15, 23, 42, 0.24),
+    0 0 24px -12px color-mix(in srgb, var(--pc-led-b) 28%, transparent);
+}
+
+/* Lighting-synced thin top rim accent across the monitor shell */
+.pc-crt-outer-shell::before {
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: -1px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--pc-led-a) 18%,
+    var(--pc-led-b) 50%,
+    var(--pc-led-c) 82%,
+    transparent 100%
+  );
+  opacity: 0.75;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.pc-workstation[data-lighting='off'] .pc-crt-outer-shell::before {
+  opacity: 0;
+}
+
+.pc-crt-recess {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  padding: 7px 8px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, var(--pc-recess-top) 0%, var(--pc-recess-bot) 100%);
+  border: 1px solid rgba(0, 0, 0, 0.44);
+  box-shadow:
+    inset 0 4px 10px rgba(0, 0, 0, 0.58),
+    0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* Thick curved real-glass CRT screen (strictly non-selectable text, isolated paint) */
+.pc-crt-glass {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 220px;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  contain: layout style;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 16px / 12px;
+  padding: 12px 22px 12px 22px;
+  background: radial-gradient(
+    ellipse 86% 76% at 50% 42%,
+    var(--pc-crt-bg-hi) 0%,
+    var(--pc-crt-bg-mid) 56%,
+    var(--pc-crt-bg-lo) 100%
+  );
+  border: 2px solid rgba(0, 0, 0, 0.88);
+  box-shadow:
+    inset 0 0 42px rgba(0, 0, 0, 0.88),
+    inset 0 0 24px color-mix(in srgb, var(--pc-led-b) 16%, transparent),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1.5px 0 color-mix(in srgb, var(--pc-led-b) 18%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--pc-led-b) 28%, transparent),
+    0 0 24px -6px color-mix(in srgb, var(--pc-led-b) 28%, transparent);
+  transition:
+    filter 160ms ease,
+    border-color 180ms ease;
+}
+
+.pc-crt-stand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.pc-crt-stand-neck {
+  width: 96px;
+  height: 7px;
+  background: linear-gradient(180deg, var(--pc-shell-deep) 0%, var(--pc-shell-lo) 100%);
+  border-inline: 1px solid var(--pc-shell-edge);
+}
+
+.pc-crt-stand-foot {
+  width: 220px;
+  height: 5px;
+  border-radius: 4px 4px 5px 5px;
+  background: linear-gradient(180deg, var(--pc-shell-mid) 0%, var(--pc-shell-deep) 100%);
+  border: 1px solid var(--pc-shell-edge);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+
+.pc-crt-glass * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pc-workstation[data-crt-brightness='bright'] .pc-crt-glass {
+  filter: brightness(1.14) contrast(1.04);
+}
+
+.pc-workstation[data-crt-brightness='soft'] .pc-crt-glass {
+  filter: brightness(0.88) contrast(0.96);
+}
+
+.pc-crt-scanlines {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.16) 3px
+  );
+  opacity: 0.42;
+}
+
+.pc-crt-vignette {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 42px 8px rgba(0, 0, 0, 0.68),
+    inset 0 14px 20px -12px rgba(255, 255, 255, 0.08);
+}
+
+/* Realistic curved CRT glass dome reflection & edge specular gloss */
+.pc-crt-reflection {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  border-radius: inherit;
+  background:
+    radial-gradient(
+      ellipse 68% 28% at 24% 6%,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.045) 44%,
+      transparent 72%
+    ),
+    linear-gradient(
+      122deg,
+      rgba(255, 255, 255, 0.075) 0%,
+      rgba(255, 255, 255, 0.02) 22%,
+      transparent 38%
+    ),
+    radial-gradient(
+      ellipse 70% 18% at 76% 96%,
+      rgba(var(--pc-crt-phosphor-rgb), 0.08) 0%,
+      transparent 68%
+    );
+}
+
+.pc-crt-topbar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1px;
+}
+
+.pc-crt-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: rgba(var(--pc-crt-phosphor-rgb), 0.72);
+}
+
+.pc-crt-status-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--pc-crt-phosphor);
+  box-shadow: 0 0 7px rgba(var(--pc-crt-phosphor-rgb), 0.85);
+}
+
+.pc-crt-restart-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  cursor: pointer;
+  color: rgba(var(--pc-crt-phosphor-rgb), 0.72);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.pc-crt-restart-btn:hover {
+  background: rgba(var(--pc-crt-phosphor-rgb), 0.15);
+  color: var(--pc-crt-phosphor-bright);
+}
+
+.pc-crt-clock {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: rgba(var(--pc-crt-phosphor-rgb), 0.65);
+}
+
+.pc-crt-banner {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.pc-crt-wordmark {
+  height: clamp(18px, 2.4vh, 24px);
+  width: auto;
+  fill: var(--pc-crt-phosphor);
+  filter: drop-shadow(0 0 7px rgba(var(--pc-crt-phosphor-rgb), 0.62));
+}
+
+.pc-crt-subtitle {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: rgba(var(--pc-crt-phosphor-rgb), 0.74);
+  text-shadow: 0 0 6px rgba(var(--pc-crt-phosphor-rgb), 0.35);
+}
+
+/* Interactive OS terminal command prompt inside the CRT screen */
+.pc-crt-cmdbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(var(--pc-crt-phosphor-rgb), 0.2);
+  background: rgba(var(--pc-crt-phosphor-rgb), 0.05);
+  font-family: var(--font-mono);
+  transition: opacity 200ms ease;
+}
+
+.pc-crt-cmdbar-dim {
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.pc-crt-cmd-prefix {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--pc-crt-phosphor);
+  text-shadow: 0 0 6px rgba(var(--pc-crt-phosphor-rgb), 0.55);
+}
+
+.pc-crt-cmd-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pc-crt-cmd-sep {
+  display: inline-block;
+  width: 1px;
+  height: 11px;
+  background: rgba(var(--pc-crt-phosphor-rgb), 0.24);
+}
+
+.pc-crt-cmd-btn {
+  cursor: pointer;
+  padding: 1.5px 5px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: rgba(var(--pc-crt-phosphor-rgb), 0.62);
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.pc-crt-cmd-btn:hover {
+  color: var(--pc-crt-phosphor-bright);
+  background: rgba(var(--pc-crt-phosphor-rgb), 0.12);
+}
+
+.pc-crt-cmd-btn[data-active='true'] {
+  color: var(--pc-crt-bg-lo);
+  background: var(--pc-crt-phosphor);
+  border-color: var(--pc-crt-phosphor-bright);
+  font-weight: 700;
+  box-shadow: 0 0 8px rgba(var(--pc-crt-phosphor-rgb), 0.55);
+}
+
+/* Typing stream calibration inside the phosphor CRT tube */
+.pc-crt-glass .pc-screen-body {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 6px 6px;
+}
+
+.pc-crt-glass .typing-canvas {
+  width: 100%;
+  padding: 4px 0;
+  border-radius: 4px;
+}
+
+.pc-crt-glass .typing-spotlight {
+  display: none;
+}
+
+.pc-crt-glass .typing-window {
+  font-size: clamp(1.2rem, 1.85vw, 1.58rem);
+  line-height: 1.62;
+  height: calc(1.62em * 3);
+  font-weight: 500;
+}
+
+.pc-crt-glass .focus-lane {
+  background: rgba(var(--pc-crt-phosphor-rgb), 0.06);
+  border-radius: 4px;
+}
+
+.pc-crt-glass .char {
+  color: rgba(var(--pc-crt-phosphor-rgb), 0.52);
+  text-shadow: 0 0 7px rgba(var(--pc-crt-phosphor-rgb), 0.22);
+}
+
+.pc-crt-glass .word[data-active='true'] .char {
+  color: rgba(var(--pc-crt-phosphor-rgb), 0.9);
+  text-shadow: 0 0 8px rgba(var(--pc-crt-phosphor-rgb), 0.42);
+}
+
+.pc-crt-glass .char.correct,
+.pc-crt-glass .word[data-active='true'] .char.correct {
+  color: var(--pc-crt-phosphor-bright);
+  text-shadow: 0 0 9px rgba(var(--pc-crt-phosphor-rgb), 0.72);
+}
+
+.pc-crt-glass .char.incorrect,
+.pc-crt-glass .word[data-active='true'] .char.incorrect,
+.pc-crt-glass .word[data-done='true'] .char.incorrect {
+  color: #ff7b7b;
+  text-shadow: 0 0 8px rgba(255, 107, 107, 0.65);
+}
+
+.pc-crt-glass .stream-blind .char.incorrect,
+.pc-crt-glass .stream-blind .char.missed,
+.pc-crt-glass .stream-blind .word[data-done='true'] .char.incorrect {
+  color: rgba(var(--pc-crt-phosphor-rgb), 0.65);
+  text-shadow: 0 0 6px rgba(var(--pc-crt-phosphor-rgb), 0.28);
+}
+
+.pc-crt-glass .caret {
+  background: var(--pc-crt-phosphor);
+  box-shadow: 0 0 12px rgba(var(--pc-crt-phosphor-rgb), 0.88);
+}
+
+.pc-crt-glass .caret-block {
+  background: rgba(var(--pc-crt-phosphor-rgb), 0.34);
+  border-left-color: var(--pc-crt-phosphor);
+}
+
+.pc-crt-glass .caret-outline {
+  background: rgba(var(--pc-crt-phosphor-rgb), 0.14);
+  border-color: var(--pc-crt-phosphor);
+}
+
+.pc-crt-glass .caret-pill {
+  background: rgba(var(--pc-crt-phosphor-rgb), 0.24);
+  border-color: var(--pc-crt-phosphor);
+}
+
+.pc-crt-footer {
+  position: relative;
+  z-index: 4;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(var(--pc-crt-phosphor-rgb), 0.22);
+  font-family: var(--font-mono);
+  color: rgba(var(--pc-crt-phosphor-rgb), 0.84);
+  text-shadow: 0 0 7px rgba(var(--pc-crt-phosphor-rgb), 0.38);
+}
+
+.pc-crt-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.pc-crt-stats strong {
+  color: var(--pc-crt-phosphor-bright);
+  font-weight: 600;
+}
+
+.pc-crt-err,
+.pc-crt-err strong {
+  color: #ff8585;
+  text-shadow: 0 0 7px rgba(255, 107, 107, 0.55);
+}
+
+.pc-crt-progress-track {
+  position: relative;
+  margin-top: 4px;
+  height: 4px;
+  width: 100%;
+  border-radius: 1px;
+  border: 1px solid rgba(var(--pc-crt-phosphor-rgb), 0.34);
+  background: rgba(var(--pc-crt-phosphor-rgb), 0.08);
+  overflow: hidden;
+}
+
+.pc-crt-progress-fill {
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--pc-crt-phosphor) 0px,
+    var(--pc-crt-phosphor) 6px,
+    rgba(0, 0, 0, 0.45) 6px,
+    rgba(0, 0, 0, 0.45) 8px
+  );
+  box-shadow: 0 0 8px rgba(var(--pc-crt-phosphor-rgb), 0.72);
+  transition: width 150ms ease-out;
+}
+
+.pc-crt-prompt-row {
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: rgba(var(--pc-crt-phosphor-rgb), 0.68);
+}
+
+/* Machined lower CRT control chin */
+.pc-crt-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding-inline: 8px 4px;
+  margin-top: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+[data-theme='white'] .pc-crt-controls,
+[data-theme='parchment'] .pc-crt-controls {
+  border-top-color: rgba(0, 0, 0, 0.12);
+}
+
+.pc-crt-model-tag {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: var(--pc-chassis-ink);
+}
+
+.pc-crt-vent {
+  display: inline-block;
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.45) 0px,
+    rgba(0, 0, 0, 0.45) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+.pc-crt-divider {
+  display: inline-block;
+  width: 1px;
+  height: 14px;
+  background: var(--pc-shell-edge);
+  opacity: 0.65;
+}
+
+.pc-crt-dial {
+  position: relative;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  cursor: pointer;
+  background: radial-gradient(
+    circle at 34% 30%,
+    var(--pc-shell-hi) 0%,
+    var(--pc-shell-mid) 58%,
+    var(--pc-shell-deep) 100%
+  );
+  border: 1px solid var(--pc-shell-edge);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.28);
+  transition:
+    transform 160ms ease,
+    border-color 140ms ease;
+}
+
+.pc-crt-dial:hover {
+  border-color: var(--pc-crt-phosphor);
+}
+
+.pc-crt-dial[data-level='bright'] {
+  transform: rotate(42deg);
+}
+
+.pc-crt-dial[data-level='soft'] {
+  transform: rotate(-42deg);
+}
+
+.pc-crt-dial-tint[data-tint='emerald'] {
+  transform: rotate(-35deg);
+}
+
+.pc-crt-dial-tint[data-tint='amber'] {
+  transform: rotate(0deg);
+}
+
+.pc-crt-dial-tint[data-tint='ice'] {
+  transform: rotate(35deg);
+}
+
+.pc-crt-dial-notch {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  width: 2px;
+  height: 4.5px;
+  border-radius: 1px;
+  transform: translateX(-50%);
+  background: var(--pc-crt-phosphor);
+  box-shadow: 0 0 4px rgba(var(--pc-crt-phosphor-rgb), 0.7);
+}
+
+.pc-crt-power-led {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+}
+
+.pc-crt-power-btn {
+  width: 16px;
+  height: 11px;
+  border-radius: 3px;
+  cursor: pointer;
+  background: linear-gradient(180deg, var(--pc-key-top) 0%, var(--pc-key-bot) 100%);
+  border: 1px solid var(--pc-key-border);
+  box-shadow:
+    0 1.5px 0 var(--pc-key-skirt),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 80ms ease;
+}
+
+.pc-crt-power-btn:hover {
+  border-color: var(--pc-crt-phosphor);
+}
+
+.pc-crt-power-btn:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.pc-crt-riser {
+  width: 78%;
+  height: 7px;
+  border-radius: 0 0 7px 7px;
+  background: linear-gradient(180deg, var(--pc-shell-deep) 0%, var(--pc-shell-lo) 70%);
+  border-inline: 1px solid var(--pc-shell-edge);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.45),
+    0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+/* ── Horizontal Desktop PC System Unit (Exact Match to Monitor Width) ─────── */
+
+.pc-cpu-unit {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  z-index: 2;
+}
+
+.pc-cpu-faceplate {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 14px 8px 14px;
+  border-radius: 8px 8px 6px 6px;
+  background: linear-gradient(
+    180deg,
+    var(--pc-shell-hi) 0%,
+    var(--pc-shell-mid) 56%,
+    var(--pc-shell-lo) 100%
+  );
+  border: 1px solid var(--pc-shell-edge);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.25),
+    0 16px 32px -12px rgba(0, 0, 0, 0.48);
+}
+
+[data-theme='white'] .pc-cpu-faceplate,
+[data-theme='parchment'] .pc-cpu-faceplate {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.12),
+    0 14px 26px -12px rgba(15, 23, 42, 0.22);
+}
+
+.pc-cpu-left {
+  display: flex;
+  flex: 1 1 52%;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 5px;
+}
+
+.pc-cpu-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pc-cpu-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 15px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--pc-key-top) 0%, var(--pc-key-bot) 100%);
+  border: 1px solid var(--pc-key-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.pc-cpu-badge-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--pc-crt-phosphor);
+  box-shadow: 0 0 6px rgba(var(--pc-crt-phosphor-rgb), 0.8);
+}
+
+.pc-cpu-vents {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  width: 60%;
+}
+
+.pc-cpu-vents span {
+  height: 1.5px;
+  border-radius: 1px;
+  background: rgba(0, 0, 0, 0.36);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.pc-cpu-groove {
+  height: 1.5px;
+  width: 100%;
+  border-radius: 1px;
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.pc-cpu-port-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 20px;
+}
+
+.pc-cpu-status-leds {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--pc-chassis-ink);
+}
+
+.pc-chassis-label {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--pc-chassis-ink);
+}
+
+.pc-chassis-label-active {
+  color: var(--pc-chassis-ink-hi);
+  font-weight: 700;
+}
+
+.pc-cpu-din-jack {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 13px;
+  border-radius: 3px;
+  background: #0b0e12;
+  border: 1px solid var(--pc-key-border);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.72);
+}
+
+.pc-cpu-din-plug {
+  width: 10px;
+  height: 8px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--pc-aviator-metal) 0%, #64748b 100%);
+  border: 1px solid rgba(0, 0, 0, 0.45);
+}
+
+/* 5.25" Drive Bay (inside left vertical tower) */
+.pc-floppy-bay {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 6px 7px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--pc-recess-top) 0%, var(--pc-recess-bot) 100%);
+  border: 1px solid var(--pc-shell-edge);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.32);
+}
+
+.pc-floppy-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pc-floppy-slot-guide {
+  height: 3px;
+  width: 54px;
+  border-radius: 1px;
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.pc-floppy-led {
+  width: 6px;
+  height: 4px;
+  border-radius: 1px;
+}
+
+.pc-floppy-latch {
+  width: 34px;
+  height: 7px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--pc-shell-hi) 0%, var(--pc-shell-lo) 100%);
+  border: 1px solid var(--pc-shell-edge);
+  box-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.35);
+}
+
+.pc-floppy-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  padding-inline: 10px;
+  border-radius: 3px;
+  background: #06080a;
+  border: 1px solid rgba(var(--pc-crt-phosphor-rgb), 0.16);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.88);
+}
+
+.pc-floppy-disk {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 86%;
+  height: 11px;
+  margin-top: 1px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--pc-key-top) 0%, var(--pc-key-bot) 100%);
+  border: 1px solid var(--pc-key-border);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+.pc-floppy-label {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 1px;
+  color: var(--pc-crt-phosphor);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 700;
+  line-height: 9px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.pc-cpu-feet {
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 26px;
+  height: 5px;
+}
+
+.pc-cpu-feet span {
+  width: 36px;
+  height: 5px;
+  border-radius: 0 0 3px 3px;
+  background: #0c0e12;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* ── Coiled Aviator Keyboard Cord Bridge ──────────────────────────────────── */
+
+.pc-cord-bridge {
+  position: relative;
+  width: 100%;
+  height: clamp(16px, 2.2vh, 24px);
+  margin-top: -3px;
+  margin-bottom: -4px;
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pc-cable-pulse {
+  stroke-dasharray: 28 320;
+  stroke-dashoffset: 28;
+  animation: pc-signal-up 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pc-signal-up {
+  0% {
+    stroke-dashoffset: 28;
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.92;
+  }
+  100% {
+    stroke-dashoffset: -240;
+    opacity: 0;
+  }
+}
+
+/* Hardware LED indicator wells */
+.pc-led {
+  position: relative;
+  display: inline-block;
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 999px;
+  background: rgba(120, 130, 145, 0.3);
+  box-shadow: inset 0 0.5px 1px rgba(0, 0, 0, 0.55);
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.pc-led[data-on='true'] {
+  background: var(--pc-led-color, var(--pc-crt-phosphor));
+  box-shadow:
+    0 0 7px 0.5px color-mix(in srgb, var(--pc-led-color, var(--pc-crt-phosphor)) 85%, transparent),
+    0 0 2px 0.5px var(--pc-led-color, var(--pc-crt-phosphor)),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+.pc-led[data-standby='true'] {
+  background: color-mix(in srgb, var(--pc-led-color, var(--pc-crt-phosphor)) 52%, transparent);
+  box-shadow: 0 0 4px
+    color-mix(in srgb, var(--pc-led-color, var(--pc-crt-phosphor)) 35%, transparent);
+}
+
+.pc-led-tx {
+  animation: pc-led-flash 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes pc-led-flash {
+  0% {
+    filter: brightness(1.75);
+    transform: scale(1.22);
+  }
+  100% {
+    filter: brightness(1);
+    transform: scale(1);
+  }
+}
+
+/* ── Classic Popped-Up Mechanical Keyboard Chassis (Exact 5px All Sides) ──── */
+
+.pc-keyboard-chassis {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  margin-inline: auto;
+  z-index: 4;
+  border-radius: 10px 10px 11px 11px;
+  padding: 5px;
+  background: linear-gradient(
+    180deg,
+    var(--pc-shell-hi) 0%,
+    var(--pc-shell-mid) 58%,
+    var(--pc-shell-lo) 100%
+  );
+  border: 1px solid var(--pc-shell-edge);
+  border-bottom: 8px solid var(--pc-shell-deep);
+  transform: perspective(1000px) rotateX(6deg);
+  transform-origin: center bottom;
+  contain: layout style;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 24px 38px -12px rgba(0, 0, 0, 0.64),
+    0 10px 16px -6px rgba(0, 0, 0, 0.44);
+  isolation: isolate;
+}
+
+[data-theme='white'] .pc-keyboard-chassis,
+[data-theme='parchment'] .pc-keyboard-chassis {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.82),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.16),
+    0 22px 34px -12px rgba(15, 23, 42, 0.28),
+    0 8px 14px -6px rgba(15, 23, 42, 0.18);
+}
+
+.pc-keyboard-chassis[data-lighting='accent'] {
+  --pc-led-a: var(--pc-crt-phosphor);
+  --pc-led-b: var(--pc-crt-phosphor);
+  --pc-led-c: var(--pc-crt-phosphor);
+}
+
+.pc-keyboard-chassis[data-lighting='rgb'] {
+  --pc-led-a: #38bdf8;
+  --pc-led-b: #a855f7;
+  --pc-led-c: #fb7185;
+}
+
+.pc-keyboard-chassis[data-lighting='aurora'] {
+  --pc-led-a: #2dd4bf;
+  --pc-led-b: #38bdf8;
+  --pc-led-c: #818cf8;
+}
+
+.pc-keyboard-chassis[data-lighting='ember'] {
+  --pc-led-a: #f59e0b;
+  --pc-led-b: #f97316;
+  --pc-led-c: #fb7185;
+}
+
+.pc-keyboard-chassis::before {
+  content: '';
+  position: absolute;
+  inset: 10px 22px -10px 22px;
+  z-index: -1;
+  border-radius: 16px;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--pc-led-a) 0%, var(--pc-led-b) 50%, var(--pc-led-c) 100%);
+  filter: blur(18px);
+  opacity: calc(var(--pc-glow-opacity) * 0.65);
+  transition: opacity 220ms ease;
+}
+
+.pc-keyboard-chassis[data-lighting='off']::before {
+  opacity: 0;
+}
+
+.pc-kb-underglow-bar {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: -4px;
+  height: 2.5px;
+  border-radius: 999px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--pc-led-a) 16%,
+    var(--pc-led-b) 50%,
+    var(--pc-led-c) 84%,
+    transparent 100%
+  );
+  opacity: calc(var(--pc-glow-opacity) + 0.35);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--pc-led-b) 58%, transparent);
+  transition: opacity 220ms ease;
+}
+
+.pc-keyboard-chassis[data-lighting='off'] .pc-kb-underglow-bar {
+  opacity: 0;
+}
+
+.pc-kb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1px 4px 5px 4px;
+}
+
+.pc-kb-leds {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--pc-chassis-ink);
+}
+
+/* Luminous line-art hands calibrated for dark screen-matched keycaps */
+.pc-keyboard-chassis .vk-hands-layer {
+  opacity: 0.92;
+}
+
+.pc-keyboard-chassis .vk-hand-outline {
+  stroke: rgba(235, 248, 242, 0.8);
+}
+
+.pc-keyboard-chassis .vk-hand-crease {
+  stroke: rgba(205, 232, 220, 0.45);
+}
+
+.pc-keyboard-chassis .vk-hand-crease-soft,
+.pc-keyboard-chassis .vk-hand-tick {
+  stroke: rgba(205, 232, 220, 0.32);
+}
+
+.pc-keyboard-chassis .vk-hand-nail,
+.pc-keyboard-chassis .vk-hand-nail-rim {
+  stroke: rgba(235, 248, 242, 0.65);
+}
+
+.pc-keyboard-chassis .vk-hand-active-fill {
+  fill: var(--pc-crt-phosphor);
+}
+
+.pc-keyboard-chassis .vk-hand-active-glow,
+.pc-keyboard-chassis .vk-hand-active-outline,
+.pc-keyboard-chassis .vk-hand-active-nail {
+  stroke: var(--pc-crt-phosphor-bright);
+}
+
+/* ── Responsive & Accessibility ───────────────────────────────────────────── */
+
+@media (max-height: 860px) {
+  .pc-workstation {
+    padding: 0;
+  }
+  .pc-crt-outer-shell {
+    padding: 8px 10px 0 10px;
+  }
+  .pc-crt-recess {
+    padding: 6px 7px;
+  }
+  .pc-crt-glass {
+    min-height: 175px;
+    padding: 8px 16px 8px 16px;
+  }
+  .pc-crt-wordmark {
+    height: 16px;
+  }
+  .pc-crt-banner {
+    gap: 3px;
+    margin-bottom: 4px;
+  }
+  .pc-crt-cmdbar {
+    padding: 2px 6px;
+    gap: 4px;
+  }
+  .pc-crt-cmd-btn,
+  .pc-crt-cmd-prefix {
+    font-size: 8.5px;
+  }
+  .pc-crt-glass .typing-window {
+    font-size: clamp(1.05rem, 1.6vw, 1.34rem);
+    line-height: 1.55;
+    height: calc(1.55em * 3);
+  }
+  .pc-crt-footer {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+  .pc-crt-controls {
+    height: 23px;
+  }
+  .pc-crt-riser {
+    height: 5px;
+  }
+  .pc-cpu-faceplate {
+    padding: 5px 11px 6px 11px;
+  }
+  .pc-cord-bridge {
+    height: 13px;
+  }
+  .pc-keyboard-chassis {
+    padding: 5px;
+    border-bottom-width: 6px;
+  }
+  .pc-keyboard-chassis .typing-keyboard {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .pc-tower-unit {
+    display: none;
+  }
+  .pc-top-deck {
+    gap: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .pc-workstation {
+    padding: 0;
+  }
+  .pc-crt-outer-shell {
+    padding: 7px 7px 0 7px;
+  }
+  .pc-crt-recess {
+    padding: 5px 6px;
+  }
+  .pc-cord-bridge {
+    height: 12px;
+  }
+  .pc-keyboard-chassis {
+    padding: 5px;
+    border-bottom-width: 5px;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-cable-pulse,
+  .pc-led-tx {
+    animation: none !important;
+  }
+  .pc-cable-pulse {
+    opacity: 0 !important;
+  }
+}

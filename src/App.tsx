@@ -198,12 +198,12 @@ export default function App() {
                   : view === 'games'
                     ? 'p-2.5 sm:p-4'
                     : view === 'type'
-                      ? 'px-3.5 py-3 sm:px-6 sm:py-4 lg:px-10 lg:py-4'
+                      ? 'px-3 py-1.5 sm:px-5 sm:py-2 lg:px-8 lg:py-2'
                       : 'px-3.5 py-5 sm:px-6 sm:py-7 lg:px-10 lg:py-8'
               }`}
             >
               {view === 'type' && (
-                <div className="flex min-h-0 flex-1 items-center justify-center">
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-stretch">
                   <TypingTest
                     key={typingKey}
                     onNavigateHistory={() => navigate('history')}

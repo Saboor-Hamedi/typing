@@ -3,14 +3,22 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode
 } from 'react'
-import { DEFAULT_SETTINGS, type Settings } from '../types'
+import { DEFAULT_SETTINGS, type CrtBrightness, type CrtPhosphor, type Settings } from '../types'
 import { loadAllSettings, persistAllSettings } from '../lib/api'
 import { normalizeLightingMode } from '../lib/lighting'
 import { normalizeThemeId } from '../lib/themes'
+
+declare global {
+  interface Window {
+    __TZ_INITIAL_SETTINGS__?: Partial<Settings>
+  }
+}
 
 interface SettingsContextValue {
   settings: Settings
@@ -21,28 +29,45 @@ interface SettingsContextValue {
 
 const SettingsContext = createContext<SettingsContextValue | null>(null)
 
+function normalizePhosphor(value: unknown): CrtPhosphor {
+  return value === 'amber' || value === 'ice' ? value : 'emerald'
+}
+
+function normalizeBrightness(value: unknown): CrtBrightness {
+  return value === 'bright' || value === 'soft' ? value : 'normal'
+}
+
+function mergeSettings(base: Settings, partial: Partial<Settings>): Settings {
+  return {
+    ...base,
+    ...partial,
+    theme: normalizeThemeId(partial.theme ?? base.theme),
+    keyboardLighting: normalizeLightingMode(partial.keyboardLighting ?? base.keyboardLighting),
+    crtPhosphor: normalizePhosphor(partial.crtPhosphor ?? base.crtPhosphor),
+    crtBrightness: normalizeBrightness(partial.crtBrightness ?? base.crtBrightness),
+    showHands: typeof partial.showHands === 'boolean' ? partial.showHands : base.showHands
+  }
+}
+
+function readBootstrappedSettings(): Settings {
+  if (typeof window !== 'undefined' && window.__TZ_INITIAL_SETTINGS__) {
+    return mergeSettings(DEFAULT_SETTINGS, window.__TZ_INITIAL_SETTINGS__)
+  }
+  return DEFAULT_SETTINGS
+}
+
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<Settings>(() => {
-    try {
-      const saved = localStorage.getItem('tz.theme')
-      return saved ? { ...DEFAULT_SETTINGS, theme: normalizeThemeId(saved) } : DEFAULT_SETTINGS
-    } catch {
-      return DEFAULT_SETTINGS
-    }
-  })
+  const [settings, setSettings] = useState<Settings>(() => readBootstrappedSettings())
   const [loaded, setLoaded] = useState(false)
+  const settingsRef = useRef(settings)
+  settingsRef.current = settings
 
   useEffect(() => {
     let cancelled = false
     loadAllSettings()
       .then((partial) => {
         if (cancelled) return
-        setSettings((prev) => ({
-          ...prev,
-          ...partial,
-          theme: normalizeThemeId(partial.theme ?? prev.theme),
-          keyboardLighting: normalizeLightingMode(partial.keyboardLighting ?? prev.keyboardLighting)
-        }))
+        setSettings((prev) => mergeSettings(prev, partial))
       })
       .catch(() => undefined)
       .finally(() => {
@@ -53,28 +78,25 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  useEffect(() => {
+  // Apply theme attribute synchronously before paint so theme changes feel instant
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = settings.theme
-    try {
-      localStorage.setItem('tz.theme', settings.theme)
-    } catch {
-      // ignore storage failures
-    }
   }, [settings.theme])
 
-  useEffect(() => {
-    if (!loaded) return
-    const timer = window.setTimeout(() => {
-      void persistAllSettings(settings)
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [settings, loaded])
-
   const update = useCallback((patch: Partial<Settings>) => {
-    setSettings((prev) => ({ ...prev, ...patch }))
+    setSettings((prev) => {
+      const next = mergeSettings(prev, patch)
+      settingsRef.current = next
+      void persistAllSettings(next)
+      return next
+    })
   }, [])
 
-  const reset = useCallback(() => setSettings(DEFAULT_SETTINGS), [])
+  const reset = useCallback(() => {
+    settingsRef.current = DEFAULT_SETTINGS
+    setSettings(DEFAULT_SETTINGS)
+    void persistAllSettings(DEFAULT_SETTINGS)
+  }, [])
 
   const value = useMemo(
     () => ({ settings, loaded, update, reset }),

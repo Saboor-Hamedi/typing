@@ -35,7 +35,6 @@ import type { SoundProfile } from '../../types'
 import LevelArt from '../levels/LevelArt'
 import CaretPreview from './CaretPreview'
 import ComputerWorkstation from './ComputerWorkstation'
-import ConfigBar from './ConfigBar'
 import VirtualKeyboard from './VirtualKeyboard'
 import WordStream from './WordStream'
 import ResultsPanel from './ResultsPanel'
@@ -287,14 +286,7 @@ export default function TypingTest({
   const [volumeOpen, setVolumeOpen] = useState(false)
   const [caretOpen, setCaretOpen] = useState(false)
   const [lightingOpen, setLightingOpen] = useState(false)
-  const [showHands, setShowHands] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('tz.workstationHands')
-      return saved === null ? true : saved === 'true'
-    } catch {
-      return true
-    }
-  })
+  const showHands = settings.showHands
   const [levelOutcome, setLevelOutcome] = useState<{ passed: boolean } | null>(null)
   const [lessonOutcome, setLessonOutcome] = useState<{ passed: boolean } | null>(null)
   const finished = engine.status === 'finished' && !!engine.result
@@ -431,18 +423,19 @@ export default function TypingTest({
     focusTyping()
   }, [engine.repeatSame, focusTyping])
 
+  // Stable callback so React.memo(Key) never re-renders all 61 keycaps on every keystroke
+  const handleVirtualKeyPress = useCallback(
+    (code: string, char?: string) => {
+      engine.pressVirtualKey(code, char)
+      focusTyping()
+    },
+    [engine.pressVirtualKey, focusTyping]
+  )
+
   const toggleHands = useCallback(() => {
-    setShowHands((prev) => {
-      const next = !prev
-      try {
-        localStorage.setItem('tz.workstationHands', String(next))
-      } catch {
-        // ignore storage errors
-      }
-      return next
-    })
+    update({ showHands: !settings.showHands })
     focusTyping()
-  }, [focusTyping])
+  }, [focusTyping, settings.showHands, update])
 
   const sessionTitle = level
     ? `Level ${level.level} · ${level.name}`
@@ -467,9 +460,9 @@ export default function TypingTest({
 
   return (
     <div
-      className={`typing-test-layout relative mx-auto flex h-full min-h-0 w-full flex-col justify-center ${
-        zen ? 'max-w-[960px]' : 'max-w-[880px]'
-      }`}
+      className={`typing-test-layout relative mx-auto flex h-full min-h-0 w-full flex-col ${
+        zen || finished ? 'justify-center' : 'justify-between'
+      } ${zen ? 'max-w-[960px]' : 'max-w-[920px]'}`}
     >
       <input
         ref={inputRef}
@@ -589,11 +582,7 @@ export default function TypingTest({
                 </button>
               )}
             </div>
-          ) : (
-            <div className="typing-config mb-2 flex min-h-[34px] items-center justify-center sm:mb-3">
-              <ConfigBar onRestart={restart} dim={engine.status === 'running'} />
-            </div>
-          )}
+          ) : null}
         </>
       )}
 
@@ -652,6 +641,7 @@ export default function TypingTest({
               onRestart={restart}
               onFocusScreen={focusTyping}
               showKeyboard={settings.showKeyboard || Boolean(lesson)}
+              showPromptBar={!showModeRibbon}
               lighting={settings.keyboardLighting}
               blindMode={settings.blindMode}
               screenContent={
@@ -679,7 +669,7 @@ export default function TypingTest({
                 </div>
               }
               keyboardSlot={
-                <div className={cn('typing-keyboard', showHands && 'pb-5 sm:pb-6')}>
+                <div className={cn('typing-keyboard', showHands && 'pb-2')}>
                   <VirtualKeyboard
                     variant="workstation"
                     lighting={settings.keyboardLighting}
@@ -692,10 +682,7 @@ export default function TypingTest({
                     typingActive={engine.status === 'running'}
                     showHands={showHands}
                     showFingers={settings.showFingerColors || Boolean(lesson)}
-                    onKeyPress={(code, char) => {
-                      engine.pressVirtualKey(code, char)
-                      focusTyping()
-                    }}
+                    onKeyPress={handleVirtualKeyPress}
                   />
                 </div>
               }
@@ -703,7 +690,7 @@ export default function TypingTest({
           )}
 
           {!zen && (
-            <div className="typing-footer relative z-20 mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-faint sm:mt-3.5">
+            <div className="typing-footer relative z-20 mt-1.5 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] text-faint sm:mt-2">
               <span className="hidden sm:inline">
                 <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">tab</kbd> restart
                 <span className="mx-2 opacity-40">·</span>
@@ -742,9 +729,10 @@ export default function TypingTest({
                       'icon-btn',
                       caretOpen && 'border-accent/40 bg-accent-soft text-accent'
                     )}
-                    title={`Caret style · ${
+                    data-tip={`Caret style · ${
                       CARET_STYLES.find((c) => c.id === settings.caretStyle)?.label ?? 'Beam'
                     }`}
+                    data-tip-align="right"
                     aria-label="Caret style"
                     aria-expanded={caretOpen}
                     onClick={() => {
@@ -819,9 +807,10 @@ export default function TypingTest({
                 <div ref={volumeRef} className="relative">
                   <button
                     className="icon-btn"
-                    title={
+                    data-tip={
                       settings.sound ? `Key sounds · ${settings.soundVolume}%` : 'Key sounds muted'
                     }
+                    data-tip-align="right"
                     aria-label="Key sound volume"
                     aria-expanded={volumeOpen}
                     onClick={() => {
@@ -942,11 +931,12 @@ export default function TypingTest({
                       (lightingOpen || settings.keyboardLighting !== 'off') &&
                         'border-accent/40 bg-accent-soft text-accent'
                     )}
-                    title={`Keyboard lighting · ${
+                    data-tip={`Workstation lighting · ${
                       KEYBOARD_LIGHTING_MODES.find((m) => m.id === settings.keyboardLighting)
                         ?.label ?? 'Theme Glow'
                     }`}
-                    aria-label="Keyboard lighting"
+                    data-tip-align="right"
+                    aria-label="Workstation lighting"
                     aria-expanded={lightingOpen}
                     onClick={() => {
                       setCaretOpen(false)
@@ -1019,7 +1009,8 @@ export default function TypingTest({
                     'icon-btn',
                     showHands && 'border-accent/40 bg-accent-soft text-accent'
                   )}
-                  title={showHands ? 'Hide typing hands overlay' : 'Show typing hands overlay'}
+                  data-tip={showHands ? 'Hide typing hands' : 'Show typing hands'}
+                  data-tip-align="right"
                   aria-label="Toggle typing hands"
                   aria-pressed={showHands}
                   onClick={(event) => {
@@ -1031,11 +1022,13 @@ export default function TypingTest({
                 </button>
                 <button
                   className="icon-btn"
-                  title={
+                  data-tip={
                     settings.blindMode
-                      ? 'Disable blind mode (Ctrl/⌘ E)'
-                      : 'Enable blind mode (Ctrl/⌘ E)'
+                      ? 'Disable blind mode (Ctrl E)'
+                      : 'Enable blind mode (Ctrl E)'
                   }
+                  data-tip-align="right"
+                  aria-label="Toggle blind mode"
                   onClick={(event) => {
                     update({ blindMode: !settings.blindMode })
                     event.currentTarget.blur()

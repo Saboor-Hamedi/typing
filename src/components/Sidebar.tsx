@@ -87,7 +87,8 @@ export default function Sidebar({ view, onChange }: SidebarProps) {
         <button
           type="button"
           onClick={cycleTheme}
-          title={`Theme: ${activeTheme.name} (click to cycle)`}
+          data-tip={`Theme: ${activeTheme.name}`}
+          data-tip-pos="right"
           aria-label={`Cycle theme (current: ${activeTheme.name})`}
           className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-sub transition-colors hover:text-text sm:h-10 sm:w-10"
         >

@@ -12,6 +12,8 @@ import KeyboardHandsOverlay, { type KeyboardGeometry, type KeyPoint } from './Ke
  */
 interface KeyDef {
   label: string
+  /** Optional shifted legend displayed subtly in the upper-left corner on workstation keycaps. */
+  subLabel?: string
   code: string
   w?: number
   /** Character this key produces, used to match against the expected char. */
@@ -44,19 +46,19 @@ const FINGER_COLORS: Record<Finger, string> = {
 
 const ROWS: KeyDef[][] = [
   [
-    { label: '`', code: 'Backquote', char: '`', finger: 'l-pinky' },
-    { label: '1', code: 'Digit1', char: '1', finger: 'l-pinky' },
-    { label: '2', code: 'Digit2', char: '2', finger: 'l-ring' },
-    { label: '3', code: 'Digit3', char: '3', finger: 'l-middle' },
-    { label: '4', code: 'Digit4', char: '4', finger: 'l-index' },
-    { label: '5', code: 'Digit5', char: '5', finger: 'l-index' },
-    { label: '6', code: 'Digit6', char: '6', finger: 'r-index' },
-    { label: '7', code: 'Digit7', char: '7', finger: 'r-index' },
-    { label: '8', code: 'Digit8', char: '8', finger: 'r-middle' },
-    { label: '9', code: 'Digit9', char: '9', finger: 'r-ring' },
-    { label: '0', code: 'Digit0', char: '0', finger: 'r-pinky' },
-    { label: '-', code: 'Minus', char: '-', finger: 'r-pinky' },
-    { label: '=', code: 'Equal', char: '=', finger: 'r-pinky' },
+    { label: '`', subLabel: '~', code: 'Backquote', char: '`', finger: 'l-pinky' },
+    { label: '1', subLabel: '!', code: 'Digit1', char: '1', finger: 'l-pinky' },
+    { label: '2', subLabel: '@', code: 'Digit2', char: '2', finger: 'l-ring' },
+    { label: '3', subLabel: '#', code: 'Digit3', char: '3', finger: 'l-middle' },
+    { label: '4', subLabel: '$', code: 'Digit4', char: '4', finger: 'l-index' },
+    { label: '5', subLabel: '%', code: 'Digit5', char: '5', finger: 'l-index' },
+    { label: '6', subLabel: '^', code: 'Digit6', char: '6', finger: 'r-index' },
+    { label: '7', subLabel: '&', code: 'Digit7', char: '7', finger: 'r-index' },
+    { label: '8', subLabel: '*', code: 'Digit8', char: '8', finger: 'r-middle' },
+    { label: '9', subLabel: '(', code: 'Digit9', char: '9', finger: 'r-ring' },
+    { label: '0', subLabel: ')', code: 'Digit0', char: '0', finger: 'r-pinky' },
+    { label: '-', subLabel: '_', code: 'Minus', char: '-', finger: 'r-pinky' },
+    { label: '=', subLabel: '+', code: 'Equal', char: '=', finger: 'r-pinky' },
     { label: 'Backspace', code: 'Backspace', w: 2, finger: 'r-pinky' }
   ],
   [
@@ -71,9 +73,9 @@ const ROWS: KeyDef[][] = [
     { label: 'I', code: 'KeyI', char: 'i', finger: 'r-middle' },
     { label: 'O', code: 'KeyO', char: 'o', finger: 'r-ring' },
     { label: 'P', code: 'KeyP', char: 'p', finger: 'r-pinky' },
-    { label: '[', code: 'BracketLeft', char: '[', finger: 'r-pinky' },
-    { label: ']', code: 'BracketRight', char: ']', finger: 'r-pinky' },
-    { label: '\\', code: 'Backslash', char: '\\', w: 1.5, finger: 'r-pinky' }
+    { label: '[', subLabel: '{', code: 'BracketLeft', char: '[', finger: 'r-pinky' },
+    { label: ']', subLabel: '}', code: 'BracketRight', char: ']', finger: 'r-pinky' },
+    { label: '\\', subLabel: '|', code: 'Backslash', char: '\\', w: 1.5, finger: 'r-pinky' }
   ],
   [
     { label: 'Caps', code: 'CapsLock', w: 1.75, finger: 'l-pinky' },
@@ -86,8 +88,8 @@ const ROWS: KeyDef[][] = [
     { label: 'J', code: 'KeyJ', char: 'j', finger: 'r-index' },
     { label: 'K', code: 'KeyK', char: 'k', finger: 'r-middle' },
     { label: 'L', code: 'KeyL', char: 'l', finger: 'r-ring' },
-    { label: ';', code: 'Semicolon', char: ';', finger: 'r-pinky' },
-    { label: "'", code: 'Quote', char: "'", finger: 'r-pinky' },
+    { label: ';', subLabel: ':', code: 'Semicolon', char: ';', finger: 'r-pinky' },
+    { label: "'", subLabel: '"', code: 'Quote', char: "'", finger: 'r-pinky' },
     { label: 'Enter', code: 'Enter', w: 2.25, finger: 'r-pinky' }
   ],
   [
@@ -99,9 +101,9 @@ const ROWS: KeyDef[][] = [
     { label: 'B', code: 'KeyB', char: 'b', finger: 'l-index' },
     { label: 'N', code: 'KeyN', char: 'n', finger: 'r-index' },
     { label: 'M', code: 'KeyM', char: 'm', finger: 'r-index' },
-    { label: ',', code: 'Comma', char: ',', finger: 'r-middle' },
-    { label: '.', code: 'Period', char: '.', finger: 'r-ring' },
-    { label: '/', code: 'Slash', char: '/', finger: 'r-pinky' },
+    { label: ',', subLabel: '<', code: 'Comma', char: ',', finger: 'r-middle' },
+    { label: '.', subLabel: '>', code: 'Period', char: '.', finger: 'r-ring' },
+    { label: '/', subLabel: '?', code: 'Slash', char: '/', finger: 'r-pinky' },
     { label: 'Shift', code: 'ShiftRight', w: 2.75, finger: 'r-pinky' }
   ],
   [
@@ -196,10 +198,7 @@ interface VirtualKeyboardProps {
   className?: string
 }
 
-const LIGHTING_ZONES: Record<
-  Exclude<KeyboardLightingMode, 'accent' | 'off'>,
-  readonly string[]
-> = {
+const LIGHTING_ZONES: Record<Exclude<KeyboardLightingMode, 'accent' | 'off'>, readonly string[]> = {
   rgb: ['#38bdf8', '#6366f1', '#a855f7', '#ec4899', '#fb7185'],
   aurora: ['#2dd4bf', '#22d3ee', '#38bdf8', '#60a5fa', '#818cf8'],
   ember: ['#fbbf24', '#f59e0b', '#f97316', '#f43f5e', '#fb7185']
@@ -277,6 +276,8 @@ const Key = memo(function Key({
   heat,
   ledColor,
   rippleId,
+  workstation,
+  capsActive,
   onKeyPress
 }: {
   def: KeyDef
@@ -285,16 +286,24 @@ const Key = memo(function Key({
   heat?: number
   ledColor?: string
   rippleId?: number
+  workstation?: boolean
+  capsActive?: boolean
   onKeyPress?: (code: string, char?: string) => void
 }) {
   const isSpace = def.code === 'Space'
   const isMod = !def.char && !isSpace
+  const isCaps = def.code === 'CapsLock'
   const fingerColor = def.finger ? FINGER_COLORS[def.finger] : undefined
   const rippleColor = state === 'miss' ? 'var(--c-error)' : (ledColor ?? 'var(--c-accent)')
 
   return (
     <div
-      className={cn('vk-key', `vk-${state}`, isSpace && 'vk-space')}
+      className={cn(
+        'vk-key',
+        `vk-${state}`,
+        isSpace && 'vk-space',
+        workstation && def.subLabel && 'vk-has-sub'
+      )}
       style={{
         flexGrow: def.w ?? 1,
         flexBasis: 0,
@@ -305,6 +314,7 @@ const Key = memo(function Key({
       }}
       data-code={def.code}
       data-mod={isMod || undefined}
+      data-caps-on={isCaps && capsActive ? 'true' : undefined}
       role={onKeyPress ? 'button' : undefined}
       tabIndex={onKeyPress ? -1 : undefined}
       aria-label={onKeyPress ? def.label : undefined}
@@ -326,13 +336,22 @@ const Key = memo(function Key({
           style={{ ['--vk-ripple-color' as string]: rippleColor }}
         />
       )}
+      {workstation && isCaps && (
+        <span className="vk-caps-led" data-on={capsActive ? 'true' : 'false'} aria-hidden="true" />
+      )}
+      {workstation && def.subLabel && (
+        <span className="vk-sublabel" aria-hidden="true">
+          {def.subLabel}
+        </span>
+      )}
       {!isSpace && <span className="vk-label">{def.label}</span>}
+      {isSpace && workstation && <span className="vk-space-bar" aria-hidden="true" />}
       {HOME_KEYS.has(def.code) && <span className="vk-bump" />}
     </div>
   )
 })
 
-export default function VirtualKeyboard({
+const VirtualKeyboard = memo(function VirtualKeyboard({
   expectedChar,
   lastCode,
   lastCorrect,
@@ -482,7 +501,11 @@ export default function VirtualKeyboard({
                 blindMode
               )
               const ledColor =
-                variant === 'workstation' ? getKeyLedColor(lighting, ratio) : undefined
+                variant === 'workstation'
+                  ? lighting === 'accent'
+                    ? 'var(--pc-crt-phosphor, var(--c-accent))'
+                    : getKeyLedColor(lighting, ratio)
+                  : undefined
               const showRipple =
                 variant === 'workstation' &&
                 lighting !== 'off' &&
@@ -498,6 +521,8 @@ export default function VirtualKeyboard({
                   heat={heat?.get(def.code)}
                   ledColor={ledColor}
                   rippleId={showRipple ? pressId : undefined}
+                  workstation={variant === 'workstation'}
+                  capsActive={capsLock}
                   onKeyPress={onKeyPress}
                 />
               )
@@ -520,4 +545,6 @@ export default function VirtualKeyboard({
       </div>
     </div>
   )
-}
+})
+
+export default VirtualKeyboard

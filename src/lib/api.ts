@@ -319,7 +319,10 @@ export async function updateResult(
   const current = results[index]
   const next: TestResult = {
     ...current,
-    wpm: patch.wpm !== undefined ? Math.max(0, Math.min(500, Math.round(finiteOr(patch.wpm)))) : current.wpm,
+    wpm:
+      patch.wpm !== undefined
+        ? Math.max(0, Math.min(500, Math.round(finiteOr(patch.wpm))))
+        : current.wpm,
     raw_wpm:
       patch.raw_wpm !== undefined
         ? Math.max(0, Math.min(600, Math.round(finiteOr(patch.raw_wpm))))
@@ -333,9 +336,7 @@ export async function updateResult(
         ? Math.round(Math.max(0, Math.min(100, finiteOr(patch.consistency))) * 10) / 10
         : current.consistency,
     errors:
-      patch.errors !== undefined
-        ? Math.max(0, Math.round(finiteOr(patch.errors)))
-        : current.errors,
+      patch.errors !== undefined ? Math.max(0, Math.round(finiteOr(patch.errors))) : current.errors,
     duration:
       patch.duration !== undefined
         ? Math.max(1, Math.round(finiteOr(patch.duration)))
@@ -627,6 +628,15 @@ export async function getAllSettings(): Promise<Record<string, string>> {
 }
 
 export async function persistAllSettings(settings: Settings): Promise<void> {
+  if (isTauri()) {
+    try {
+      await invokeCommand<void>('save_settings_file', { settings })
+      return
+    } catch (error) {
+      reportInvokeFailure('Failed to save settings.json', error)
+      throw error
+    }
+  }
   const entries = Object.entries(settings) as [keyof Settings, unknown][]
   await Promise.all(
     entries.map(([key, value]) => setSetting(`settings.${String(key)}`, JSON.stringify(value)))
@@ -634,6 +644,23 @@ export async function persistAllSettings(settings: Settings): Promise<void> {
 }
 
 export async function loadAllSettings(): Promise<Partial<Settings>> {
+  if (isTauri()) {
+    try {
+      const raw = await invokeCommand<Record<string, unknown>>('load_settings_file')
+      if (raw && typeof raw === 'object') {
+        const out: Record<string, unknown> = {}
+        for (const [name, value] of Object.entries(raw)) {
+          if (name === 'profileImage') continue
+          out[name] = value
+        }
+        return out as Partial<Settings>
+      }
+      return {}
+    } catch (error) {
+      reportInvokeFailure('Failed to load settings.json', error)
+      return {}
+    }
+  }
   const map = await getAllSettings()
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(map)) {
@@ -1027,4 +1054,3 @@ export function importAllLocalData(jsonText: string): { importedKeys: number } {
   emitDataChange('all')
   return { importedKeys }
 }
-

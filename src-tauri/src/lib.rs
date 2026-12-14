@@ -2,6 +2,7 @@ mod crypto;
 mod validation;
 
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -33,6 +34,7 @@ const GUTENBERG_PAGE_SETTING_KEY: &str = "gutenberg_sync_page";
 struct AppState {
     db: Mutex<Connection>,
     vault: LevelVault,
+    data_dir: PathBuf,
     syncing_gutenberg: AtomicBool,
 }
 
@@ -2466,6 +2468,109 @@ fn set_setting(state: State<'_, AppState>, key: String, value: String) -> Result
     Ok(())
 }
 
+const SETTINGS_FILE_NAME: &str = "settings.json";
+
+fn settings_json_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(SETTINGS_FILE_NAME)
+}
+
+fn theme_window_color(theme: &str) -> tauri::window::Color {
+    match theme {
+        "white" => tauri::window::Color(255, 255, 255, 255),
+        "parchment" | "paper" => tauri::window::Color(243, 237, 224, 255),
+        _ => tauri::window::Color(8, 9, 12, 255),
+    }
+}
+
+fn apply_window_theme_color(app: &tauri::AppHandle, theme: &str) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_background_color(Some(theme_window_color(theme)));
+    }
+}
+
+fn sanitize_settings_object(obj: &mut serde_json::Map<String, Value>) {
+    obj.remove("profileImage");
+}
+
+fn read_settings_json(data_dir: &Path, conn: Option<&Connection>) -> serde_json::Map<String, Value> {
+    let path = settings_json_path(data_dir);
+    if let Ok(raw) = std::fs::read_to_string(&path) {
+        if let Ok(Value::Object(mut map)) = serde_json::from_str::<Value>(&raw) {
+            sanitize_settings_object(&mut map);
+            return map;
+        }
+    }
+
+    // One-time migration from legacy SQLite `settings` table into `settings.json`
+    let mut migrated = serde_json::Map::new();
+    if let Some(db) = conn {
+        if let Ok(mut stmt) = db.prepare("SELECT key, value FROM settings") {
+            if let Ok(rows) = stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            }) {
+                for row in rows.flatten() {
+                    let (key, val) = row;
+                    if let Some(name) = key.strip_prefix("settings.") {
+                        if name == "profileImage" {
+                            continue;
+                        }
+                        if let Ok(parsed) = serde_json::from_str::<Value>(&val) {
+                            migrated.insert(name.to_string(), parsed);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if !migrated.is_empty() {
+        let _ = write_settings_json(data_dir, &migrated);
+    }
+    migrated
+}
+
+fn write_settings_json(
+    data_dir: &Path,
+    map: &serde_json::Map<String, Value>,
+) -> Result<(), String> {
+    std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
+    let path = settings_json_path(data_dir);
+    let tmp = data_dir.join("settings.json.tmp");
+    let serialized = serde_json::to_string_pretty(&Value::Object(map.clone()))
+        .map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, serialized).map_err(|e| e.to_string())?;
+    if path.exists() {
+        let _ = std::fs::remove_file(&path);
+    }
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn load_settings_file(state: State<'_, AppState>) -> Result<Value, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let map = read_settings_json(&state.data_dir, Some(&conn));
+    Ok(Value::Object(map))
+}
+
+#[tauri::command]
+fn save_settings_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    settings: Value,
+) -> Result<(), String> {
+    let mut map = match settings {
+        Value::Object(m) => m,
+        _ => return Err("Settings payload must be a JSON object".to_string()),
+    };
+    sanitize_settings_object(&mut map);
+    write_settings_json(&state.data_dir, &map)?;
+    if let Some(theme) = map.get("theme").and_then(|v| v.as_str()) {
+        apply_window_theme_color(&app, theme);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn get_all_settings(state: State<'_, AppState>) -> Result<HashMap<String, String>, String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
@@ -2814,12 +2919,39 @@ pub fn run() {
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
             let conn = Connection::open(data_dir.join("typingzone.db"))?;
             init_db(&conn, &vault)?;
+            let initial_settings = read_settings_json(&data_dir, Some(&conn));
+            let initial_theme = initial_settings
+                .get("theme")
+                .and_then(|v| v.as_str())
+                .unwrap_or("dark");
+            apply_window_theme_color(app.handle(), initial_theme);
             app.manage(AppState {
                 db: Mutex::new(conn),
                 vault,
+                data_dir,
                 syncing_gutenberg: AtomicBool::new(false),
             });
             Ok(())
+        })
+        .on_page_load(|webview, _| {
+            if let Some(state) = webview.try_state::<AppState>() {
+                let map = read_settings_json(&state.data_dir, None);
+                let theme = map
+                    .get("theme")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("dark");
+                let normalized_theme = match theme {
+                    "white" => "white",
+                    "parchment" | "paper" => "parchment",
+                    _ => "dark",
+                };
+                if let Ok(json) = serde_json::to_string(&Value::Object(map)) {
+                    let script = format!(
+                        "window.__TZ_INITIAL_SETTINGS__={json};document.documentElement.dataset.theme='{normalized_theme}';"
+                    );
+                    let _ = webview.eval(&script);
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             get_words,
@@ -2852,7 +2984,9 @@ pub fn run() {
             clear_game_scores,
             get_setting,
             set_setting,
-            get_all_settings
+            get_all_settings,
+            load_settings_file,
+            save_settings_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running TypingZone");

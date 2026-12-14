@@ -7,6 +7,8 @@ import { ErrorProvider } from './context/ErrorContext'
 import { LevelProgressProvider } from './context/LevelProgressContext'
 import { SettingsProvider } from './context/SettingsContext'
 import './index.css'
+import './components/typing/ComputerWorkstation.css'
+import './components/typing/VirtualKeyboard.css'
 
 function AppShell() {
   return (

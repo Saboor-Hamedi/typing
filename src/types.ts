@@ -4,6 +4,8 @@ export type QuoteLength = 'short' | 'long'
 export type CaretStyle = 'line' | 'block' | 'outline' | 'underline' | 'pill' | 'comet'
 export type SoundProfile = 'thock' | 'clicky' | 'typewriter' | 'soft'
 export type KeyboardLightingMode = 'accent' | 'rgb' | 'aurora' | 'ember' | 'off'
+export type CrtPhosphor = 'emerald' | 'amber' | 'ice'
+export type CrtBrightness = 'normal' | 'bright' | 'soft'
 export type View =
   | 'type'
   | 'games'
@@ -32,7 +34,10 @@ export interface Settings {
   liveWpm: boolean
   showKeyboard: boolean
   showFingerColors: boolean
+  showHands: boolean
   keyboardLighting: KeyboardLightingMode
+  crtPhosphor: CrtPhosphor
+  crtBrightness: CrtBrightness
 }
 
 export interface TestSample {
@@ -159,7 +164,10 @@ export const DEFAULT_SETTINGS: Settings = {
   liveWpm: true,
   showKeyboard: true,
   showFingerColors: false,
-  keyboardLighting: 'accent'
+  showHands: true,
+  keyboardLighting: 'accent',
+  crtPhosphor: 'emerald',
+  crtBrightness: 'normal'
 }
 
 export const TIME_LIMITS = [15, 30, 60, 120]

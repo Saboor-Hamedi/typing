@@ -192,7 +192,7 @@ export default function ResultsPanel({
             type="button"
             className="btn btn-ghost justify-center px-2 text-[11px] sm:px-4 sm:text-sm"
             onClick={onRepeat}
-            title="Repeat the exact same words"
+            data-tip="Repeat the exact same words"
           >
             <RotateCcw size={15} /> Repeat
           </button>
