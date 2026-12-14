@@ -1002,7 +1002,7 @@ export default function ProfileView({
                 </div>
                 <div
                   ref={tableScrollRef}
-                  className="max-h-[340px] overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]"
+                  className="max-h-[340px] overflow-y-auto overflow-x-hidden [overflow-anchor:none] [scrollbar-gutter:stable]"
                 >
                   {tableRows.length > 0 ? (
                     <table className="w-full table-fixed text-left text-xs">
@@ -1306,7 +1306,7 @@ export default function ProfileView({
 
               <div
                 ref={tableScrollRef}
-                className="max-h-[420px] overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]"
+                className="max-h-[420px] overflow-y-auto overflow-x-hidden [overflow-anchor:none] [scrollbar-gutter:stable]"
               >
                 {tableRows.length > 0 ? (
                   <table className="w-full table-fixed text-left text-xs">

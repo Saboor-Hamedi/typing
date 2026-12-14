@@ -62,6 +62,8 @@ export default function WordStream({ engine }: WordStreamProps) {
   const caretRef = useRef<HTMLSpanElement>(null)
   const wordNodesRef = useRef<(HTMLSpanElement | null)[]>([])
   const lineHeightRef = useRef(0)
+  const layoutMetricsRef = useRef({ windowLines: 0, totalLines: 0 })
+  const resizingRef = useRef(false)
   const prevWordsRef = useRef<string[]>(words)
   const swapCountRef = useRef(0)
   const [resizeTick, setResizeTick] = useState(0)
@@ -75,6 +77,8 @@ export default function WordStream({ engine }: WordStreamProps) {
     if (!el || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
       lineHeightRef.current = 0
+      layoutMetricsRef.current = { windowLines: 0, totalLines: 0 }
+      resizingRef.current = true
       setResizeTick((t) => t + 1)
     })
     observer.observe(el)
@@ -98,6 +102,7 @@ export default function WordStream({ engine }: WordStreamProps) {
   if (wordsChanged) {
     prevWordsRef.current = words
     wordNodesRef.current.length = words.length
+    layoutMetricsRef.current = { windowLines: 0, totalLines: 0 }
     swapCountRef.current += 1
   }
 
@@ -120,7 +125,9 @@ export default function WordStream({ engine }: WordStreamProps) {
     }
 
     const isFreshReset =
-      status === 'idle' && activeIndex === 0 && (typedWords[0] ?? '').length === 0
+      (status === 'idle' && activeIndex === 0 && (typedWords[0] ?? '').length === 0) ||
+      resizingRef.current
+    resizingRef.current = false
 
     // Snap track/lane/caret immediately on fresh prompt swaps so changing modes or restarting
     // never slides, shakes, or jumps from the previous scroll/caret position.
@@ -161,8 +168,13 @@ export default function WordStream({ engine }: WordStreamProps) {
     }
     const lineHeight = lineHeightRef.current
     const lineIndex = Math.round(top / lineHeight)
-    const windowLines = Math.max(1, Math.round(win.clientHeight / lineHeight))
-    const totalLines = Math.max(1, Math.ceil(track.scrollHeight / lineHeight))
+    if (!layoutMetricsRef.current.windowLines || !layoutMetricsRef.current.totalLines) {
+      layoutMetricsRef.current = {
+        windowLines: Math.max(1, Math.round(win.clientHeight / lineHeight)),
+        totalLines: Math.max(1, Math.ceil(track.scrollHeight / lineHeight))
+      }
+    }
+    const { windowLines, totalLines } = layoutMetricsRef.current
     const nextOffset = totalLines <= windowLines ? 0 : Math.max(0, lineIndex - 1) * lineHeight
 
     track.style.transform = `translate3d(0, -${nextOffset}px, 0)`

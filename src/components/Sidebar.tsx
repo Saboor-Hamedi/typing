@@ -19,7 +19,6 @@ import { THEMES } from '../lib/themes'
 import { cn } from '../lib/utils'
 import type { View } from '../types'
 import ProfileMenu from './profile/ProfileMenu'
-import WorkstationMenu from './typing/WorkstationMenu'
 
 interface SidebarProps {
   view: View
@@ -84,7 +83,7 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
         {/* Bottom-Center Island: Primary navigation dock */}
         <nav
           aria-label="Primary navigation"
-          className="dock-nav island-bar flex h-11 items-center justify-around gap-0.5 rounded-2xl px-1 sm:h-12 sm:justify-center sm:gap-1 sm:px-1.5"
+          className="dock-nav island-bar flex h-11 items-center justify-around gap-0.5 rounded-2xl px-1.5 sm:h-12 sm:justify-center sm:gap-1 sm:px-2"
         >
           {NAV.map((item) => {
             const active = view === item.id
@@ -96,19 +95,19 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
                 onClick={() => onChange(item.id)}
                 data-tip={item.label}
                 className={cn(
-                  'group relative flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 transition-colors duration-150 sm:h-9 sm:flex-none sm:px-2.5 lg:px-3',
+                  'group relative flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 transition-all duration-150 sm:h-9 sm:flex-none sm:px-3 lg:px-3.5',
                   active
                     ? 'island-nav-active text-accent'
-                    : 'text-sub hover:bg-elevated/65 hover:text-text'
+                    : 'text-sub hover:bg-elevated/75 hover:text-text'
                 )}
                 aria-current={active ? 'page' : undefined}
               >
-                <Icon size={16} strokeWidth={active ? 2.2 : 1.85} className="relative shrink-0" />
-                <span className="relative hidden text-[11px] font-semibold tracking-[0.02em] lg:inline">
+                <Icon size={16} strokeWidth={active ? 2.25 : 1.85} className="relative shrink-0" />
+                <span className="relative hidden text-[11.5px] font-semibold tracking-[0.015em] lg:inline">
                   {item.label}
                 </span>
                 {active && (
-                  <span className="absolute -bottom-[5px] left-1/2 h-[2px] w-5 -translate-x-1/2 rounded-full bg-accent shadow-[0_0_10px_var(--c-accent)]" />
+                  <span className="absolute -bottom-[5px] left-1/2 h-[2.5px] w-6 -translate-x-1/2 rounded-full bg-accent shadow-[0_0_10px_var(--c-accent)]" />
                 )}
               </button>
             )
@@ -157,8 +156,6 @@ export default function Sidebar({ view, onChange, onToggleZen, onOpenShortcuts }
           )}
 
           <div className="mx-0.5 h-5 w-px shrink-0 bg-line/70" />
-
-          <WorkstationMenu align="right" triggerVariant="dock" />
 
           <button
             type="button"

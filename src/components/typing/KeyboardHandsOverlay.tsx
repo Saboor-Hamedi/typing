@@ -65,28 +65,28 @@ const FINGER_CONFIGS: FingerConfig[] = [
     side: 'left',
     slot: 'pinky',
     homeCode: 'KeyA',
-    restOffsetX: 0.02,
+    restOffsetX: 0.04,
     restOffsetY: 0.08,
-    mcpOffsetX: 0.34,
-    mcpOffsetY: 1.56,
-    naturalBend: 0.012,
-    baseHalf: 0.255,
-    pipHalf: 0.195,
-    tipHalf: 0.155
+    mcpOffsetX: 0.38,
+    mcpOffsetY: 1.42,
+    naturalBend: 0.01,
+    baseHalf: 0.27,
+    pipHalf: 0.205,
+    tipHalf: 0.162
   },
   {
     id: 'l-ring',
     side: 'left',
     slot: 'ring',
     homeCode: 'KeyS',
-    restOffsetX: 0.0,
+    restOffsetX: 0.01,
     restOffsetY: -0.02,
-    mcpOffsetX: 0.12,
-    mcpOffsetY: 1.44,
-    naturalBend: 0.007,
-    baseHalf: 0.275,
-    pipHalf: 0.21,
-    tipHalf: 0.168
+    mcpOffsetX: 0.14,
+    mcpOffsetY: 1.32,
+    naturalBend: 0.006,
+    baseHalf: 0.288,
+    pipHalf: 0.22,
+    tipHalf: 0.174
   },
   {
     id: 'l-middle',
@@ -95,54 +95,54 @@ const FINGER_CONFIGS: FingerConfig[] = [
     homeCode: 'KeyD',
     restOffsetX: 0.0,
     restOffsetY: -0.06,
-    mcpOffsetX: -0.1,
-    mcpOffsetY: 1.38,
+    mcpOffsetX: -0.11,
+    mcpOffsetY: 1.26,
     naturalBend: 0.002,
-    baseHalf: 0.285,
-    pipHalf: 0.218,
-    tipHalf: 0.175
+    baseHalf: 0.298,
+    pipHalf: 0.228,
+    tipHalf: 0.18
   },
   {
     id: 'l-index',
     side: 'left',
     slot: 'index',
     homeCode: 'KeyF',
-    restOffsetX: -0.02,
+    restOffsetX: -0.03,
     restOffsetY: 0.02,
-    mcpOffsetX: -0.34,
-    mcpOffsetY: 1.48,
-    naturalBend: -0.008,
-    baseHalf: 0.278,
-    pipHalf: 0.212,
-    tipHalf: 0.17
+    mcpOffsetX: -0.36,
+    mcpOffsetY: 1.36,
+    naturalBend: -0.007,
+    baseHalf: 0.29,
+    pipHalf: 0.222,
+    tipHalf: 0.176
   },
   {
     id: 'l-thumb',
     side: 'left',
     slot: 'thumb',
     homeCode: 'KeyF',
-    restOffsetX: 0.85,
-    restOffsetY: 0.04,
-    mcpOffsetX: 0.24,
-    mcpOffsetY: 2.38,
-    naturalBend: 0.018,
+    restOffsetX: 0.72,
+    restOffsetY: 0.24,
+    mcpOffsetX: 0.16,
+    mcpOffsetY: 1.95,
+    naturalBend: 0.022,
     baseHalf: 0.265,
-    pipHalf: 0.218,
-    tipHalf: 0.178
+    pipHalf: 0.215,
+    tipHalf: 0.174
   },
   {
     id: 'r-index',
     side: 'right',
     slot: 'index',
     homeCode: 'KeyJ',
-    restOffsetX: 0.02,
+    restOffsetX: 0.03,
     restOffsetY: 0.02,
-    mcpOffsetX: 0.34,
-    mcpOffsetY: 1.48,
-    naturalBend: -0.008,
-    baseHalf: 0.278,
-    pipHalf: 0.212,
-    tipHalf: 0.17
+    mcpOffsetX: 0.36,
+    mcpOffsetY: 1.36,
+    naturalBend: -0.007,
+    baseHalf: 0.29,
+    pipHalf: 0.222,
+    tipHalf: 0.176
   },
   {
     id: 'r-middle',
@@ -151,54 +151,54 @@ const FINGER_CONFIGS: FingerConfig[] = [
     homeCode: 'KeyK',
     restOffsetX: 0.0,
     restOffsetY: -0.06,
-    mcpOffsetX: 0.1,
-    mcpOffsetY: 1.38,
+    mcpOffsetX: 0.11,
+    mcpOffsetY: 1.26,
     naturalBend: 0.002,
-    baseHalf: 0.285,
-    pipHalf: 0.218,
-    tipHalf: 0.175
+    baseHalf: 0.298,
+    pipHalf: 0.228,
+    tipHalf: 0.18
   },
   {
     id: 'r-ring',
     side: 'right',
     slot: 'ring',
     homeCode: 'KeyL',
-    restOffsetX: 0.0,
+    restOffsetX: -0.01,
     restOffsetY: -0.02,
-    mcpOffsetX: -0.12,
-    mcpOffsetY: 1.44,
-    naturalBend: 0.007,
-    baseHalf: 0.275,
-    pipHalf: 0.21,
-    tipHalf: 0.168
+    mcpOffsetX: -0.14,
+    mcpOffsetY: 1.32,
+    naturalBend: 0.006,
+    baseHalf: 0.288,
+    pipHalf: 0.22,
+    tipHalf: 0.174
   },
   {
     id: 'r-pinky',
     side: 'right',
     slot: 'pinky',
     homeCode: 'Semicolon',
-    restOffsetX: -0.02,
+    restOffsetX: -0.04,
     restOffsetY: 0.08,
-    mcpOffsetX: -0.34,
-    mcpOffsetY: 1.56,
-    naturalBend: 0.012,
-    baseHalf: 0.255,
-    pipHalf: 0.195,
-    tipHalf: 0.155
+    mcpOffsetX: -0.38,
+    mcpOffsetY: 1.42,
+    naturalBend: 0.01,
+    baseHalf: 0.27,
+    pipHalf: 0.205,
+    tipHalf: 0.162
   },
   {
     id: 'r-thumb',
     side: 'right',
     slot: 'thumb',
     homeCode: 'KeyJ',
-    restOffsetX: -0.85,
-    restOffsetY: 0.04,
-    mcpOffsetX: -0.24,
-    mcpOffsetY: 2.38,
-    naturalBend: 0.018,
+    restOffsetX: -0.72,
+    restOffsetY: 0.24,
+    mcpOffsetX: -0.16,
+    mcpOffsetY: 1.95,
+    naturalBend: 0.022,
     baseHalf: 0.265,
-    pipHalf: 0.218,
-    tipHalf: 0.178
+    pipHalf: 0.215,
+    tipHalf: 0.174
   }
 ]
 
@@ -432,8 +432,8 @@ function buildFingerGeometry(
   active: number
 ): FingerGeometry {
   const mirror = cfg.side === 'left' ? 1 : -1
-  // Constrain phalanx scale to keycap aspect so fingertips always seat cleanly inside buttons
-  const fingerScale = Math.min(unit, rowStep * 1.12)
+  // Constrain phalanx scale to keycap aspect so hands stay slim and naturally proportioned
+  const fingerScale = Math.min(unit, rowStep * 1.04) * 0.9
   const pressPad = 1 + press * 0.045
   const baseHalf = cfg.baseHalf * fingerScale
   const pipHalf = cfg.pipHalf * fingerScale
@@ -520,7 +520,7 @@ function traceFingerContour(fg: FingerGeometry): string[] {
 
 function traceInterdigitalWeb(a: FingerGeometry, b: FingerGeometry, unit: number): string {
   // High, tightly-curved natural V-arch flowing tangentially out of finger a and into finger b
-  const drop = unit * 0.17
+  const drop = unit * 0.15
   const c1 = sub(a.innerBase, scale(a.u, drop))
   const c2 = sub(b.outerBase, scale(b.u, drop))
   return `C ${fmt(c1.x)} ${fmt(c1.y)}, ${fmt(c2.x)} ${fmt(c2.y)}, ${fmt(b.outerBase.x)} ${fmt(b.outerBase.y)}`
@@ -659,17 +659,17 @@ function buildHandRenderData(
   const knuckleMidX = (pinky.base.x + index.base.x) * 0.5
   const palmWidth = Math.abs(index.innerBase.x - pinky.outerBase.x)
 
-  // Narrow, sleek human palm tapering smoothly and continuously into the wrist
-  const wristY = Math.max(pinky.base.y, index.base.y) + rowStep * 1.62
-  const wristCenterX = knuckleMidX + mirror * unit * 0.04
-  const forearmY = Math.max(wristBottom, wristY + rowStep * 0.72)
+  // Natural ergonomic human wrist angle: forearms angle gently outward toward each shoulder
+  const wristY = Math.max(pinky.base.y, index.base.y) + rowStep * 1.2
+  const wristCenterX = knuckleMidX - mirror * unit * 0.28
+  const forearmY = Math.max(wristBottom, wristY + rowStep * 0.55)
 
   const forearmOuter: Point = {
-    x: wristCenterX - mirror * (palmWidth * 0.36),
+    x: wristCenterX - mirror * (palmWidth * 0.34),
     y: forearmY
   }
   const forearmInner: Point = {
-    x: wristCenterX + mirror * (palmWidth * 0.34),
+    x: wristCenterX + mirror * (palmWidth * 0.32),
     y: forearmY
   }
 
@@ -1249,94 +1249,48 @@ export default function KeyboardHandsOverlay({
       <g className="vk-hands-layer" mask={`url(#${svgUid}-wrist-mask)`}>
         {hands.map((hand) => (
           <g key={hand.side} className={`vk-hand vk-hand-${hand.side}`}>
-            {/* Soft translucent amber-gold fill inside the active/typing finger */}
-            {hand.activeFingers.map((af) => (
-              <path
-                key={`af-fill-${af.id}`}
-                d={af.fillPath}
-                className="vk-hand-active-fill"
-                fillOpacity={af.fillOpacity.toFixed(2)}
-              />
-            ))}
+            {/* Soft frosted-glass translucent hand silhouette + single silky contour */}
+            <path
+              d={hand.silhouette}
+              className="vk-hand-outline"
+              style={{ fill: 'var(--c-hand-fill, rgba(226, 238, 248, 0.07))' }}
+              strokeWidth={fmt(1.3 * strokeScale)}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
 
-            {/* Minimalist anatomical knuckle & thenar web ticks */}
-            {hand.knuckleTicks.map((d, idx) => (
-              <path
-                key={`tick-${idx}`}
-                d={d}
-                className="vk-hand-tick"
-                strokeWidth={fmt(0.85 * strokeScale)}
-              />
-            ))}
-
-            {/* Delicate horizontal joint creases */}
-            {hand.softCreases.map((d, idx) => (
-              <path
-                key={`sc-${idx}`}
-                d={d}
-                className="vk-hand-crease-soft"
-                strokeWidth={fmt(0.75 * strokeScale)}
-              />
-            ))}
+            {/* Whisper-subtle primary joint hint only (clean, zero skeletal clutter) */}
             {hand.creases.map((d, idx) => (
               <path
                 key={`cr-${idx}`}
                 d={d}
                 className="vk-hand-crease"
-                strokeWidth={fmt(0.9 * strokeScale)}
+                strokeWidth={fmt(0.75 * strokeScale)}
+                strokeOpacity="0.45"
               />
             ))}
 
-            {/* Small, delicate hollow fingernail arcs at the tips */}
-            {hand.nails.map((nail, idx) => (
-              <g key={`nail-${idx}`} className="vk-hand-nail-group">
-                <path
-                  d={nail.outline}
-                  className="vk-hand-nail"
-                  strokeWidth={fmt(0.9 * strokeScale)}
-                />
-                <path
-                  d={nail.freeEdge}
-                  className="vk-hand-nail-rim"
-                  strokeWidth={fmt(0.65 * strokeScale)}
-                />
-              </g>
-            ))}
-
-            {/* Hollow transparent primary line-art contour (~1.35px) */}
-            <path
-              d={hand.silhouette}
-              fill="none"
-              className="vk-hand-outline"
-              strokeWidth={fmt(1.38 * strokeScale)}
-            />
-
-            {/* Soft amber-gold outline & delicate fingernail highlight for the active/typing finger */}
+            {/* Soft translucent accent fill & crisp luminous contour on the active typing finger */}
             {hand.activeFingers.map((af) => (
               <g key={`af-${af.id}`} className="vk-hand-active-finger">
                 <path
+                  d={af.fillPath}
+                  className="vk-hand-active-fill"
+                  fillOpacity={(af.fillOpacity * 1.15).toFixed(2)}
+                />
+                <path
                   d={af.contour}
                   className="vk-hand-active-glow"
-                  strokeWidth={fmt(2.6 * strokeScale)}
-                  strokeOpacity={(af.intensity * 0.14).toFixed(2)}
+                  strokeWidth={fmt(2.8 * strokeScale)}
+                  strokeOpacity={(af.intensity * 0.16).toFixed(2)}
+                  strokeLinecap="round"
                 />
                 <path
                   d={af.contour}
                   className="vk-hand-active-outline"
                   strokeWidth={fmt(1.55 * strokeScale)}
                   strokeOpacity={(af.intensity * 0.92).toFixed(2)}
-                />
-                <path
-                  d={af.nailOutline}
-                  className="vk-hand-active-nail"
-                  strokeWidth={fmt(1.05 * strokeScale)}
-                  strokeOpacity={(af.intensity * 0.92).toFixed(2)}
-                />
-                <path
-                  d={af.nailRim}
-                  className="vk-hand-active-nail"
-                  strokeWidth={fmt(0.75 * strokeScale)}
-                  strokeOpacity={(af.intensity * 0.6).toFixed(2)}
+                  strokeLinecap="round"
                 />
               </g>
             ))}

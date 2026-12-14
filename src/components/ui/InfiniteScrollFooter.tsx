@@ -29,7 +29,7 @@ export default function InfiniteScrollFooter({
     <div
       ref={sentinelRef}
       className={cn(
-        'flex min-h-12 items-center justify-center border-t border-line/30 px-4 py-3 text-[11px] text-faint',
+        'flex h-12 shrink-0 items-center justify-center border-t border-line/30 px-4 text-[11px] text-faint [overflow-anchor:none]',
         className
       )}
       aria-live="polite"

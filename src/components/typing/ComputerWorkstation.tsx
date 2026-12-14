@@ -57,56 +57,6 @@ function formatClock(date: Date): string {
 }
 
 /**
- * 5x7 dot-matrix glyphs spelling "TYPEZ" for retro CRT screens.
- */
-const DOT_GLYPHS: Record<string, readonly string[]> = {
-  T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
-  Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
-  P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
-  E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
-  Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111']
-}
-
-const DOT_WORD = ['T', 'Y', 'P', 'E', 'Z'] as const
-
-const DOT_MATRIX_POINTS: Array<{ x: number; y: number }> = (() => {
-  const pts: Array<{ x: number; y: number }> = []
-  const step = 4.6
-  const letterGap = 7.5
-  DOT_WORD.forEach((ch, li) => {
-    const grid = DOT_GLYPHS[ch]
-    const baseX = li * (5 * step + letterGap)
-    grid.forEach((row, ry) => {
-      for (let rx = 0; rx < row.length; rx += 1) {
-        if (row[rx] === '1') {
-          pts.push({ x: baseX + rx * step + 2.4, y: ry * step + 2.4 })
-        }
-      }
-    })
-  })
-  return pts
-})()
-
-const DOT_MATRIX_WIDTH = DOT_WORD.length * (5 * 4.6) + (DOT_WORD.length - 1) * 7.5 + 2
-const DOT_MATRIX_HEIGHT = 7 * 4.6 + 2
-
-/** Memoized static dot-matrix SVG so 80+ circles never re-render on keystrokes. */
-const DotMatrixWordmark = memo(function DotMatrixWordmark() {
-  return (
-    <svg
-      viewBox={`0 0 ${DOT_MATRIX_WIDTH} ${DOT_MATRIX_HEIGHT}`}
-      className="pc-crt-wordmark"
-      role="img"
-      aria-label="TYPEZ"
-    >
-      {DOT_MATRIX_POINTS.map((pt, idx) => (
-        <circle key={idx} cx={pt.x} cy={pt.y} r="1.75" />
-      ))}
-    </svg>
-  )
-})
-
-/**
  * High-craft custom coiled USB/DIN aviator cable routes (viewBox 0 0 820 44).
  * Always visible & clearly separating the computer from the mechanical keyboard.
  */
@@ -372,9 +322,9 @@ export default function ComputerWorkstation({
   const isLaptop = computerStyle === 'minimal-book'
   const isEink = computerStyle === 'eink-folio'
 
-  const hasLeftHardwareUnit = isRetroTower || isStudioPro || isSupercomputer
+  const hasLeftHardwareUnit = isRetroTower || isSupercomputer
   const hasCrtEffects = isRetroTower || isBeigeDesktop || isSupercomputer
-  const showDotMatrix = isRetroTower || isBeigeDesktop
+  const hasGlassSheen = !isEink && !hasCrtEffects
 
   const phosphorHex = isEink ? '#c25532' : PHOSPHOR_COLORS[crtPhosphor]
   const cableAccentColor =
@@ -646,9 +596,11 @@ export default function ComputerWorkstation({
                   </>
                 )}
 
+                {hasGlassSheen && <div className="pc-screen-sheen" aria-hidden="true" />}
+
                 {isSupercomputer && <div className="pc-deck-reticle" aria-hidden="true" />}
 
-                {/* Screen top status bar */}
+                {/* Real Display Top OS Menu Bar */}
                 <div className="pc-crt-topbar">
                   <span className="pc-crt-status-pill">
                     {(isStudioPro || isLaptop) && (
@@ -659,7 +611,8 @@ export default function ComputerWorkstation({
                       </span>
                     )}
                     <span className="pc-crt-status-dot" />
-                    {isRunning ? 'ACTIVE' : 'ONLINE'} · {preset.screenLabel}
+                    {preset.screenLabel}
+                    {!showPromptBar && <span className="opacity-70"> · {sessionTitle}</span>}
                   </span>
 
                   <div className="flex items-center gap-2">
@@ -691,17 +644,9 @@ export default function ComputerWorkstation({
                   </div>
                 </div>
 
-                {/* Screen brand header + embedded terminal mode/difficulty prompt */}
-                <header className="pc-crt-banner">
-                  {showDotMatrix ? (
-                    <DotMatrixWordmark />
-                  ) : (
-                    <div className="pc-modern-wordmark" aria-label="TYPEZ">
-                      <span>TYPEZ</span>
-                    </div>
-                  )}
-
-                  {showPromptBar ? (
+                {/* Minimalist mode bar (dims automatically while typing — zero bloat) */}
+                {showPromptBar && (
+                  <header className="pc-crt-banner">
                     <nav
                       aria-label="Test controls"
                       className={cn('pc-crt-cmdbar', isRunning && 'pc-crt-cmdbar-dim')}
@@ -834,15 +779,13 @@ export default function ComputerWorkstation({
                         </>
                       )}
                     </nav>
-                  ) : (
-                    <p className="pc-crt-subtitle">{sessionTitle}</p>
-                  )}
-                </header>
+                  </header>
+                )}
 
                 {/* Active typing stream */}
                 <div className="pc-screen-body cursor-text">{screenContent}</div>
 
-                {/* Screen stats, progress rail & prompt */}
+                {/* Clean 1-row display telemetry & razor-thin progress line */}
                 <footer className="pc-crt-footer">
                   <div className="pc-crt-stats">
                     <span className="tnum">
@@ -855,7 +798,7 @@ export default function ComputerWorkstation({
                       <strong>{progressValue}</strong> {isTime ? 'LEFT' : 'WORDS'}
                     </span>
                     <span className={cn('tnum', engine.errors > 0 && !blindMode && 'pc-crt-err')}>
-                      <strong>{engine.errors}</strong> ERRORS
+                      <strong>{engine.errors}</strong> ERR
                     </span>
                     {engine.streak >= 8 && (
                       <span className="hidden tnum sm:inline">
@@ -866,13 +809,6 @@ export default function ComputerWorkstation({
 
                   <div className="pc-crt-progress-track" aria-hidden="true">
                     <div className="pc-crt-progress-fill" style={{ width: `${pct}%` }} />
-                  </div>
-
-                  <div className="pc-crt-prompt-row">
-                    <span>{isRunning ? 'Typing...' : 'Ready - type on keyboard'}</span>
-                    <span className="hidden sm:inline">
-                      {engine.capsLock ? 'SHIFT/CAPS' : preset.screenLabel}
-                    </span>
                   </div>
                 </footer>
               </div>

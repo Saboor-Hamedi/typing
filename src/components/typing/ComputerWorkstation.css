@@ -51,7 +51,7 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  max-width: 880px;
+  max-width: 820px;
   margin-inline: auto;
   padding: 0;
   isolation: isolate;
@@ -161,10 +161,11 @@
 .pc-top-deck {
   display: flex;
   flex: 1 1 0%;
-  min-height: 150px;
+  min-height: 0;
   align-items: stretch;
   gap: 12px;
   width: 100%;
+  overflow: hidden;
 }
 
 /* Left Standalone Desktop PC Tower (exact same height & baseline as Monitor) */
@@ -174,7 +175,7 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 8px;
-  width: 138px;
+  width: 112px;
   flex-shrink: 0;
   padding: 10px 10px 10px 13px;
   border-radius: 13px 13px 9px 9px;
@@ -383,8 +384,8 @@
   contain: layout style;
   user-select: none;
   -webkit-user-select: none;
-  border-radius: 16px / 12px;
-  padding: 12px 22px 12px 22px;
+  border-radius: 14px / 11px;
+  padding: 10px 16px 10px 16px;
   background: radial-gradient(
     ellipse 86% 76% at 50% 42%,
     var(--pc-crt-bg-hi) 0%,
@@ -493,13 +494,33 @@
     );
 }
 
+/* Anti-reflective studio glass sheen for modern OLED / Retina displays */
+.pc-screen-sheen {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+      118deg,
+      rgba(255, 255, 255, 0.065) 0%,
+      rgba(255, 255, 255, 0.02) 24%,
+      transparent 44%
+    ),
+    radial-gradient(ellipse 70% 18% at 50% 0%, rgba(255, 255, 255, 0.06) 0%, transparent 70%);
+}
+
 .pc-crt-topbar {
   position: relative;
   z-index: 4;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1px;
+  margin: -10px -16px 6px -16px;
+  padding: 5.5px 16px;
+  background: rgba(0, 0, 0, 0.24);
+  border-bottom: 1px solid rgba(var(--pc-crt-phosphor-rgb), 0.14);
 }
 
 .pc-crt-status-pill {
@@ -598,8 +619,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  margin-bottom: 6px;
+  gap: 4px;
+  margin-bottom: 4px;
 }
 
 .pc-crt-wordmark {
@@ -624,10 +645,15 @@
   justify-content: center;
   gap: 6px;
   width: 100%;
-  padding: 3px 8px;
-  border-radius: 5px;
-  border: 1px solid rgba(var(--pc-crt-phosphor-rgb), 0.2);
-  background: rgba(var(--pc-crt-phosphor-rgb), 0.05);
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--pc-crt-phosphor-rgb), 0.24);
+  background: linear-gradient(
+    180deg,
+    rgba(var(--pc-crt-phosphor-rgb), 0.09) 0%,
+    rgba(var(--pc-crt-phosphor-rgb), 0.03) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(var(--pc-crt-phosphor-rgb), 0.12);
   font-family: var(--font-mono);
   transition: opacity 200ms ease;
 }
@@ -660,15 +686,15 @@
 
 .pc-crt-cmd-btn {
   cursor: pointer;
-  padding: 1.5px 5px;
-  border-radius: 3px;
+  padding: 2.5px 7px;
+  border-radius: 5px;
   border: 1px solid transparent;
   background: transparent;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.04em;
-  color: rgba(var(--pc-crt-phosphor-rgb), 0.62);
+  color: rgba(var(--pc-crt-phosphor-rgb), 0.66);
   transition:
     color 120ms ease,
     background-color 120ms ease,
@@ -688,21 +714,21 @@
   box-shadow: 0 0 8px rgba(var(--pc-crt-phosphor-rgb), 0.55);
 }
 
-/* Typing stream calibration inside the phosphor CRT tube */
+/* Typing stream calibration inside the phosphor CRT tube — full edge-to-edge stretch */
 .pc-crt-glass .pc-screen-body {
   position: relative;
   z-index: 4;
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  justify-content: center;
+  justify-content: stretch;
   width: 100%;
-  padding: 6px 6px;
+  padding: 4px 0;
 }
 
 .pc-crt-glass .typing-canvas {
   width: 100%;
-  padding: 4px 0;
+  padding: 2px 0;
   border-radius: 4px;
 }
 
@@ -711,10 +737,20 @@
 }
 
 .pc-crt-glass .typing-window {
-  font-size: clamp(1.2rem, 1.85vw, 1.58rem);
-  line-height: 1.62;
-  height: calc(1.62em * 3);
+  width: 100%;
+  font-size: clamp(1.22rem, 1.8vw, 1.56rem);
+  line-height: 1.58;
+  height: calc(1.58em * 3);
   font-weight: 500;
+}
+
+.pc-crt-glass .typing-track {
+  width: 100%;
+  padding-inline: 2px;
+}
+
+.pc-crt-glass .word {
+  margin-right: 0.56ch;
 }
 
 .pc-crt-glass .focus-lane {
@@ -1308,7 +1344,7 @@
 .pc-keyboard-chassis {
   position: relative;
   flex-shrink: 0;
-  width: min(100%, 640px);
+  width: 100%;
   margin-inline: auto;
   z-index: 4;
   border-radius: 10px 10px 11px 11px;
@@ -1430,25 +1466,25 @@
 
 /* Luminous line-art hands calibrated cleanly across every computer & keyboard */
 .pc-keyboard-chassis .vk-hands-layer {
-  opacity: 0.92;
+  opacity: 0.86;
 }
 
 .pc-keyboard-chassis .vk-hand-outline {
-  stroke: rgba(235, 248, 242, 0.8);
+  stroke: rgba(235, 248, 242, 0.58);
 }
 
 .pc-keyboard-chassis .vk-hand-crease {
-  stroke: rgba(205, 232, 220, 0.45);
+  stroke: rgba(205, 232, 220, 0.3);
 }
 
 .pc-keyboard-chassis .vk-hand-crease-soft,
 .pc-keyboard-chassis .vk-hand-tick {
-  stroke: rgba(205, 232, 220, 0.32);
+  stroke: rgba(205, 232, 220, 0.22);
 }
 
 .pc-keyboard-chassis .vk-hand-nail,
 .pc-keyboard-chassis .vk-hand-nail-rim {
-  stroke: rgba(235, 248, 242, 0.65);
+  stroke: rgba(235, 248, 242, 0.48);
 }
 
 .pc-keyboard-chassis .vk-hand-active-fill {
@@ -1461,7 +1497,7 @@
   stroke: var(--pc-hand-accent-bright, var(--pc-crt-phosphor-bright));
 }
 
-/* ── Smooth Visual-Only Transitions (Never Animate Layout/Padding) ────────── */
+/* ── Instant Theme Switching (Zero Box-Shadow Repaint Jank = Butter Smooth) ─ */
 
 .pc-crt-outer-shell,
 .pc-crt-recess,
@@ -1474,11 +1510,8 @@
 .pc-super-rack,
 .pc-laptop-deck,
 .pc-eink-stand {
-  transition:
-    background 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 200ms ease,
-    box-shadow 220ms ease,
-    color 180ms ease;
+  transition: none;
+  contain: layout style;
 }
 
 .pc-crt-model-btn {
@@ -1567,9 +1600,9 @@
 }
 
 .pc-workstation[data-computer='beige-95'] .pc-crt-outer-shell {
-  width: 88%;
-  padding: 11px 15px 0 15px;
-  border-radius: 15px 15px 5px 5px;
+  width: 100%;
+  padding: 9px 13px 0 13px;
+  border-radius: 14px 14px 5px 5px;
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.82),
     inset 2px 0 0 rgba(255, 255, 255, 0.45),
@@ -1579,6 +1612,17 @@
 
 .pc-workstation[data-computer='beige-95'] .pc-crt-outer-shell::before {
   opacity: 0;
+}
+
+/* Classic 95 authentic retro navy OS window titlebar inside the CRT glass */
+.pc-workstation[data-computer='beige-95'] .pc-crt-topbar {
+  background: linear-gradient(90deg, #1d4ed8 0%, #1e3a8a 65%, #172554 100%);
+  border-bottom-color: rgba(147, 197, 253, 0.32);
+}
+
+.pc-workstation[data-computer='beige-95'] .pc-crt-status-pill,
+.pc-workstation[data-computer='beige-95'] .pc-crt-clock {
+  color: rgba(239, 246, 255, 0.94);
 }
 
 .pc-workstation[data-computer='beige-95'] .pc-crt-controls {
@@ -1794,19 +1838,20 @@
 .pc-studio-cube-col {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  width: 126px;
+  justify-content: stretch;
+  width: 112px;
+  padding-bottom: 12px;
   flex-shrink: 0;
   z-index: 3;
 }
 
 .pc-studio-cube {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   justify-content: space-between;
-  height: 112px;
-  padding: 10px 11px 7px 11px;
-  border-radius: 16px 16px 12px 12px;
+  padding: 12px 11px 10px 11px;
+  border-radius: 14px 14px 10px 10px;
   background: linear-gradient(
     180deg,
     var(--pc-shell-hi) 0%,
@@ -1814,7 +1859,7 @@
     var(--pc-shell-lo) 100%
   );
   border: 1px solid var(--pc-shell-edge);
-  border-bottom: 6px solid var(--pc-shell-deep);
+  border-bottom: 5px solid var(--pc-shell-deep);
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.35),
     0 18px 30px -12px rgba(0, 0, 0, 0.48);
@@ -1900,6 +1945,10 @@
   background: rgba(0, 0, 0, 0.45);
 }
 
+.pc-workstation[data-computer='studio-pro'] .pc-top-deck {
+  flex-direction: row-reverse;
+}
+
 .pc-workstation[data-computer='studio-pro'] .pc-crt-outer-shell {
   padding: 5px 5px 0 5px;
   border-radius: 14px 14px 11px 11px;
@@ -1917,10 +1966,93 @@
 .pc-workstation[data-computer='studio-pro'] .pc-crt-glass {
   border-radius: 7px;
   border-width: 1px;
-  border-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.1);
+  background: radial-gradient(ellipse 90% 80% at 50% 25%, #111622 0%, #090c12 65%, #06080c 100%);
   box-shadow:
-    inset 0 0 26px rgba(0, 0, 0, 0.35),
-    0 0 0 1px rgba(255, 255, 255, 0.05);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 28px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(0, 0, 0, 0.85);
+}
+
+/* Studio Pro 5K: true crisp high-DPI OLED Retina typography & macOS-like bar */
+.pc-workstation[data-computer='studio-pro'] .pc-crt-topbar {
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-status-pill,
+.pc-workstation[data-computer='studio-pro'] .pc-crt-clock,
+.pc-workstation[data-computer='studio-pro'] .pc-crt-footer {
+  color: rgba(203, 213, 225, 0.72);
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-footer {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-stats strong {
+  color: #f8fafc;
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-cmdbar {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-cmd-prefix {
+  color: #38bdf8;
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-cmd-btn {
+  color: rgba(148, 163, 184, 0.8);
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-cmd-btn:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-cmd-btn[data-active='true'] {
+  color: #090c12;
+  background: #38bdf8;
+  border-color: #7dd3fc;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-glass .char {
+  color: rgba(148, 163, 184, 0.5);
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-glass .word[data-active='true'] .char {
+  color: rgba(226, 232, 240, 0.9);
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-glass .char.correct,
+.pc-workstation[data-computer='studio-pro'] .pc-crt-glass .word[data-active='true'] .char.correct {
+  color: #ffffff;
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-glass .caret {
+  background: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.72);
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-progress-track {
+  height: 2.5px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.pc-workstation[data-computer='studio-pro'] .pc-crt-progress-fill {
+  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
 }
 
 .pc-workstation[data-computer='studio-pro'] .pc-crt-controls {
@@ -1937,8 +2069,8 @@
 }
 
 .pc-studio-neck {
-  width: 72px;
-  height: 14px;
+  width: 68px;
+  height: 8px;
   background: linear-gradient(
     90deg,
     var(--pc-shell-lo) 0%,
@@ -1950,9 +2082,9 @@
 }
 
 .pc-studio-foot {
-  width: 184px;
-  height: 5px;
-  border-radius: 3px 3px 5px 5px;
+  width: 164px;
+  height: 4px;
+  border-radius: 3px 3px 4px 4px;
   background: linear-gradient(180deg, var(--pc-shell-hi) 0%, var(--pc-shell-deep) 100%);
   border: 1px solid var(--pc-shell-edge);
   box-shadow: 0 6px 14px -4px rgba(0, 0, 0, 0.45);
@@ -1981,7 +2113,7 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 6px;
-  width: 150px;
+  width: 132px;
   flex-shrink: 0;
   padding: 9px 9px 8px 9px;
   border-radius: 7px;
@@ -2287,9 +2419,9 @@
 }
 
 .pc-workstation[data-computer='minimal-book'] .pc-crt-outer-shell {
-  width: 90%;
+  width: 100%;
   padding: 6px 6px 0 6px;
-  border-radius: 16px 16px 3px 3px;
+  border-radius: 14px 14px 3px 3px;
   border-bottom-width: 2px;
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.3),
@@ -2310,8 +2442,95 @@
 .pc-workstation[data-computer='minimal-book'] .pc-crt-glass {
   border-radius: 8px 8px 3px 3px;
   border-width: 1px;
-  border-color: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.38);
+  border-color: rgba(255, 255, 255, 0.09);
+  background: radial-gradient(ellipse 88% 76% at 50% 20%, #121826 0%, #0a0e17 64%, #06090f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 24px rgba(0, 0, 0, 0.42);
+}
+
+/* AeroBook Laptop: crisp Retina display typography & translucent laptop bar */
+.pc-workstation[data-computer='minimal-book'] .pc-crt-topbar {
+  background: rgba(255, 255, 255, 0.035);
+  border-bottom-color: rgba(255, 255, 255, 0.075);
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-status-pill,
+.pc-workstation[data-computer='minimal-book'] .pc-crt-clock,
+.pc-workstation[data-computer='minimal-book'] .pc-crt-footer {
+  color: rgba(203, 213, 225, 0.72);
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-footer {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-stats strong {
+  color: #f8fafc;
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-cmdbar {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.085);
+  box-shadow: none;
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-cmd-prefix {
+  color: #60a5fa;
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-cmd-btn {
+  color: rgba(148, 163, 184, 0.8);
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-cmd-btn:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-cmd-btn[data-active='true'] {
+  color: #090c12;
+  background: #60a5fa;
+  border-color: #93c5fd;
+  box-shadow: 0 0 10px rgba(96, 165, 250, 0.35);
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-glass .char {
+  color: rgba(148, 163, 184, 0.5);
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-glass .word[data-active='true'] .char {
+  color: rgba(226, 232, 240, 0.9);
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-glass .char.correct,
+.pc-workstation[data-computer='minimal-book']
+  .pc-crt-glass
+  .word[data-active='true']
+  .char.correct {
+  color: #ffffff;
+  text-shadow: none;
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-glass .caret {
+  background: #60a5fa;
+  box-shadow: 0 0 12px rgba(96, 165, 250, 0.72);
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-progress-track {
+  height: 2.5px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.pc-workstation[data-computer='minimal-book'] .pc-crt-progress-fill {
+  background: linear-gradient(90deg, #60a5fa, #38bdf8);
+  box-shadow: 0 0 8px rgba(96, 165, 250, 0.6);
 }
 
 .pc-workstation[data-computer='minimal-book'] .pc-crt-controls {
@@ -2536,6 +2755,11 @@
   border: 1px solid rgba(110, 98, 82, 0.35);
   background: linear-gradient(180deg, #faf6ed 0%, #f2ecdf 100%);
   box-shadow: inset 0 0 18px rgba(120, 102, 76, 0.12);
+}
+
+.pc-workstation[data-computer='eink-folio'] .pc-crt-topbar {
+  background: rgba(90, 80, 66, 0.06);
+  border-bottom-color: rgba(90, 80, 66, 0.16);
 }
 
 .pc-workstation[data-computer='eink-folio'] .pc-crt-status-pill,

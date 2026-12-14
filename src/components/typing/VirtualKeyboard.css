@@ -150,11 +150,7 @@
   font-weight: 500;
   line-height: 1;
   overflow: hidden;
-  transition:
-    background-color 65ms ease,
-    border-color 65ms ease,
-    color 65ms ease,
-    transform 65ms ease;
+  transition: transform 65ms ease;
 }
 
 .vk-label {
@@ -227,8 +223,8 @@
 /* Exact 5px frame comes from .pc-keyboard-chassis; plate sits flush inside */
 .vk-stage-workstation .vk-board {
   max-width: 100%;
-  gap: 4px;
-  padding: 4px 4px 6px 4px;
+  gap: 3px;
+  padding: 3.5px 3.5px 5px 3.5px;
   border-radius: 6px;
   background: var(--pc-plate);
   border: 1px solid rgba(var(--pc-crt-phosphor-rgb), 0.18);
@@ -237,7 +233,7 @@
 }
 
 .vk-stage-workstation .vk-row {
-  gap: 4px;
+  gap: 3px;
 }
 
 .vk-stage-workstation[data-lighting]:not([data-lighting='off']) .vk-board {
@@ -251,9 +247,9 @@
     var(--pc-plate);
 }
 
-/* Compact sculpted 3D mechanical keycaps sized smaller than the monitor */
+/* Compact sculpted 3D mechanical keycaps sized cleanly to match the computer width */
 .vk-stage-workstation .vk-key {
-  height: clamp(28px, min(3.7vw, 4.3vh), 38px);
+  height: clamp(26px, min(3.3vw, 3.9vh), 35px);
   border-radius: 5px 5px 5.5px 5.5px;
   background:
     radial-gradient(

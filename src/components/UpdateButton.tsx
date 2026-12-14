@@ -57,10 +57,12 @@ export default function UpdateButton() {
       setProgress(100)
       setPhase('ready')
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Update download failed.'
-      setError(message)
+      const detail = cause instanceof Error ? cause.message : String(cause)
+      setError(`Update download failed: ${detail}`)
       setPhase('available')
-      reportWarning('Update download failed.', 'updater', message)
+      if (!error) {
+        reportWarning('Update download failed.', 'updater', detail)
+      }
     } finally {
       busyRef.current = false
     }
@@ -107,7 +109,9 @@ export default function UpdateButton() {
     <button
       type="button"
       aria-live="polite"
-      title={error || update?.body || 'Download and install the latest version'}
+      data-tip={error || update?.body || 'Download and install the latest version'}
+      data-tip-pos="bottom"
+      data-tip-align="right"
       onClick={() => {
         if (phase === 'available') void startDownload()
         else if (phase === 'ready') void restartAndInstall()

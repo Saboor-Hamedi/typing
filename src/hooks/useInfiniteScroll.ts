@@ -219,8 +219,11 @@ export function useInfiniteScroll<T, TCursor = number>({
     if (!enabled || !hasMore || loading || loadingMore || loadMoreFailed) return
     const node = sentinelRef.current
     if (!node) return
-    const marginPx = parseTopBottomMarginPx(rootMargin)
     const root = rootRef?.current ?? null
+    // Only auto-backfill when the scroll container does not yet overflow its viewport;
+    // once scrollable, let IntersectionObserver drive pagination on scroll to prevent bounce/shaking.
+    if (root && root.scrollHeight > root.clientHeight + 24) return
+    const marginPx = parseTopBottomMarginPx(rootMargin)
     const viewportBottom = root ? root.getBoundingClientRect().bottom : window.innerHeight
     if (node.getBoundingClientRect().top < viewportBottom + marginPx) {
       void loadMore()

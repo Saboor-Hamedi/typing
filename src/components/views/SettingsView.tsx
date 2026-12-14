@@ -41,12 +41,12 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section className="rounded-2xl border border-line/50 bg-surface/75 p-5">
-      <header className="mb-4">
-        <h2 className="text-sm font-semibold text-text">{title}</h2>
-        {subtitle && <p className="mt-1 text-[11px] text-sub">{subtitle}</p>}
+    <section className="island-bar rounded-2xl p-5">
+      <header className="mb-4 border-b border-line/40 pb-3">
+        <h2 className="text-[13px] font-semibold tracking-tight text-text">{title}</h2>
+        {subtitle && <p className="mt-1 text-[11px] leading-relaxed text-sub">{subtitle}</p>}
       </header>
-      <div className="flex flex-col gap-3">{children}</div>
+      <div className="flex flex-col gap-2.5">{children}</div>
     </section>
   )
 }
@@ -69,7 +69,7 @@ function Toggle({
         onChange(!checked)
         event.currentTarget.blur()
       }}
-      className="flex items-center justify-between gap-4 rounded-xl bg-elevated/25 px-4 py-3 text-left transition-colors hover:bg-elevated/40"
+      className="flex items-center justify-between gap-4 rounded-xl border border-line/40 bg-elevated/30 px-4 py-3 text-left transition-colors hover:border-line/70 hover:bg-elevated/50"
     >
       <span className="min-w-0">
         <span className="block text-xs font-medium text-text">{label}</span>
