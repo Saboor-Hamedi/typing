@@ -5,13 +5,15 @@
  * crowns into the water and visibly raise the flood level.
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
+import raindropBgUrl from '../../../assets/images/raindrop_basin_bg_1797214364107.jpg'
 import {
   fitCanvasToContainer,
   readCanvasPalette,
   useGameEngine,
   type GameEngineActions
 } from '../../../engine'
+import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
@@ -70,6 +72,7 @@ const CLOUD_PUFFS = Array.from({ length: 11 }, (_, i) => ({
 export default function RaindropsGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('raindrops')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const bgImgRef = useBackdropImage(raindropBgUrl)
   const dropsRef = useRef<Raindrop[]>([])
   const particlesRef = useRef<SplashParticle[]>([])
   const ripplesRef = useRef<Ripple[]>([])
@@ -158,39 +161,26 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
 
     ctx.clearRect(0, 0, width, height)
 
-    // Rich stormy twilight sky gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, height)
-    skyGrad.addColorStop(0, '#070d1f')
-    skyGrad.addColorStop(0.42, '#11203b')
-    skyGrad.addColorStop(0.8, '#1b3556')
-    skyGrad.addColorStop(1, '#0e223d')
-    ctx.fillStyle = skyGrad
-    ctx.fillRect(0, 0, width, height)
+    // Painted monsoon twilight harbor & misty mountain basin backdrop
+    drawCoverBackdrop(ctx, bgImgRef.current, width, height, {
+      fallbackTop: '#070d1f',
+      fallbackBottom: '#0e223d',
+      scrimTop: 0.28,
+      scrimBottom: 0.44
+    })
 
-    // Distant layered mountain ridges & coastal city lights along the horizon
-    const ridgeBase = Math.min(waterY + 12, height - 48)
+    // Subtle shimmering distant harbor reflections above the waterline
+    const horizonY = Math.min(waterY - 6, height - 64)
     ctx.save()
-    ctx.fillStyle = 'rgba(9, 17, 34, 0.72)'
-    ctx.beginPath()
-    ctx.moveTo(0, ridgeBase)
-    ctx.lineTo(width * 0.14, ridgeBase - 68)
-    ctx.lineTo(width * 0.29, ridgeBase - 32)
-    ctx.lineTo(width * 0.46, ridgeBase - 84)
-    ctx.lineTo(width * 0.63, ridgeBase - 38)
-    ctx.lineTo(width * 0.8, ridgeBase - 76)
-    ctx.lineTo(width, ridgeBase - 26)
-    ctx.lineTo(width, height)
-    ctx.lineTo(0, height)
-    ctx.closePath()
-    ctx.fill()
-
-    // Warm distant harbor lights glowing above the waterline
-    for (let i = 0; i < 16; i += 1) {
-      const lx = ((i * 67 + 28) % 94) * (width / 100)
-      const ly = ridgeBase - 6 - (i % 3) * 4
-      const flicker = 0.45 + 0.35 * Math.sin(t * 2.5 + i)
-      ctx.fillStyle = i % 3 === 0 ? `rgba(251, 191, 36, ${flicker})` : `rgba(125, 211, 252, ${flicker})`
-      ctx.fillRect(lx, ly, 2.5, 2.5)
+    for (let i = 0; i < 12; i += 1) {
+      const lx = ((i * 73 + 22) % 92) * (width / 100)
+      const ly = horizonY - (i % 3) * 3
+      const flicker = 0.32 + 0.3 * Math.sin(t * 2.4 + i * 1.1)
+      ctx.fillStyle =
+        i % 3 === 0 ? `rgba(251, 191, 36, ${flicker})` : `rgba(125, 211, 252, ${flicker})`
+      ctx.beginPath()
+      ctx.arc(lx, ly, 1.8, 0, Math.PI * 2)
+      ctx.fill()
     }
     ctx.restore()
 
@@ -394,11 +384,16 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
             : palette.line
       ctx.stroke()
 
-      // Curved glass specular highlight
-      ctx.fillStyle = '#ffffff40'
+      // Curved glass specular highlight & bottom refraction caustic
+      ctx.fillStyle = '#ffffff4d'
       ctx.beginPath()
       ctx.ellipse(x - 7, y - 5, 3, 6.5, -0.35, 0, Math.PI * 2)
       ctx.fill()
+      ctx.strokeStyle = drop.isSunbeam ? 'rgba(253, 224, 71, 0.55)' : 'rgba(186, 230, 253, 0.45)'
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.arc(x, y + 3, radius * 0.72, 0.35, Math.PI - 0.35)
+      ctx.stroke()
 
       if (drop.isSunbeam) {
         ctx.font = '700 9px "JetBrains Mono Variable", monospace'
@@ -408,22 +403,22 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
       }
       ctx.restore()
 
-      // Crisp word tag centered on drop
-      ctx.font = '600 14px "JetBrains Mono Variable", monospace'
+      // High-contrast crisp word plaque centered on drop
+      ctx.font = '700 14px "JetBrains Mono Variable", monospace'
       ctx.textAlign = 'left'
       const totalW = ctx.measureText(drop.text).width
-      const pillW = totalW + 20
-      ctx.fillStyle = palette.surface
+      const pillW = totalW + 22
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.94)'
       ctx.strokeStyle = drop.isSunbeam
         ? sunColor
         : isLocked
           ? palette.accent
           : isDanger
             ? palette.error
-            : palette.line
-      ctx.lineWidth = isLocked || drop.isSunbeam ? 1.85 : 1
+            : 'rgba(148, 163, 184, 0.55)'
+      ctx.lineWidth = isLocked || drop.isSunbeam ? 2 : 1.2
       ctx.beginPath()
-      ctx.roundRect(x - pillW / 2, y - 12, pillW, 24, 8)
+      ctx.roundRect(x - pillW / 2, y - 12.5, pillW, 25, 8)
       ctx.fill()
       ctx.stroke()
 
@@ -435,9 +430,9 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
       ctx.fillStyle = drop.isSunbeam ? '#fbbf24' : palette.accent
       ctx.fillText(typedStr, startX, y + 0.5)
       const nextX = startX + ctx.measureText(typedStr).width
-      ctx.fillStyle = isLocked ? palette.text : isDanger ? palette.error : palette.text
+      ctx.fillStyle = isDanger ? '#fda4af' : '#ffffff'
       ctx.fillText(nextChar, nextX, y + 0.5)
-      ctx.fillStyle = isLocked ? palette.sub : isDanger ? palette.error : palette.sub
+      ctx.fillStyle = isLocked ? '#cbd5e1' : isDanger ? '#fca5a5' : '#94a3b8'
       ctx.fillText(restStr, nextX + ctx.measureText(nextChar).width, y + 0.5)
     }
 
@@ -461,7 +456,7 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
       ctx.fillText(pop.text, pop.x, pop.y)
     }
     ctx.globalAlpha = 1
-  }, [])
+  }, [bgImgRef])
 
   const engine = useGameEngine({
     gameId: 'raindrops',
@@ -613,6 +608,17 @@ export default function RaindropsGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     }
   })
+
+  useEffect(() => {
+    drawFrame()
+    const img = bgImgRef.current
+    img?.addEventListener('load', drawFrame)
+    window.addEventListener('resize', drawFrame)
+    return () => {
+      img?.removeEventListener('load', drawFrame)
+      window.removeEventListener('resize', drawFrame)
+    }
+  }, [bgImgRef, drawFrame])
 
   return (
     <GameShell

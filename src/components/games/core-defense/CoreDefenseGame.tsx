@@ -27,11 +27,15 @@ interface Threat {
   /** Normalized radial distance from center (0.45 = perimeter, 0.095 = core impact). */
   dist: number
   speed: number
+  hp: number
+  maxHp: number
   isEmp: boolean
+  isBoss: boolean
 }
 
 const AXES: Axis[] = ['north', 'south', 'east', 'west']
 const CORE_DIST = 0.095
+const ULT_CHARGE_MAX = 5
 
 function axisAngle(axis: Axis): number {
   if (axis === 'north') return -Math.PI / 2
@@ -63,6 +67,7 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
   const recoilRef = useRef(0)
   const barrelFlipRef = useRef(0)
   const coreHitRef = useRef(0)
+  const ultChargeRef = useRef(0)
   const nextIdRef = useRef(1)
   const spawnTimerRef = useRef(0)
   const spawnCountRef = useRef(0)
@@ -86,7 +91,8 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
     })
 
     spawnCountRef.current += 1
-    const isEmp = spawnCountRef.current % 7 === 0 && !active.some((t) => t.isEmp)
+    const isBoss = spawnCountRef.current % 7 === 0 && !active.some((t) => t.isBoss)
+    const isEmp = !isBoss && spawnCountRef.current % 8 === 0 && !active.some((t) => t.isEmp)
     const speed = (0.052 + (level - 1) * 0.009) * (0.9 + Math.random() * 0.2)
 
     threatsRef.current.push({
@@ -95,10 +101,61 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       typed: 0,
       axis,
       dist: 0.45,
-      speed: isEmp ? speed * 1.08 : speed,
-      isEmp
+      speed: isBoss ? speed * 0.68 : isEmp ? speed * 1.08 : speed,
+      hp: isBoss ? 2 : 1,
+      maxHp: isBoss ? 2 : 1,
+      isEmp,
+      isBoss
     })
   }, [])
+
+  const triggerNovaPulse = useCallback(
+    (actions: GameEngineActions) => {
+      if (ultChargeRef.current < ULT_CHARGE_MAX) return
+      const active = threatsRef.current
+      if (active.length === 0) return
+
+      ultChargeRef.current = 0
+      recoilRef.current = 1.4
+      const rect = canvasRef.current?.getBoundingClientRect()
+      const width = rect?.width ?? 820
+      const height = rect?.height ?? 480
+      const cx = width / 2
+      const cy = height / 2
+
+      fxRef.current.ring(cx, cy, '#facc15', { startRadius: 28, expandSpeed: 360, duration: 0.8 })
+      fxRef.current.ring(cx, cy, '#38bdf8', { startRadius: 18, expandSpeed: 280, duration: 0.7 })
+
+      let totalGained = 0
+      for (const threat of active) {
+        const { x, y } = threatXY(threat.axis, threat.dist, width, height)
+        fxRef.current.fireBullet({
+          x: cx,
+          y: cy,
+          targetX: x,
+          targetY: y,
+          speed: 2400,
+          color: '#facc15',
+          caliber: 1.35,
+          trailLen: 24
+        })
+        fxRef.current.burst(x, y, ['#facc15', '#38bdf8', '#ffffff'], { count: 22 })
+        fxRef.current.ring(x, y, '#facc15', { startRadius: 10, expandSpeed: 205 })
+        if (threat.isBoss) actions.reportBossKill()
+        totalGained += actions.completeWord(threat.text, threat.isBoss ? 45 : 22)
+      }
+
+      threatsRef.current = []
+      lockedRef.current = null
+      fxRef.current.triggerShake(0.92)
+      fxRef.current.triggerHitStop(0.05)
+      fxRef.current.popup(cx, cy - 52, `NOVA PULSE · +${totalGained}`, '#facc15', true)
+      actions.playSfx('powerup')
+      actions.announce('Reactor Nova Pulse — All 4 Vectors Cleared!', 'powerup')
+      spawnThreat(actions)
+    },
+    [spawnThreat]
+  )
 
   const drawFrame = useCallback(() => {
     const canvas = canvasRef.current
@@ -265,25 +322,63 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       ctx.save()
       ctx.translate(x, y)
       ctx.rotate(heading)
-      ctx.fillStyle = threat.isEmp ? '#facc15' : isClose ? '#ef4444' : palette.accent
-      ctx.globalAlpha = 0.24
-      ctx.beginPath()
-      ctx.ellipse(-14, 0, 9, 4, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.globalAlpha = 1
+      if (threat.isBoss) {
+        const damaged = threat.hp < threat.maxHp
+        ctx.fillStyle = damaged ? '#fb923c' : '#facc15'
+        ctx.globalAlpha = 0.28
+        ctx.beginPath()
+        ctx.ellipse(-20, -6, 11, 4.5, 0, 0, Math.PI * 2)
+        ctx.ellipse(-20, 6, 11, 4.5, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.globalAlpha = 1
 
-      ctx.fillStyle = '#1e293b'
-      ctx.strokeStyle = borderCol
-      ctx.lineWidth = isLocked || threat.isEmp ? 2 : 1.25
-      ctx.beginPath()
-      ctx.moveTo(13, 0)
-      ctx.lineTo(-8, -8.5)
-      ctx.lineTo(-4, 0)
-      ctx.lineTo(-8, 8.5)
-      ctx.closePath()
-      ctx.fill()
-      ctx.stroke()
+        ctx.fillStyle = damaged ? '#334155' : '#1e293b'
+        ctx.strokeStyle = isLocked ? '#38bdf8' : damaged ? '#fb923c' : '#facc15'
+        ctx.lineWidth = 2.1
+        ctx.beginPath()
+        ctx.moveTo(21, 0)
+        ctx.lineTo(6, -15)
+        ctx.lineTo(-14, -13)
+        ctx.lineTo(-9, 0)
+        ctx.lineTo(-14, 13)
+        ctx.lineTo(6, 15)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+
+        ctx.fillStyle = damaged ? '#fb923c' : '#ef4444'
+        ctx.beginPath()
+        ctx.arc(4, 0, 4.2, 0, Math.PI * 2)
+        ctx.fill()
+      } else {
+        ctx.fillStyle = threat.isEmp ? '#facc15' : isClose ? '#ef4444' : palette.accent
+        ctx.globalAlpha = 0.24
+        ctx.beginPath()
+        ctx.ellipse(-14, 0, 9, 4, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.globalAlpha = 1
+
+        ctx.fillStyle = '#1e293b'
+        ctx.strokeStyle = borderCol
+        ctx.lineWidth = isLocked || threat.isEmp ? 2 : 1.25
+        ctx.beginPath()
+        ctx.moveTo(13, 0)
+        ctx.lineTo(-8, -8.5)
+        ctx.lineTo(-4, 0)
+        ctx.lineTo(-8, 8.5)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+      }
       ctx.restore()
+
+      if (threat.isBoss) {
+        const damaged = threat.hp < threat.maxHp
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'
+        ctx.fillRect(x - 18, y - 24, 36, 4.5)
+        ctx.fillStyle = damaged ? '#fb923c' : '#facc15'
+        ctx.fillRect(x - 17, y - 23, 34 * (threat.hp / threat.maxHp), 2.5)
+      }
     }
 
     // Pass 2: Combat FX BEHIND word plaques
@@ -310,6 +405,13 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
         ctx.fillStyle = '#facc15'
         ctx.fillText('EMP', x, labelY - 17)
         ctx.restore()
+      } else if (threat.isBoss) {
+        ctx.save()
+        ctx.font = '700 8.5px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = threat.hp < threat.maxHp ? '#fb923c' : '#facc15'
+        ctx.fillText(threat.hp < threat.maxHp ? 'ARMOR CRACKED' : 'CARRIER BOSS ×2', x, labelY - 17)
+        ctx.restore()
       }
 
       drawWordPlaque(ctx, {
@@ -317,19 +419,38 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
         y: labelY,
         word: threat.text,
         typed: threat.typed,
-        borderColor: borderCol,
-        typedColor: threat.isEmp ? '#facc15' : '#fbbf24',
+        borderColor: threat.isBoss ? (threat.hp < threat.maxHp ? '#fb923c' : '#facc15') : borderCol,
+        typedColor: threat.isEmp || threat.isBoss ? '#facc15' : '#fbbf24',
         restColor: isLocked ? '#ffffff' : isClose ? '#fca5a5' : '#cbd5e1',
         bgColor: 'rgba(7, 11, 20, 0.96)',
         fontSize: 14,
         minWidth: 42,
-        highlighted: isLocked || threat.isEmp,
+        highlighted: isLocked || threat.isEmp || threat.isBoss,
         destroyTyped: true
       })
     }
 
     // Pass 4: Shards & floating popups
     fx.renderOverlayFx(ctx)
+    ctx.restore()
+
+    // Compact top-left Nova Pulse HUD
+    const ultReady = ultChargeRef.current >= ULT_CHARGE_MAX
+    ctx.save()
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.font = '700 11px "JetBrains Mono Variable", monospace'
+    if (ultReady) {
+      ctx.fillStyle = '#facc15'
+      ctx.fillText('NOVA PULSE READY · PRESS SPACE', 18, 12)
+    } else {
+      ctx.fillStyle = '#94a3b8'
+      ctx.fillText(`NOVA CHARGE: ${ultChargeRef.current}/${ULT_CHARGE_MAX}`, 18, 12)
+      for (let i = 0; i < ULT_CHARGE_MAX; i += 1) {
+        ctx.fillStyle = i < ultChargeRef.current ? '#38bdf8' : 'rgba(148, 163, 184, 0.24)'
+        ctx.fillRect(18 + i * 20, 28, 16, 3)
+      }
+    }
     ctx.restore()
   }, [])
 
@@ -344,6 +465,7 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       recoilRef.current = 0
       barrelFlipRef.current = 0
       coreHitRef.current = 0
+      ultChargeRef.current = 0
       spawnTimerRef.current = 0
       spawnCountRef.current = 0
       clockRef.current = 0
@@ -406,6 +528,11 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     },
     onKey: (char, actions) => {
+      if (char === ' ') {
+        triggerNovaPulse(actions)
+        drawFrame()
+        return
+      }
       const active = threatsRef.current
       let target =
         lockedRef.current !== null ? active.find((t) => t.id === lockedRef.current) : undefined
@@ -460,20 +587,43 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       fxRef.current.destroyLetter(x, labelY - 2, destroyedChar, bulletColor, 14)
 
       if (target.typed >= target.text.length) {
-        const rangeBonus = Math.round((target.dist / 0.45) * 18) + (target.isEmp ? 25 : 0)
-        const gained = actions.completeWord(target.text, rangeBonus)
-        const burstCol = target.isEmp ? '#facc15' : '#38bdf8'
+        if (target.hp > 1) {
+          target.hp -= 1
+          target.typed = 0
+          target.dist = Math.min(0.45, target.dist + 0.08)
+          target.text = actions.nextWord({
+            minLength: 5,
+            maxLength: 8,
+            excludeFirstLetters: active.map((t) => t.text[0] ?? ''),
+            excludeWords: active.map((t) => t.text)
+          })
+          fxRef.current.burst(x, y, ['#fb923c', '#facc15', '#ffffff'], { count: 18 })
+          fxRef.current.ring(x, y, '#fb923c', { startRadius: 12, expandSpeed: 175 })
+          fxRef.current.triggerShake(0.38, -nx, -ny)
+          fxRef.current.popup(x, y - 18, 'ARMOR CRACKED!', '#fb923c', true)
+          actions.playSfx('powerup')
+          drawFrame()
+          return
+        }
 
-        fxRef.current.burst(x, y, [burstCol, '#fbbf24', '#ffffff'], { count: target.isEmp ? 26 : 18 })
-        fxRef.current.ring(x, y, burstCol, { startRadius: 10, expandSpeed: 180 })
-        fxRef.current.triggerShake(target.isEmp ? 0.72 : 0.34, -nx, -ny)
-        if (target.isEmp) fxRef.current.triggerHitStop(0.042)
+        const rangeBonus =
+          Math.round((target.dist / 0.45) * 18) + (target.isBoss ? 55 : target.isEmp ? 25 : 0)
+        const gained = actions.completeWord(target.text, rangeBonus)
+        ultChargeRef.current = Math.min(ULT_CHARGE_MAX, ultChargeRef.current + 1)
+        const heavy = target.isBoss || target.isEmp
+        const burstCol = heavy ? '#facc15' : '#38bdf8'
+
+        fxRef.current.burst(x, y, [burstCol, '#fbbf24', '#ffffff'], { count: heavy ? 28 : 18 })
+        fxRef.current.ring(x, y, burstCol, { startRadius: 10, expandSpeed: heavy ? 215 : 180 })
+        fxRef.current.triggerShake(heavy ? 0.72 : 0.34, -nx, -ny)
+        if (heavy) fxRef.current.triggerHitStop(0.042)
+        if (target.isBoss) actions.reportBossKill()
         fxRef.current.popup(
           x,
           y - 16,
-          target.isEmp ? `EMP BLAST +${gained}` : `+${gained}`,
-          target.isEmp ? '#facc15' : '#fbbf24',
-          target.isEmp
+          target.isBoss ? `CARRIER DESTROYED +${gained}` : target.isEmp ? `EMP BLAST +${gained}` : `+${gained}`,
+          heavy ? '#facc15' : '#fbbf24',
+          heavy
         )
 
         if (target.isEmp) {
@@ -504,7 +654,7 @@ export default function CoreDefenseGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Defend the reactor core with twin autocannons · each bullet destroys one letter · EMP drones repel all vectors"
+      footerHint="Crack 2-stage Carrier Bosses · 5 kills charge Spacebar 360° Nova Pulse · EMP drones repel all vectors"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

@@ -11,6 +11,7 @@ import {
   ArrowDownToLine,
   Building2,
   Car,
+  Check,
   Crosshair,
   Droplets,
   Eye,
@@ -39,13 +40,17 @@ import {
   TRAINING_PACKS,
   getActiveTrainingPack,
   getArcadeLevelRequirement,
+  getDetectedWeakKeys,
+  loadDailyChallenges,
   loadGameScores,
   setActiveTrainingPack,
   syncGameScoresFromDb,
+  syncWeakKeysCache,
   toggleFavoriteGameInDb,
   type GameId,
   type TrainingPackId
 } from '../../engine'
+import { getKeyStats, getMissedWords } from '../../lib/api'
 import { subscribeDataChange } from '../../lib/dataBus'
 import { LEVEL_COUNT } from '../../lib/levels'
 import { cn } from '../../lib/utils'
@@ -160,6 +165,8 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
   const [filter, setFilterState] = useState<ArcadeFilter>(persistedGamesFilter)
   const [trainingPack, setTrainingPack] = useState<TrainingPackId>(() => getActiveTrainingPack())
   const [scores, setScores] = useState(() => loadGameScores())
+  const [daily, setDaily] = useState(() => loadDailyChallenges())
+  const [weakKeys, setWeakKeys] = useState<string[]>(() => getDetectedWeakKeys(6))
   const scrollRef = useRef<HTMLDivElement>(null)
   const savedScrollTopRef = useRef(persistedGamesScrollTop)
 
@@ -169,9 +176,25 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
   }
 
   useEffect(() => {
+    const syncAdaptiveKeys = () => {
+      void Promise.all([getKeyStats(), getMissedWords(30)])
+        .then(([ks, mw]) => {
+          setWeakKeys(syncWeakKeysCache(ks, mw))
+        })
+        .catch(() => {
+          setWeakKeys(getDetectedWeakKeys(6))
+        })
+    }
+
     void syncGameScoresFromDb().then(setScores)
-    return subscribeDataChange(['games'], () => {
+    setDaily(loadDailyChallenges())
+    setTrainingPack(getActiveTrainingPack())
+    syncAdaptiveKeys()
+
+    return subscribeDataChange(['games', 'keys', 'words', 'results'], () => {
       setScores(loadGameScores())
+      setDaily(loadDailyChallenges())
+      syncAdaptiveKeys()
     })
   }, [])
 
@@ -198,6 +221,8 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
   const closeGame = () => {
     setActiveGame(null)
     setScores(loadGameScores())
+    setDaily(loadDailyChallenges())
+    setTrainingPack(getActiveTrainingPack())
     void syncGameScoresFromDb().then(setScores)
   }
 
@@ -336,12 +361,27 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
 
       {/* Educational Training Pack Bar */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/55 bg-surface/65 px-3.5 py-2.5">
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <GraduationCap size={15} className="shrink-0 text-accent" />
           <span className="font-semibold text-text">Curriculum Pack:</span>
-          <span className="hidden text-sub md:inline">
-            {TRAINING_PACKS.find((p) => p.id === trainingPack)?.description}
-          </span>
+          {trainingPack === 'weak-keys' ? (
+            <span className="text-sub">
+              {weakKeys.length > 0 ? (
+                <>
+                  Targeting{' '}
+                  <span className="font-mono font-semibold text-accent">
+                    {weakKeys.map((k) => k.toUpperCase()).join(' · ')}
+                  </span>
+                </>
+              ) : (
+                'Complete a typing test to detect weak keys (using balanced words for now)'
+              )}
+            </span>
+          ) : (
+            <span className="hidden text-sub md:inline">
+              {TRAINING_PACKS.find((p) => p.id === trainingPack)?.description}
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-1">
           {TRAINING_PACKS.map((pack) => {
@@ -361,6 +401,58 @@ export default function GamesView({ onOpenClassic }: { onOpenClassic: () => void
               >
                 {pack.label}
               </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Subtle Daily Bounties Strip */}
+      <div className="mt-3 rounded-xl border border-line/50 bg-surface/50 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/35 pb-2">
+          <div className="flex items-center gap-2 text-xs">
+            <Trophy size={13} className="shrink-0 text-accent" />
+            <span className="font-semibold text-text">Daily Bounties</span>
+            <span className="tnum text-[11px] text-sub">
+              {daily.completedCount}/{daily.totalCount} complete
+            </span>
+          </div>
+          <div className="tnum flex items-center gap-3 text-[11px] text-faint">
+            {daily.streakDays > 0 && (
+              <span className="font-medium text-accent">{daily.streakDays}d bounty streak</span>
+            )}
+            <span>Resets daily · {daily.dateKey}</span>
+          </div>
+        </div>
+        <div className="mt-2.5 grid gap-3 sm:grid-cols-3">
+          {daily.challenges.map((item) => {
+            const pct = Math.min(100, Math.round((item.progress / Math.max(1, item.target)) * 100))
+            return (
+              <div key={item.id} className="min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span
+                    className={cn(
+                      'inline-flex min-w-0 items-center gap-1.5 truncate font-medium',
+                      item.completed ? 'text-accent' : 'text-text'
+                    )}
+                  >
+                    {item.completed && <Check size={11} className="shrink-0 text-accent" />}
+                    <span className="truncate">{item.title}</span>
+                  </span>
+                  <span className="tnum shrink-0 text-[10px] text-sub">
+                    {item.progress}/{item.target}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-[10px] text-sub">{item.detail}</p>
+                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-elevated/80">
+                  <div
+                    className={cn(
+                      'h-full rounded-full transition-all duration-300',
+                      item.completed ? 'bg-accent' : 'bg-accent/70'
+                    )}
+                    style={{ width: `${Math.max(item.progress > 0 ? 6 : 0, pct)}%` }}
+                  />
+                </div>
+              </div>
             )
           })}
         </div>

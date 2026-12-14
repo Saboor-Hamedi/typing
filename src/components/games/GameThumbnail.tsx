@@ -13,6 +13,10 @@ import viperSanctuaryBg from '../../assets/images/viper_sanctuary_bg_17972067581
 import skyHopperBg from '../../assets/images/sky_hopper_bg_1797206759703.jpg'
 import laneRushBg from '../../assets/images/lane_rush_bg_1797209859498.jpg'
 import sniperWatchBg from '../../assets/images/sniper_watch_bg_1797209861132.jpg'
+import raindropBasinBg from '../../assets/images/raindrop_basin_bg_1797214364107.jpg'
+import skyscraperCityBg from '../../assets/images/skyscraper_city_bg_1797214367003.jpg'
+import shadowStrikeDojoBg from '../../assets/images/shadow_strike_dojo_1797214366413.jpg'
+import neonStageConcertBg from '../../assets/images/neon_stage_concert_1797214367067.jpg'
 
 export default function GameThumbnail({ gameId }: { gameId: GameId }) {
   return (
@@ -275,36 +279,43 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
         </svg>
       )}
 
-      {/* 5. Raindrop — Glossy teardrops with word tags above rippled water */}
+      {/* 5. Raindrop — Stormy monsoon harbor with glossy teardrops & rippled basin */}
       {gameId === 'raindrops' && (
-        <svg viewBox="0 0 240 120" className="relative h-full w-full" aria-hidden="true">
-          {/* Ambient rain streaks */}
-          {[32, 74, 118, 168, 210].map((x, i) => (
-            <line key={i} x1={x} y1={10 + i * 7} x2={x - 3} y2={24 + i * 7} stroke="var(--c-line)" strokeWidth="1.2" opacity="0.6" />
-          ))}
-          {/* Water pool */}
-          <rect x="0" y="92" width="240" height="28" fill="var(--c-accent)" opacity="0.14" />
-          <path d="M0 92 Q30 88 60 92 T120 92 T180 92 T240 92" fill="none" stroke="var(--c-accent)" strokeWidth="1.6" opacity="0.65" />
-          <ellipse cx="86" cy="103" rx="26" ry="5" fill="none" stroke="var(--c-accent)" strokeWidth="1.2" opacity="0.55" />
+        <div className="relative h-full w-full">
+          <img
+            src={raindropBasinBg}
+            alt="Raindrop stormy monsoon twilight harbor"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-slate-950/30" />
+          <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
+            {[32, 74, 118, 168, 210].map((x, i) => (
+              <line key={i} x1={x} y1={8 + i * 7} x2={x - 3} y2={22 + i * 7} stroke="#bae6fd" strokeWidth="1.1" opacity="0.45" />
+            ))}
+            <rect x="0" y="92" width="240" height="28" fill="#38bdf8" opacity="0.18" />
+            <path d="M0 92 Q30 88 60 92 T120 92 T180 92 T240 92" fill="none" stroke="#38bdf8" strokeWidth="1.6" opacity="0.75" />
+            <ellipse cx="86" cy="103" rx="26" ry="5" fill="none" stroke="#38bdf8" strokeWidth="1.2" opacity="0.55" />
 
-          {/* Secondary raindrop */}
-          <g transform="translate(72, 34)">
-            <path d="M0 -18 C11 -4 11 11 0 11 C-11 11 -11 -4 0 -18 Z" fill="var(--c-surface)" stroke="var(--c-line)" strokeWidth="1.3" />
-            <rect x="-18" y="-5" width="36" height="15" rx="5" fill="var(--c-surface)" stroke="var(--c-line)" strokeWidth="1" />
-            <text x="0" y="5" textAnchor="middle" fill="var(--c-sub)" fontSize="9" fontFamily="monospace" fontWeight="600">mist</text>
-          </g>
+            {/* Secondary raindrop */}
+            <g transform="translate(72, 34)">
+              <path d="M0 -18 C11 -4 11 11 0 11 C-11 11 -11 -4 0 -18 Z" fill="#0c192c" fillOpacity="0.86" stroke="#94a3b8" strokeWidth="1.2" />
+              <rect x="-18" y="-5" width="36" height="15" rx="5" fill="#070b14" fillOpacity="0.94" stroke="#64748b" strokeWidth="1" />
+              <text x="0" y="5" textAnchor="middle" fill="#cbd5e1" fontSize="9" fontFamily="monospace" fontWeight="600">mist</text>
+            </g>
 
-          {/* Locked glowing raindrop */}
-          <g transform="translate(154, 54)">
-            <path d="M0 -22 C14 -4 14 14 0 14 C-14 14 -14 -4 0 -22 Z" fill="var(--c-accent-soft)" stroke="var(--c-accent)" strokeWidth="1.6" />
-            <ellipse cx="-4" cy="-3" rx="2" ry="4.5" transform="rotate(-18 -4 -3)" fill="#ffffff" opacity="0.3" />
-            <rect x="-22" y="-6" width="44" height="17" rx="5" fill="var(--c-surface)" stroke="var(--c-accent)" strokeWidth="1.5" />
-            <text x="0" y="5.5" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fontWeight="700">
-              <tspan fill="var(--c-accent)">ra</tspan>
-              <tspan fill="var(--c-text)">in</tspan>
-            </text>
-          </g>
-        </svg>
+            {/* Locked glowing raindrop */}
+            <g transform="translate(154, 54)">
+              <path d="M0 -22 C14 -4 14 14 0 14 C-14 14 -14 -4 0 -22 Z" fill="#0c2640" fillOpacity="0.86" stroke="var(--c-accent)" strokeWidth="1.6" />
+              <ellipse cx="-4" cy="-3" rx="2" ry="4.5" transform="rotate(-18 -4 -3)" fill="#ffffff" opacity="0.35" />
+              <rect x="-22" y="-6" width="44" height="17" rx="5" fill="#070b14" fillOpacity="0.95" stroke="var(--c-accent)" strokeWidth="1.5" />
+              <text x="0" y="5.5" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fontWeight="700">
+                <tspan fill="var(--c-accent)">ra</tspan>
+                <tspan fill="#ffffff">in</tspan>
+              </text>
+            </g>
+          </svg>
+        </div>
       )}
 
       {/* 6. Apex Racer — Sculpted top-down sports cars on 3-lane highway */}
@@ -350,58 +361,59 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
         </svg>
       )}
 
-      {/* 7. Shadow Strike — Moonlit torii dojo with two cyber-samurai clashing */}
+      {/* 7. Shadow Strike — Moonlit torii shrine dojo with two martial artists clashing */}
       {gameId === 'cyber-duel' && (
-        <svg viewBox="0 0 240 120" className="relative h-full w-full" aria-hidden="true">
-          {/* Moon & Torii gate */}
-          <circle cx="120" cy="54" r="32" fill="var(--c-accent)" opacity="0.12" />
-          <circle cx="120" cy="54" r="22" fill="var(--c-surface)" stroke="var(--c-line)" strokeWidth="1.2" />
-          <rect x="74" y="34" width="92" height="5" rx="1" fill="var(--c-elevated)" />
-          <rect x="82" y="44" width="76" height="3.5" fill="var(--c-elevated)" />
-          <rect x="92" y="38" width="6" height="60" fill="var(--c-elevated)" />
-          <rect x="142" y="38" width="6" height="60" fill="var(--c-elevated)" />
+        <div className="relative h-full w-full">
+          <img
+            src={shadowStrikeDojoBg}
+            alt="Shadow Strike moonlit Japanese shrine dojo"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-slate-950/30" />
+          <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
+            {/* Dojo deck */}
+            <rect x="0" y="96" width="240" height="24" fill="#090b14" fillOpacity="0.92" />
+            <line x1="0" y1="96" x2="240" y2="96" stroke="var(--c-accent)" strokeWidth="1.6" opacity="0.65" />
 
-          {/* Dojo deck */}
-          <rect x="0" y="96" width="240" height="24" fill="var(--c-surface)" />
-          <line x1="0" y1="96" x2="240" y2="96" stroke="var(--c-accent)" strokeWidth="1.6" opacity="0.5" />
+            {/* HP bars */}
+            <rect x="14" y="12" width="68" height="5" rx="2.5" fill="#0f172a" />
+            <rect x="14" y="12" width="54" height="5" rx="2.5" fill="var(--c-accent)" />
+            <rect x="158" y="12" width="68" height="5" rx="2.5" fill="#0f172a" />
+            <rect x="176" y="12" width="50" height="5" rx="2.5" fill="var(--c-error)" />
 
-          {/* HP bars */}
-          <rect x="14" y="12" width="68" height="5" rx="2.5" fill="var(--c-elevated)" />
-          <rect x="14" y="12" width="54" height="5" rx="2.5" fill="var(--c-accent)" />
-          <rect x="158" y="12" width="68" height="5" rx="2.5" fill="var(--c-elevated)" />
-          <rect x="176" y="12" width="50" height="5" rx="2.5" fill="var(--c-error)" />
+            {/* Realistic Human Martial Artist (left) */}
+            <g transform="translate(76, 94)">
+              <ellipse cx="0" cy="2" rx="18" ry="4" fill="#000000" opacity="0.55" />
+              <path d="M-3 -45 Q-14 -48 -24 -42 L-22 -38 Q-12 -43 -3 -41 Z" fill="var(--c-accent)" />
+              <path d="M-4 -18 L-10 -8 L-13 0" stroke="#0f172a" strokeWidth="4.6" strokeLinecap="round" fill="none" />
+              <path d="M3 -18 L10 -8 L13 0" stroke="#1e293b" strokeWidth="4.8" strokeLinecap="round" fill="none" />
+              <path d="M-7 -37 L7 -36 L5 -17 L-6 -17 Z" fill="#1e293b" />
+              <rect x="-6.5" y="-21" width="12.5" height="3.5" rx="1" fill="var(--c-accent)" />
+              <circle cx="1" cy="-43" r="5.5" fill="#dfa47e" />
+              <path d="M6 -45 Q4 -50 -2 -49 Q-7 -48 -8 -43 Q-4 -43 -1 -45 Q3 -47 6 -45 Z" fill="#0f172a" />
+              <rect x="-4.5" y="-45.2" width="10.5" height="1.8" fill="var(--c-accent)" />
+              <path d="M8 -25 Q22 -34 38 -40 L39 -36 Q23 -30 9 -22 Z" fill="#f8fafc" stroke="var(--c-accent)" strokeWidth="0.9" />
+            </g>
 
-          {/* Realistic Human Martial Artist (left) */}
-          <g transform="translate(76, 94)">
-            <path d="M-3 -45 Q-14 -48 -24 -42 L-22 -38 Q-12 -43 -3 -41 Z" fill="var(--c-accent)" />
-            <path d="M-4 -18 L-10 -8 L-13 0" stroke="#0f172a" strokeWidth="4.6" strokeLinecap="round" fill="none" />
-            <path d="M3 -18 L10 -8 L13 0" stroke="#1e293b" strokeWidth="4.8" strokeLinecap="round" fill="none" />
-            <path d="M-7 -37 L7 -36 L5 -17 L-6 -17 Z" fill="#1e293b" />
-            <rect x="-6.5" y="-21" width="12.5" height="3.5" rx="1" fill="var(--c-accent)" />
-            {/* Realistic head & dark wind-swept hair */}
-            <circle cx="1" cy="-43" r="5.5" fill="#dfa47e" />
-            <path d="M6 -45 Q4 -50 -2 -49 Q-7 -48 -8 -43 Q-4 -43 -1 -45 Q3 -47 6 -45 Z" fill="#0f172a" />
-            <rect x="-4.5" y="-45.2" width="10.5" height="1.8" fill="var(--c-accent)" />
-            {/* Curved steel katana */}
-            <path d="M8 -25 Q22 -34 38 -40 L39 -36 Q23 -30 9 -22 Z" fill="#f8fafc" stroke="var(--c-accent)" strokeWidth="0.9" />
-          </g>
+            {/* Crescent clash arc */}
+            <path d="M114 46 A 24 24 0 0 1 118 82" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" opacity="0.92" />
 
-          {/* Crescent clash arc */}
-          <path d="M114 46 A 24 24 0 0 1 118 82" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" opacity="0.88" />
-
-          {/* Realistic Rival Martial Artist (right) */}
-          <g transform="translate(164, 94) scale(-1, 1)">
-            <path d="M-3 -45 Q-14 -48 -24 -42 L-22 -38 Q-12 -43 -3 -41 Z" fill="var(--c-error)" />
-            <path d="M-4 -18 L-10 -8 L-13 0" stroke="#1f121b" strokeWidth="4.6" strokeLinecap="round" fill="none" />
-            <path d="M3 -18 L10 -8 L13 0" stroke="#271722" strokeWidth="4.8" strokeLinecap="round" fill="none" />
-            <path d="M-7 -37 L7 -36 L5 -17 L-6 -17 Z" fill="#271722" />
-            <rect x="-6.5" y="-21" width="12.5" height="3.5" rx="1" fill="var(--c-error)" />
-            <circle cx="1" cy="-43" r="5.5" fill="#dfa47e" />
-            <path d="M6 -45 Q4 -50 -2 -49 Q-7 -48 -8 -43 Q-4 -43 -1 -45 Q3 -47 6 -45 Z" fill="#0f172a" />
-            <rect x="-4.5" y="-45.2" width="10.5" height="1.8" fill="var(--c-error)" />
-            <path d="M8 -25 Q21 -33 36 -38 L37 -34 Q22 -29 9 -22 Z" fill="#fecdd3" stroke="var(--c-error)" strokeWidth="0.9" />
-          </g>
-        </svg>
+            {/* Realistic Rival Martial Artist (right) */}
+            <g transform="translate(164, 94) scale(-1, 1)">
+              <ellipse cx="0" cy="2" rx="18" ry="4" fill="#000000" opacity="0.55" />
+              <path d="M-3 -45 Q-14 -48 -24 -42 L-22 -38 Q-12 -43 -3 -41 Z" fill="var(--c-error)" />
+              <path d="M-4 -18 L-10 -8 L-13 0" stroke="#1f121b" strokeWidth="4.6" strokeLinecap="round" fill="none" />
+              <path d="M3 -18 L10 -8 L13 0" stroke="#271722" strokeWidth="4.8" strokeLinecap="round" fill="none" />
+              <path d="M-7 -37 L7 -36 L5 -17 L-6 -17 Z" fill="#271722" />
+              <rect x="-6.5" y="-21" width="12.5" height="3.5" rx="1" fill="var(--c-error)" />
+              <circle cx="1" cy="-43" r="5.5" fill="#dfa47e" />
+              <path d="M6 -45 Q4 -50 -2 -49 Q-7 -48 -8 -43 Q-4 -43 -1 -45 Q3 -47 6 -45 Z" fill="#0f172a" />
+              <rect x="-4.5" y="-45.2" width="10.5" height="1.8" fill="var(--c-error)" />
+              <path d="M8 -25 Q21 -33 36 -38 L37 -34 Q22 -29 9 -22 Z" fill="#fecdd3" stroke="var(--c-error)" strokeWidth="0.9" />
+            </g>
+          </svg>
+        </div>
       )}
 
       {/* 8. Skyline Parkour — Cyber-runner flipping over rooftop HVAC obstacle */}
@@ -451,45 +463,56 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
         </svg>
       )}
 
-      {/* 9. Skyscraper — Lattice crane lowering blueprint floor onto lit skyscraper */}
+      {/* 9. Skyscraper — Golden-hour skyline with lattice crane lowering glass skyscraper floors */}
       {gameId === 'sky-tower' && (
-        <svg viewBox="0 0 240 120" className="relative h-full w-full" aria-hidden="true">
-          {/* Overhead crane girder */}
-          <rect x="0" y="0" width="240" height="10" fill="var(--c-elevated)" />
-          <rect x="108" y="6" width="24" height="7" rx="2" fill="var(--c-accent)" />
-          <line x1="114" y1="13" x2="104" y2="30" stroke="var(--c-sub)" strokeWidth="1.5" />
-          <line x1="126" y1="13" x2="136" y2="30" stroke="var(--c-sub)" strokeWidth="1.5" />
+        <div className="relative h-full w-full">
+          <img
+            src={skyscraperCityBg}
+            alt="Skyscraper golden-hour metropolitan skyline"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-slate-950/35" />
+          <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
+            {/* Industrial overhead crane girder */}
+            <rect x="0" y="0" width="240" height="10" fill="#0f172a" />
+            <rect x="0" y="9" width="240" height="2" fill="#f59e0b" />
+            <rect x="108" y="6" width="24" height="7" rx="2" fill="#facc15" />
+            <line x1="114" y1="13" x2="104" y2="30" stroke="#cbd5e1" strokeWidth="1.5" />
+            <line x1="126" y1="13" x2="136" y2="30" stroke="#cbd5e1" strokeWidth="1.5" />
 
-          {/* Suspended blueprint block */}
-          <rect x="86" y="30" width="68" height="22" rx="5" fill="var(--c-surface)" stroke="var(--c-accent)" strokeWidth="1.6" />
-          <text x="120" y="44" textAnchor="middle" fontSize="10" fontFamily="monospace" fontWeight="700">
-            <tspan fill="var(--c-accent)">st</tspan>
-            <tspan fill="var(--c-text)">eel</tspan>
-          </text>
+            {/* Suspended blueprint block */}
+            <rect x="86" y="30" width="68" height="22" rx="5" fill="#070b14" fillOpacity="0.94" stroke="#facc15" strokeWidth="1.6" />
+            <text x="120" y="44" textAnchor="middle" fontSize="10" fontFamily="monospace" fontWeight="700">
+              <tspan fill="var(--c-accent)">st</tspan>
+              <tspan fill="#ffffff">eel</tspan>
+            </text>
 
-          {/* Stacked lit architectural skyscraper floors */}
-          {[
-            { y: 66, w: 82, active: true },
-            { y: 83, w: 94, active: false },
-            { y: 100, w: 108, active: false }
-          ].map((blk, idx) => (
-            <g key={idx}>
-              <rect
-                x={120 - blk.w / 2}
-                y={blk.y}
-                width={blk.w}
-                height="14"
-                rx="3"
-                fill="var(--c-surface)"
-                stroke={blk.active ? 'var(--c-accent)' : 'var(--c-line)'}
-                strokeWidth="1.2"
-              />
-              {[-24, -8, 8, 24].map((ox) => (
-                <rect key={ox} x={120 + ox - 3} y={blk.y + 4} width="6" height="5" fill="var(--c-accent)" opacity={blk.active ? 0.55 : 0.25} />
-              ))}
-            </g>
-          ))}
-        </svg>
+            {/* Stacked lit architectural skyscraper floors */}
+            {[
+              { y: 66, w: 82, active: true },
+              { y: 83, w: 94, active: false },
+              { y: 100, w: 108, active: false }
+            ].map((blk, idx) => (
+              <g key={idx}>
+                <rect
+                  x={120 - blk.w / 2}
+                  y={blk.y}
+                  width={blk.w}
+                  height="14"
+                  rx="3"
+                  fill="#0f172a"
+                  fillOpacity="0.94"
+                  stroke={blk.active ? 'var(--c-accent)' : '#64748b'}
+                  strokeWidth="1.2"
+                />
+                {[-24, -8, 8, 24].map((ox) => (
+                  <rect key={ox} x={120 + ox - 3} y={blk.y + 4} width="6" height="5" fill={ox === -8 ? '#fbbf24' : '#38bdf8'} opacity={blk.active ? 0.7 : 0.42} />
+                ))}
+              </g>
+            ))}
+          </svg>
+        </div>
       )}
 
       {/* 10. Cyber Siege — Global Server Defense Radar + DevOps CLI */}
@@ -938,36 +961,41 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
         </div>
       )}
 
-      {/* 20. Neon Stage — 3D Synthwave Concert Rhythm Highway & Spotlights */}
+      {/* 20. Neon Stage — Cyberpunk Concert Arena with 3D Synthwave Rhythm Highway */}
       {gameId === 'pulse-cadence' && (
-        <svg viewBox="0 0 240 120" className="relative h-full w-full" aria-hidden="true">
-          <rect x="0" y="0" width="240" height="120" fill="#0a061c" />
-          {/* Sweeping stadium spotlights */}
-          <polygon points="36,0 52,0 98,120 56,120" fill="#ec4899" opacity="0.16" />
-          <polygon points="188,0 204,0 184,120 142,120" fill="#38bdf8" opacity="0.16" />
-          {/* Flanking EQ bars */}
-          {[0, 1, 2, 3, 4].map((i) => (
-            <g key={i}>
-              <rect x="14" y={34 + i * 12} width={16 + (i % 3) * 8} height="7" rx="2" fill={i < 2 ? '#facc15' : '#ec4899'} opacity="0.85" />
-              <rect x={226 - (16 + ((i + 1) % 3) * 8)} y={34 + i * 12} width={16 + ((i + 1) % 3) * 8} height="7" rx="2" fill={i < 2 ? '#facc15' : '#38bdf8'} opacity="0.85" />
-            </g>
-          ))}
-          {/* 3D perspective rhythm highway */}
-          <polygon points="88,26 152,26 196,120 44,120" fill="#140c30" stroke="#ec4899" strokeWidth="1.8" />
-          <line x1="120" y1="26" x2="120" y2="120" stroke="#94a3b8" strokeWidth="1" opacity="0.35" />
-          {/* Incoming beat bar + Hit Bar */}
-          <line x1="76" y1="62" x2="164" y2="62" stroke="#ec4899" strokeWidth="3.2" />
-          <rect x="54" y="88" width="132" height="12" rx="6" fill="#facc15" fillOpacity="0.22" stroke="#facc15" strokeWidth="2" />
-          {[74, 104, 136, 166].map((cx, idx) => (
-            <circle key={idx} cx={cx} cy="94" r="4.2" fill={['#ec4899', '#38bdf8', '#a855f7', '#facc15'][idx]} />
-          ))}
-          {/* Stage lyric banner */}
-          <rect x="84" y="34" width="72" height="20" rx="6" fill="#090718" stroke="#38bdf8" strokeWidth="1.4" />
-          <text x="120" y="48" textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700">
-            <tspan fill="#38bdf8">ne</tspan>
-            <tspan fill="#ffffff">on</tspan>
-          </text>
-        </svg>
+        <div className="relative h-full w-full">
+          <img
+            src={neonStageConcertBg}
+            alt="Neon Stage futuristic cyberpunk concert arena"
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-slate-950/35" />
+          <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
+            {/* Flanking EQ bars */}
+            {[0, 1, 2, 3, 4].map((i) => (
+              <g key={i}>
+                <rect x="14" y={34 + i * 12} width={16 + (i % 3) * 8} height="7" rx="2" fill={i < 2 ? '#facc15' : '#ec4899'} opacity="0.88" />
+                <rect x={226 - (16 + ((i + 1) % 3) * 8)} y={34 + i * 12} width={16 + ((i + 1) % 3) * 8} height="7" rx="2" fill={i < 2 ? '#facc15' : '#38bdf8'} opacity="0.88" />
+              </g>
+            ))}
+            {/* 3D perspective rhythm highway */}
+            <polygon points="88,26 152,26 196,120 44,120" fill="#0d0822" fillOpacity="0.86" stroke="#ec4899" strokeWidth="1.8" />
+            <line x1="120" y1="26" x2="120" y2="120" stroke="#94a3b8" strokeWidth="1" opacity="0.35" />
+            {/* Incoming beat bar + Hit Bar */}
+            <line x1="76" y1="62" x2="164" y2="62" stroke="#ec4899" strokeWidth="3.2" />
+            <rect x="54" y="88" width="132" height="12" rx="6" fill="#facc15" fillOpacity="0.24" stroke="#facc15" strokeWidth="2" />
+            {[74, 104, 136, 166].map((cx, idx) => (
+              <circle key={idx} cx={cx} cy="94" r="4.2" fill={['#ec4899', '#38bdf8', '#a855f7', '#facc15'][idx]} />
+            ))}
+            {/* Stage lyric banner */}
+            <rect x="84" y="34" width="72" height="20" rx="6" fill="#070514" fillOpacity="0.94" stroke="#38bdf8" strokeWidth="1.4" />
+            <text x="120" y="48" textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700">
+              <tspan fill="#38bdf8">ne</tspan>
+              <tspan fill="#ffffff">on</tspan>
+            </text>
+          </svg>
+        </div>
       )}
     </div>
   )

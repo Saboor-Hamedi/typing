@@ -5,7 +5,8 @@
  * sparks, and floating damage tags), and unified `drawWordPlaque`.
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
+import dojoBgUrl from '../../../assets/images/shadow_strike_dojo_1797214366413.jpg'
 import {
   CanvasFxSystem,
   drawMartialArtistRig,
@@ -15,6 +16,7 @@ import {
   useGameEngine,
   type GameEngineActions
 } from '../../../engine'
+import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
@@ -30,6 +32,7 @@ const DOJO_PETALS = Array.from({ length: 18 }, (_, i) => ({
 export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('cyber-duel')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const bgImgRef = useBackdropImage(dojoBgUrl)
   const fxRef = useRef(new CanvasFxSystem())
 
   const wordRef = useRef('')
@@ -81,93 +84,34 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     ctx.save()
     fx.applyCamera(ctx)
 
-    // Moonlit crimson-indigo dojo twilight sky
-    const dojoSky = ctx.createLinearGradient(0, 0, 0, floorY)
-    dojoSky.addColorStop(0, '#070716')
-    dojoSky.addColorStop(0.52, '#1f1035')
-    dojoSky.addColorStop(0.86, '#4c122e')
-    dojoSky.addColorStop(1, '#7c1d32')
-    ctx.fillStyle = dojoSky
-    ctx.fillRect(-16, -16, width + 32, height + 32)
+    // Painted moonlit Japanese mountain shrine & torii dojo backdrop
+    drawCoverBackdrop(ctx, bgImgRef.current, width, height, {
+      fallbackTop: '#070716',
+      fallbackBottom: '#2d0d22',
+      scrimTop: 0.2,
+      scrimBottom: 0.36
+    })
 
-    // Luminous full moon + atmospheric halo
-    const moonX = width * 0.5
-    const moonY = height * 0.42
-    const moonR = Math.min(width, height) * 0.22
-    const moonGrad = ctx.createRadialGradient(moonX, moonY, moonR * 0.2, moonX, moonY, moonR * 1.65)
-    moonGrad.addColorStop(0, 'rgba(254, 243, 199, 0.36)')
-    moonGrad.addColorStop(0.55, 'rgba(244, 63, 94, 0.16)')
-    moonGrad.addColorStop(1, 'transparent')
-    ctx.fillStyle = moonGrad
-    ctx.beginPath()
-    ctx.arc(moonX, moonY, moonR * 1.65, 0, Math.PI * 2)
-    ctx.fill()
-
-    const discGrad = ctx.createRadialGradient(moonX - 10, moonY - 12, 8, moonX, moonY, moonR * 0.68)
-    discGrad.addColorStop(0, '#fef9c3')
-    discGrad.addColorStop(0.75, '#fde68a')
-    discGrad.addColorStop(1, '#f59e0b')
-    ctx.fillStyle = discGrad
-    ctx.globalAlpha = 0.88
-    ctx.beginPath()
-    ctx.arc(moonX, moonY, moonR * 0.68, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.globalAlpha = 1
-
-    // Distant silhouette ridges
-    ctx.fillStyle = 'rgba(15, 10, 28, 0.72)'
-    ctx.beginPath()
-    ctx.moveTo(0, floorY)
-    ctx.lineTo(width * 0.16, floorY - 52)
-    ctx.lineTo(width * 0.35, floorY - 22)
-    ctx.lineTo(width * 0.68, floorY - 28)
-    ctx.lineTo(width * 0.86, floorY - 58)
-    ctx.lineTo(width, floorY - 20)
-    ctx.lineTo(width, floorY)
-    ctx.closePath()
-    ctx.fill()
-
-    // Vermilion Torii gate silhouette
-    const gateW = Math.min(280, width * 0.34)
-    const gateTop = floorY - Math.min(185, height * 0.38)
-    ctx.fillStyle = '#7f1d1d'
-    ctx.fillRect(moonX - gateW / 2 - 14, gateTop, gateW + 28, 12)
-    ctx.fillStyle = '#0f172a'
-    ctx.fillRect(moonX - gateW / 2 - 18, gateTop - 4, gateW + 36, 5)
-    ctx.fillStyle = '#991b1b'
-    ctx.fillRect(moonX - gateW / 2, gateTop + 26, gateW, 8)
-    ctx.fillRect(moonX - gateW * 0.36, gateTop + 10, 14, floorY - gateTop - 10)
-    ctx.fillRect(moonX + gateW * 0.36 - 14, gateTop + 10, 14, floorY - gateTop - 10)
-
-    // Twin warm dojo stone lanterns
+    // Subtle animated lantern amber flicker halos on both sides of the courtyard
     for (const lx of [width * 0.14, width * 0.86]) {
-      const flicker = 0.75 + 0.25 * Math.sin(t * 7 + lx)
-      const lGlow = ctx.createRadialGradient(lx, floorY - 46, 3, lx, floorY - 46, 48)
-      lGlow.addColorStop(0, `rgba(251, 191, 36, ${0.42 * flicker})`)
+      const flicker = 0.72 + 0.28 * Math.sin(t * 6.5 + lx)
+      const lGlow = ctx.createRadialGradient(lx, floorY - 54, 4, lx, floorY - 54, 68)
+      lGlow.addColorStop(0, `rgba(251, 191, 36, ${0.28 * flicker})`)
       lGlow.addColorStop(1, 'rgba(251, 191, 36, 0)')
       ctx.fillStyle = lGlow
       ctx.beginPath()
-      ctx.arc(lx, floorY - 46, 48, 0, Math.PI * 2)
+      ctx.arc(lx, floorY - 54, 68, 0, Math.PI * 2)
       ctx.fill()
-
-      ctx.fillStyle = '#334155'
-      ctx.fillRect(lx - 6, floorY - 36, 12, 36)
-      ctx.fillRect(lx - 11, floorY - 56, 22, 20)
-      ctx.beginPath()
-      ctx.moveTo(lx - 16, floorY - 56)
-      ctx.lineTo(lx, floorY - 68)
-      ctx.lineTo(lx + 16, floorY - 56)
-      ctx.closePath()
-      ctx.fill()
-      ctx.fillStyle = `rgba(254, 240, 138, ${flicker})`
-      ctx.fillRect(lx - 5, floorY - 51, 10, 11)
     }
 
-    // Timber dojo deck with perspective lines
-    ctx.fillStyle = palette.surface
+    // Dark-lacquer timber dojo deck with subtle moonlight sheen & perspective joints
+    const deckGrad = ctx.createLinearGradient(0, floorY, 0, height)
+    deckGrad.addColorStop(0, 'rgba(15, 13, 24, 0.92)')
+    deckGrad.addColorStop(1, 'rgba(6, 7, 14, 0.98)')
+    ctx.fillStyle = deckGrad
     ctx.fillRect(-16, floorY, width + 32, height - floorY + 24)
     ctx.strokeStyle = palette.accent
-    ctx.globalAlpha = 0.45
+    ctx.globalAlpha = 0.55
     ctx.lineWidth = 2
     ctx.beginPath()
     ctx.moveTo(0, floorY)
@@ -175,7 +119,7 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
     ctx.stroke()
     ctx.globalAlpha = 1
 
-    ctx.strokeStyle = `${palette.line}55`
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)'
     ctx.lineWidth = 1
     for (let i = -4; i <= 4; i += 1) {
       ctx.beginPath()
@@ -184,17 +128,37 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       ctx.stroke()
     }
 
-    // Drifting sakura petals
+    // Drifting moonlit sakura petals
     for (const p of DOJO_PETALS) {
       const px = ((p.x / 100) * width + t * p.spdX + width * 10) % width
       const py = ((p.y / 100) * floorY + t * p.spdY) % floorY
-      ctx.fillStyle = palette.accent
-      ctx.globalAlpha = 0.24
+      ctx.fillStyle = '#fda4af'
+      ctx.globalAlpha = 0.42
       ctx.beginPath()
-      ctx.ellipse(px, py, p.size * 1.4, p.size * 0.7, t + p.x, 0, Math.PI * 2)
+      ctx.ellipse(px, py, p.size * 1.5, p.size * 0.7, t + p.x, 0, Math.PI * 2)
       ctx.fill()
     }
     ctx.globalAlpha = 1
+
+    // Ground contact shadows & subtle chi aura beneath both martial artists
+    for (const [fxPos, rimColor] of [
+      [width * 0.33, chiRef.current >= 100 ? '#facc15' : palette.accent],
+      [width * 0.67, palette.error]
+    ] as const) {
+      ctx.save()
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)'
+      ctx.beginPath()
+      ctx.ellipse(fxPos, floorY + 4, 34, 8, 0, 0, Math.PI * 2)
+      ctx.fill()
+      const aura = ctx.createRadialGradient(fxPos, floorY - 38, 6, fxPos, floorY - 38, 62)
+      aura.addColorStop(0, `${rimColor}22`)
+      aura.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = aura
+      ctx.beginPath()
+      ctx.arc(fxPos, floorY - 38, 62, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
 
     // Realistic Multi-Joint Human Martial Artists
     drawMartialArtistRig(ctx, {
@@ -287,7 +251,7 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
         minWidth: 204
       })
     }
-  }, [])
+  }, [bgImgRef])
 
   const engine = useGameEngine({
     gameId: 'cyber-duel',
@@ -430,6 +394,17 @@ export default function CyberDuelGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     }
   })
+
+  useEffect(() => {
+    drawFrame()
+    const img = bgImgRef.current
+    img?.addEventListener('load', drawFrame)
+    window.addEventListener('resize', drawFrame)
+    return () => {
+      img?.removeEventListener('load', drawFrame)
+      window.removeEventListener('resize', drawFrame)
+    }
+  }, [bgImgRef, drawFrame])
 
   return (
     <GameShell

@@ -6,13 +6,15 @@
  * 10 stories that restore a lost shield.
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
+import skyscraperBgUrl from '../../../assets/images/skyscraper_city_bg_1797214367003.jpg'
 import {
   fitCanvasToContainer,
   readCanvasPalette,
   useGameEngine,
   type GameEngineActions
 } from '../../../engine'
+import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
@@ -69,6 +71,7 @@ const STARS = Array.from({ length: 34 }, (_, i) => ({
 export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('sky-tower')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const bgImgRef = useBackdropImage(skyscraperBgUrl)
   const wordRef = useRef('')
   const typedRef = useRef(0)
   const craneTimerRef = useRef(5)
@@ -110,24 +113,25 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
 
     ctx.clearRect(0, 0, width, height)
 
-    // Painted dynamic altitude sky backdrop (golden-hour skyline → cobalt twilight → deep stratosphere)
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, height)
-    if (altitudeFactor < 0.45) {
-      skyGrad.addColorStop(0, '#0c1c3a')
-      skyGrad.addColorStop(0.58, '#1e3a6d')
-      skyGrad.addColorStop(0.86, '#7c3a58')
-      skyGrad.addColorStop(1, '#c26d3a')
-    } else if (altitudeFactor < 0.8) {
-      skyGrad.addColorStop(0, '#060c20')
-      skyGrad.addColorStop(0.55, '#132752')
-      skyGrad.addColorStop(1, '#29487d')
-    } else {
-      skyGrad.addColorStop(0, '#02040d')
-      skyGrad.addColorStop(0.6, '#091332')
-      skyGrad.addColorStop(1, '#172554')
+    // Bespoke golden-hour metropolitan skyline backdrop with altitude stratosphere transition
+    drawCoverBackdrop(ctx, bgImgRef.current, width, height, {
+      fallbackTop: '#0c1c3a',
+      fallbackBottom: '#7c3a58',
+      scrimTop: 0.24,
+      scrimBottom: 0.36
+    })
+
+    if (altitudeFactor > 0.05) {
+      const highSky = ctx.createLinearGradient(0, 0, 0, height)
+      highSky.addColorStop(0, '#02040d')
+      highSky.addColorStop(0.55, '#091332')
+      highSky.addColorStop(1, '#1e3a6d')
+      ctx.save()
+      ctx.globalAlpha = Math.min(0.84, altitudeFactor * 0.92)
+      ctx.fillStyle = highSky
+      ctx.fillRect(0, 0, width, height)
+      ctx.restore()
     }
-    ctx.fillStyle = skyGrad
-    ctx.fillRect(0, 0, width, height)
 
     // High-altitude stars fade in as your tower climbs into the stratosphere
     if (altitudeFactor > 0.12) {
@@ -153,15 +157,17 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       ctx.fill()
     }
 
-    // Overhead crane lattice girder
-    ctx.fillStyle = palette.elevated
-    ctx.fillRect(0, 0, width, 16)
-    ctx.strokeStyle = palette.line
-    ctx.lineWidth = 1.2
+    // Industrial steel overhead crane lattice girder with amber flange trim
+    ctx.fillStyle = '#0f172a'
+    ctx.fillRect(0, 0, width, 18)
+    ctx.fillStyle = '#f59e0b'
+    ctx.fillRect(0, 15, width, 3)
+    ctx.strokeStyle = '#64748b'
+    ctx.lineWidth = 1.4
     for (let x = 0; x < width; x += 28) {
       ctx.beginPath()
       ctx.moveTo(x, 0)
-      ctx.lineTo(x + 14, 16)
+      ctx.lineTo(x + 14, 15)
       ctx.lineTo(x + 28, 0)
       ctx.stroke()
     }
@@ -210,28 +216,34 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       const isTop = idx === visible.length - 1
 
       const floorGrad = ctx.createLinearGradient(x, y, x + blk.width, y)
-      floorGrad.addColorStop(0, blk.isLobby ? `${palette.accent}35` : palette.elevated)
-      floorGrad.addColorStop(0.5, palette.surface)
-      floorGrad.addColorStop(1, blk.isLobby ? `${palette.accent}35` : palette.elevated)
+      floorGrad.addColorStop(0, blk.isLobby ? 'rgba(250, 204, 21, 0.32)' : 'rgba(15, 23, 42, 0.94)')
+      floorGrad.addColorStop(0.35, blk.isLobby ? 'rgba(30, 41, 59, 0.96)' : 'rgba(30, 41, 59, 0.95)')
+      floorGrad.addColorStop(0.65, blk.isLobby ? 'rgba(51, 65, 85, 0.95)' : 'rgba(20, 31, 52, 0.96)')
+      floorGrad.addColorStop(1, blk.isLobby ? 'rgba(250, 204, 21, 0.28)' : 'rgba(9, 13, 24, 0.96)')
       ctx.fillStyle = floorGrad
-      ctx.strokeStyle = blk.isLobby ? '#facc15' : isTop ? palette.accent : palette.line
-      ctx.lineWidth = blk.isLobby || isTop ? 1.8 : 1.2
+      ctx.strokeStyle = blk.isLobby ? '#facc15' : isTop ? palette.accent : 'rgba(148, 163, 184, 0.5)'
+      ctx.lineWidth = blk.isLobby || isTop ? 1.9 : 1.2
       ctx.beginPath()
-      ctx.roundRect(x, y, blk.width, BLOCK_H, 5)
+      ctx.roundRect(x, y, blk.width, BLOCK_H, 4)
       ctx.fill()
       ctx.stroke()
 
-      // Illuminated glass curtain wall windows
+      // Top brushed-steel floor slab highlight
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.16)'
+      ctx.fillRect(x + 2, y + 1, blk.width - 4, 2)
+
+      // Illuminated glass curtain wall windows (warm amber & cool architectural glass)
       for (let wx = x + 10; wx < x + blk.width - 14; wx += 18) {
+        const litWarm = (wx + blk.floor * 11) % 4 === 0
         ctx.fillStyle = blk.isLobby
-          ? '#facc1570'
-          : (wx + blk.floor * 7) % 3 === 0
-            ? `${palette.accent}55`
-            : `${palette.accent}24`
-        ctx.fillRect(wx, y + 5, 9, 6)
+          ? 'rgba(253, 224, 71, 0.72)'
+          : litWarm
+            ? 'rgba(251, 191, 36, 0.52)'
+            : 'rgba(125, 211, 252, 0.34)'
+        ctx.fillRect(wx, y + 5, 10, 6)
       }
 
-      ctx.fillStyle = blk.isLobby ? '#facc15' : isTop ? palette.text : palette.sub
+      ctx.fillStyle = blk.isLobby ? '#fde047' : isTop ? '#ffffff' : '#cbd5e1'
       ctx.fillText(blk.isLobby ? `★ ${blk.label}` : blk.label, centerX + blk.offsetX, y + 21)
     })
 
@@ -258,31 +270,39 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       const craneX = centerX + sway
       const blockY = 98
 
-      // Moving crane trolley on top beam
-      ctx.fillStyle = nearCenter ? '#facc15' : palette.accent
+      // Moving crane trolley & pulley housing on top girder
+      ctx.fillStyle = '#1e293b'
+      ctx.strokeStyle = nearCenter ? '#facc15' : '#f59e0b'
+      ctx.lineWidth = 1.6
       ctx.beginPath()
-      ctx.roundRect(craneX - 16, 10, 32, 10, 3)
+      ctx.roundRect(craneX - 20, 8, 40, 13, 3)
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = nearCenter ? '#fde047' : palette.accent
+      ctx.beginPath()
+      ctx.arc(craneX - 10, 14.5, 2.5, 0, Math.PI * 2)
+      ctx.arc(craneX + 10, 14.5, 2.5, 0, Math.PI * 2)
       ctx.fill()
 
-      // Twin steel cables
-      ctx.strokeStyle = palette.sub
+      // Twin braided steel cables & alignment glow
+      ctx.strokeStyle = '#cbd5e1'
       ctx.lineWidth = 1.8
       ctx.beginPath()
-      ctx.moveTo(craneX - 8, 20)
+      ctx.moveTo(craneX - 9, 21)
       ctx.lineTo(craneX - 24, blockY - 22)
-      ctx.moveTo(craneX + 8, 20)
+      ctx.moveTo(craneX + 9, 21)
       ctx.lineTo(craneX + 24, blockY - 22)
       ctx.stroke()
 
-      ctx.font = '600 19px "JetBrains Mono Variable", monospace'
+      ctx.font = '700 19px "JetBrains Mono Variable", monospace'
       const tw = ctx.measureText(word).width
-      const bw = Math.max(156, tw + 42)
+      const bw = Math.max(156, tw + 44)
       const bx = craneX - bw / 2
       const ratio = Math.max(0, craneTimerRef.current / Math.max(0.1, craneMaxRef.current))
 
-      ctx.fillStyle = `${palette.surface}f5`
+      ctx.fillStyle = 'rgba(7, 11, 22, 0.94)'
       ctx.strokeStyle = ratio < 0.3 ? palette.error : nearCenter ? '#facc15' : palette.accent
-      ctx.lineWidth = 2
+      ctx.lineWidth = nearCenter ? 2.4 : 2
       ctx.beginPath()
       ctx.roundRect(bx, blockY - 22, bw, 46, 8)
       ctx.fill()
@@ -323,7 +343,7 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       ctx.fillText(p.text, p.x, p.y)
     }
     ctx.globalAlpha = 1
-  }, [])
+  }, [bgImgRef])
 
   const engine = useGameEngine({
     gameId: 'sky-tower',
@@ -479,6 +499,17 @@ export default function SkyTowerGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     }
   })
+
+  useEffect(() => {
+    drawFrame()
+    const img = bgImgRef.current
+    img?.addEventListener('load', drawFrame)
+    window.addEventListener('resize', drawFrame)
+    return () => {
+      img?.removeEventListener('load', drawFrame)
+      window.removeEventListener('resize', drawFrame)
+    }
+  }, [bgImgRef, drawFrame])
 
   return (
     <GameShell

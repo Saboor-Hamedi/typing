@@ -459,6 +459,8 @@ export default function AnagramBurstGame({ onBack }: { onBack: () => void }) {
 
       if (target.kind === 'repair') {
         actions.gainLife(1, 'Broadside Escort · +1 Shield')
+      } else if (target.kind === 'dreadnought') {
+        actions.reportBossKill()
       }
       totalGained += actions.completeWord(target.text, 25)
       sunkRef.current += 1
@@ -839,6 +841,7 @@ export default function AnagramBurstGame({ onBack }: { onBack: () => void }) {
         } else if (isMissile) {
           fxRef.current.popup(tx, ty - 18, `INTERCEPT +${gained}`, '#38bdf8', true)
         } else if (target.kind === 'dreadnought') {
+          actions.reportBossKill()
           fxRef.current.popup(tx, ty - 22, `DREADNOUGHT SUNK +${gained}`, '#facc15', true)
         } else {
           fxRef.current.popup(tx, ty - 18, `+${gained}`, '#fbbf24')

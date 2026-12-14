@@ -14,6 +14,7 @@ import type {
 import { emitIssue } from './issueBus.ts'
 import { emitDataChange } from './dataBus.ts'
 import { LEVELS, LEVEL_COUNT, getLevel } from './levels.ts'
+import { recordTypingTestForChallenges } from '../engine/dailyChallenges.ts'
 
 /**
  * Bridge to the Rust backend. When running with `vite` alone (no Tauri),
@@ -233,7 +234,9 @@ export async function saveResult(payload: SaveResultPayload): Promise<TestResult
 
   if (isTauri()) {
     try {
-      return await invokeCommand<TestResult>('save_result', { result: sanitized })
+      const saved = await invokeCommand<TestResult>('save_result', { result: sanitized })
+      recordTypingTestForChallenges({ wpm: sanitized.wpm, accuracy: sanitized.accuracy })
+      return saved
     } catch (error) {
       reportInvokeFailure('Failed to save test result', error)
       throw error
@@ -249,6 +252,7 @@ export async function saveResult(payload: SaveResultPayload): Promise<TestResult
     is_personal_best: isPersonalBest
   }
   writeLocalResults([record, ...results].slice(0, 500))
+  recordTypingTestForChallenges({ wpm: sanitized.wpm, accuracy: sanitized.accuracy })
   emitDataChange('results')
   return record
 }

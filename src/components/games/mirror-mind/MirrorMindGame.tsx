@@ -20,7 +20,7 @@ import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
-type AircraftKind = 'drone' | 'jet' | 'gunship' | 'supply'
+type AircraftKind = 'drone' | 'jet' | 'gunship' | 'supply' | 'bomber'
 
 interface AirTarget {
   id: number
@@ -32,10 +32,13 @@ interface AirTarget {
   y: number
   lane: 0 | 1 | 2
   speed: number
+  hp: number
+  maxHp: number
   bobPhase: number
 }
 
 const ALTITUDE_RATIOS = [0.22, 0.39, 0.56]
+const ULT_CHARGE_MAX = 5
 
 function drawAircraft(
   ctx: CanvasRenderingContext2D,
@@ -50,7 +53,52 @@ function drawAircraft(
   ctx.translate(x, y + hoverY)
   ctx.scale(dir, 1)
 
-  if (kind === 'jet') {
+  if (kind === 'bomber') {
+    const damaged = target.hp < target.maxHp
+    // Twin jet afterburners
+    const flame = 14 + Math.sin(clock * 42) * 4
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.88)'
+    ctx.beginPath()
+    ctx.moveTo(-24, -10)
+    ctx.lineTo(-26 - flame, -8)
+    ctx.lineTo(-24, -6)
+    ctx.moveTo(-24, 6)
+    ctx.lineTo(-26 - flame, 8)
+    ctx.lineTo(-24, 10)
+    ctx.fill()
+
+    // Heavy swept stealth bomber airframe
+    ctx.fillStyle = damaged ? '#334155' : '#1e293b'
+    ctx.strokeStyle = isLocked ? '#38bdf8' : damaged ? '#fb923c' : '#facc15'
+    ctx.lineWidth = 1.9
+    ctx.beginPath()
+    ctx.moveTo(32, 0)
+    ctx.lineTo(10, -8)
+    ctx.lineTo(-16, -24)
+    ctx.lineTo(-26, -20)
+    ctx.lineTo(-20, -6)
+    ctx.lineTo(-28, 0)
+    ctx.lineTo(-20, 6)
+    ctx.lineTo(-26, 20)
+    ctx.lineTo(-16, 24)
+    ctx.lineTo(10, 8)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.fillStyle = damaged ? '#fb923c' : '#ef4444'
+    ctx.beginPath()
+    ctx.ellipse(14, 0, 7, 2.8, 0, 0, Math.PI * 2)
+    ctx.fill()
+
+    if (damaged) {
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.48)'
+      const puff = (clock * 26) % 16
+      ctx.beginPath()
+      ctx.arc(-18 - puff, -6 - puff * 0.3, 5.2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  } else if (kind === 'jet') {
     // Twin afterburner exhaust plumes
     const flame = 12 + Math.sin(clock * 40) * 4
     const grad = ctx.createLinearGradient(-18 - flame, 0, -16, 0)
@@ -230,6 +278,7 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
   const reticleYRef = useRef(180)
   const recoilRef = useRef(0)
   const deadeyeStreakRef = useRef(0)
+  const ultChargeRef = useRef(0)
   const killsRef = useRef(0)
   const nextIdRef = useRef(1)
   const spawnCountRef = useRef(0)
@@ -246,7 +295,9 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
 
     spawnCountRef.current += 1
     let kind: AircraftKind = 'drone'
-    if (spawnCountRef.current % 8 === 0 && !active.some((t) => t.kind === 'supply')) {
+    if (spawnCountRef.current % 7 === 0 && !active.some((t) => t.kind === 'bomber')) {
+      kind = 'bomber'
+    } else if (spawnCountRef.current % 9 === 0 && !active.some((t) => t.kind === 'supply')) {
       kind = 'supply'
     } else if (level >= 2 && spawnCountRef.current % 4 === 0) {
       kind = 'gunship'
@@ -261,21 +312,23 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
     const dir: 1 | -1 = Math.random() > 0.5 ? 1 : -1
 
     const text = actions.nextWord({
-      minLength: kind === 'gunship' ? 6 : kind === 'jet' ? 3 : 4,
-      maxLength: kind === 'gunship' ? 10 : kind === 'jet' ? 5 : Math.min(8, 5 + level),
+      minLength: kind === 'bomber' || kind === 'gunship' ? 5 : kind === 'jet' ? 3 : 4,
+      maxLength: kind === 'bomber' || kind === 'gunship' ? 9 : kind === 'jet' ? 5 : Math.min(8, 5 + level),
       excludeFirstLetters: active.map((t) => t.text[0] ?? ''),
       excludeWords: active.map((t) => t.text)
     })
 
     const baseSpeed = 58 + (level - 1) * 9.5
     const speed =
-      kind === 'jet'
-        ? baseSpeed * 1.28
-        : kind === 'gunship'
-          ? baseSpeed * 0.76
-          : kind === 'supply'
-            ? baseSpeed * 0.88
-            : baseSpeed
+      kind === 'bomber'
+        ? baseSpeed * 0.64
+        : kind === 'jet'
+          ? baseSpeed * 1.28
+          : kind === 'gunship'
+            ? baseSpeed * 0.76
+            : kind === 'supply'
+              ? baseSpeed * 0.88
+              : baseSpeed
 
     targetsRef.current.push({
       id: nextIdRef.current++,
@@ -287,9 +340,57 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
       y: height * ALTITUDE_RATIOS[lane],
       lane,
       speed,
+      hp: kind === 'bomber' ? 2 : 1,
+      maxHp: kind === 'bomber' ? 2 : 1,
       bobPhase: Math.random() * Math.PI * 2
     })
   }, [])
+
+  const triggerFlakStorm = useCallback(
+    (actions: GameEngineActions) => {
+      if (ultChargeRef.current < ULT_CHARGE_MAX) return
+      const active = targetsRef.current
+      if (active.length === 0) return
+
+      ultChargeRef.current = 0
+      recoilRef.current = 1.4
+      const rect = canvasRef.current?.getBoundingClientRect()
+      const width = rect?.width ?? 860
+      const height = rect?.height ?? 480
+      const gunX = width * 0.5
+      const gunY = height - 22
+
+      let totalGained = 0
+      for (const target of active) {
+        fxRef.current.fireBullet({
+          x: gunX,
+          y: gunY - 20,
+          targetX: target.x,
+          targetY: target.y,
+          speed: 2500,
+          color: '#facc15',
+          caliber: 1.45,
+          trailLen: 26
+        })
+        fxRef.current.burst(target.x, target.y, ['#facc15', '#fb923c', '#ffffff'], { count: 22 })
+        fxRef.current.ring(target.x, target.y, '#facc15', { startRadius: 12, expandSpeed: 210 })
+        if (target.kind === 'supply') actions.gainLife(1, 'Med-Supply Secured · +1 Shield')
+        if (target.kind === 'bomber') actions.reportBossKill()
+        totalGained += actions.completeWord(target.text, target.kind === 'bomber' ? 45 : 22)
+        killsRef.current += 1
+      }
+
+      targetsRef.current = []
+      lockedIdRef.current = null
+      fxRef.current.triggerShake(0.92)
+      fxRef.current.triggerHitStop(0.05)
+      fxRef.current.popup(width * 0.5, height * 0.36, `FLAK STORM · +${totalGained}`, '#facc15', true)
+      actions.playSfx('powerup')
+      actions.announce('Flak Storm — Harbor Airspace Cleared!', 'powerup')
+      spawnTarget(actions)
+    },
+    [spawnTarget]
+  )
 
   const drawScene = useCallback(() => {
     const canvas = canvasRef.current
@@ -333,6 +434,13 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
     for (const target of targetsRef.current) {
       const isLocked = target.id === lockedIdRef.current
       drawAircraft(ctx, target, t, isLocked)
+      if (target.kind === 'bomber') {
+        const damaged = target.hp < target.maxHp
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'
+        ctx.fillRect(target.x - 20, target.y - 32, 40, 4.5)
+        ctx.fillStyle = damaged ? '#fb923c' : '#facc15'
+        ctx.fillRect(target.x - 19, target.y - 31, 38 * (target.hp / target.maxHp), 2.5)
+      }
     }
 
     // Precision Marksman Ballistic Crosshair around locked target
@@ -416,13 +524,24 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
               ? '#ef4444'
               : 'rgba(203, 213, 225, 0.5)'
 
-      const labelY = target.y + (target.kind === 'supply' ? 38 : 28)
+      const labelY = target.y + (target.kind === 'supply' ? 38 : target.kind === 'bomber' ? 34 : 28)
       if (target.kind === 'supply') {
         ctx.save()
         ctx.font = '700 8.5px "JetBrains Mono Variable", monospace'
         ctx.textAlign = 'center'
         ctx.fillStyle = '#facc15'
         ctx.fillText('SUPPLY · +1 SHIELD', target.x, target.y - 22)
+        ctx.restore()
+      } else if (target.kind === 'bomber') {
+        ctx.save()
+        ctx.font = '700 8.5px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = target.hp < target.maxHp ? '#fb923c' : '#facc15'
+        ctx.fillText(
+          target.hp < target.maxHp ? 'ARMOR CRACKED' : 'STEALTH BOMBER ×2',
+          target.x,
+          target.y - 40
+        )
         ctx.restore()
       }
 
@@ -431,13 +550,18 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
         y: labelY,
         word: target.text,
         typed: target.typed,
-        borderColor: borderCol,
-        typedColor: target.kind === 'supply' ? '#facc15' : '#fbbf24',
+        borderColor:
+          target.kind === 'bomber'
+            ? target.hp < target.maxHp
+              ? '#fb923c'
+              : '#facc15'
+            : borderCol,
+        typedColor: target.kind === 'supply' || target.kind === 'bomber' ? '#facc15' : '#fbbf24',
         restColor: isLocked ? '#ffffff' : isDanger ? '#fca5a5' : '#e2e8f0',
         bgColor: 'rgba(7, 11, 20, 0.96)',
         fontSize: 14,
         minWidth: 42,
-        highlighted: isLocked || target.kind === 'supply',
+        highlighted: isLocked || target.kind === 'supply' || target.kind === 'bomber',
         destroyTyped: true
       })
     }
@@ -446,19 +570,25 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
     fx.renderOverlayFx(ctx)
     ctx.restore()
 
-    // Compact top-left Marksman telemetry
+    // Compact top-left Marksman & Flak Storm telemetry
+    const ultReady = ultChargeRef.current >= ULT_CHARGE_MAX
     ctx.save()
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
     ctx.font = '700 12px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = '#f8fafc'
     ctx.fillText(`INTERCEPTED: ${killsRef.current}`, 18, 14)
-    if (deadeyeStreakRef.current >= 5) {
+    ctx.font = '700 11px "JetBrains Mono Variable", monospace'
+    if (ultReady) {
       ctx.fillStyle = '#facc15'
-      ctx.fillText(`DEADEYE AP · ${deadeyeStreakRef.current}×`, 18, 32)
-    } else if (deadeyeStreakRef.current > 0) {
+      ctx.fillText('FLAK STORM READY · PRESS SPACE', 18, 32)
+    } else {
       ctx.fillStyle = '#94a3b8'
-      ctx.fillText(`DEADEYE: ${deadeyeStreakRef.current}/5`, 18, 32)
+      ctx.fillText(`FLAK CHARGE: ${ultChargeRef.current}/${ULT_CHARGE_MAX}`, 18, 32)
+      for (let i = 0; i < ULT_CHARGE_MAX; i += 1) {
+        ctx.fillStyle = i < ultChargeRef.current ? '#38bdf8' : 'rgba(148, 163, 184, 0.24)'
+        ctx.fillRect(18 + i * 20, 48, 16, 3)
+      }
     }
     ctx.restore()
   }, [bgImgRef])
@@ -472,6 +602,7 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
       aimAngleRef.current = -Math.PI / 2
       recoilRef.current = 0
       deadeyeStreakRef.current = 0
+      ultChargeRef.current = 0
       killsRef.current = 0
       spawnCountRef.current = 0
       spawnTimerRef.current = 0
@@ -542,6 +673,11 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
       drawScene()
     },
     onKey: (char, actions) => {
+      if (char === ' ') {
+        triggerFlakStorm(actions)
+        drawScene()
+        return
+      }
       const rect = canvasRef.current?.getBoundingClientRect()
       const width = rect?.width ?? 860
       const height = rect?.height ?? 480
@@ -604,28 +740,62 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
       fxRef.current.destroyLetter(target.x, labelY - 2, destroyedChar, bulletColor, 14)
 
       if (target.typed >= target.text.length) {
+        if (target.hp > 1) {
+          target.hp -= 1
+          target.typed = 0
+          target.text = actions.nextWord({
+            minLength: 5,
+            maxLength: 8,
+            excludeFirstLetters: active.map((item) => item.text[0] ?? ''),
+            excludeWords: active.map((item) => item.text)
+          })
+          fxRef.current.burst(target.x, target.y, ['#fb923c', '#facc15', '#ffffff'], { count: 20 })
+          fxRef.current.ring(target.x, target.y, '#fb923c', { startRadius: 12, expandSpeed: 185 })
+          fxRef.current.triggerShake(0.38, -nx, -ny)
+          fxRef.current.popup(target.x, target.y - 20, 'ARMOR CRACKED!', '#fb923c', true)
+          actions.playSfx('powerup')
+          drawScene()
+          return
+        }
+
         killsRef.current += 1
         deadeyeStreakRef.current += 1
-        const heavy = target.kind === 'gunship' || target.kind === 'supply'
+        ultChargeRef.current = Math.min(ULT_CHARGE_MAX, ultChargeRef.current + 1)
+        const heavy = target.kind === 'bomber' || target.kind === 'gunship' || target.kind === 'supply'
         const bonus =
-          (target.kind === 'gunship' ? 30 : target.kind === 'supply' ? 25 : 15) +
-          (isDeadeye ? 20 : 0)
+          (target.kind === 'bomber'
+            ? 55
+            : target.kind === 'gunship'
+              ? 30
+              : target.kind === 'supply'
+                ? 25
+                : 15) + (isDeadeye ? 20 : 0)
         const gained = actions.completeWord(target.text, bonus)
 
         fxRef.current.burst(
           target.x,
           target.y,
-          target.kind === 'supply' ? ['#facc15', '#ffffff'] : ['#fb923c', '#facc15', '#e2e8f0'],
-          { count: heavy ? 26 : 16 }
+          target.kind === 'supply' || target.kind === 'bomber'
+            ? ['#facc15', '#fb923c', '#ffffff']
+            : ['#fb923c', '#facc15', '#e2e8f0'],
+          { count: heavy ? 28 : 16 }
         )
-        fxRef.current.ring(target.x, target.y, target.kind === 'supply' ? '#facc15' : '#fb923c', {
-          startRadius: 12,
-          expandSpeed: 190
-        })
+        fxRef.current.ring(
+          target.x,
+          target.y,
+          target.kind === 'supply' || target.kind === 'bomber' ? '#facc15' : '#fb923c',
+          {
+            startRadius: 12,
+            expandSpeed: heavy ? 215 : 190
+          }
+        )
         fxRef.current.triggerShake(heavy ? 0.72 : 0.36, -nx, -ny)
         if (heavy) fxRef.current.triggerHitStop(0.042)
 
-        if (target.kind === 'supply') {
+        if (target.kind === 'bomber') {
+          actions.reportBossKill()
+          fxRef.current.popup(target.x, target.y - 18, `BOMBER DOWN +${gained}`, '#facc15', true)
+        } else if (target.kind === 'supply') {
           actions.gainLife(1, 'Med-Supply Secured · +1 Shield')
           fxRef.current.popup(target.x, target.y - 16, `+1 SHIELD · +${gained}`, '#facc15', true)
         } else {
@@ -658,7 +828,7 @@ export default function MirrorMindGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Shoot down hostile drones, jets & gunships before they cross the harbor · 5× clean kills unlock Deadeye AP Rounds · Gold Choppers restore +1 shield"
+      footerHint="Crack 2-stage Stealth Bomber Bosses · 5 kills charge Spacebar Flak Storm · Gold Choppers restore +1 shield"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

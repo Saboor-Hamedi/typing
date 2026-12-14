@@ -6,7 +6,7 @@
  * gold bullion & diamonds and climbs through deeper treasury floors!
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import vaultBgUrl from '../../../assets/images/vault_heist_bg_1797182597133.jpg'
 import { fitCanvasToContainer, useGameEngine, type GameEngineActions } from '../../../engine'
 import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
@@ -128,19 +128,36 @@ export default function MemoryFlashGame({ onBack }: { onBack: () => void }) {
       scrimBottom: 0.62
     })
 
-    // Sweeping red laser security grid beams (intensify when shutters close)
-    const laserAlpha = visible ? 0.14 : alarmFlashRef.current > 0.1 ? 0.55 : 0.28
+    // Volumetric dual-pass security laser beams with wall emitter diodes
+    const laserAlpha = visible ? 0.18 : alarmFlashRef.current > 0.1 ? 0.65 : 0.34
+    const laserColor = peeking ? '#22c55e' : '#ef4444'
     ctx.save()
-    ctx.strokeStyle = peeking ? '#22c55e' : '#ef4444'
-    ctx.lineWidth = peeking ? 1.8 : 1.3
-    ctx.globalAlpha = laserAlpha
     for (let i = 0; i < 4; i += 1) {
       const y1 = height * (0.14 + i * 0.2) + Math.sin(t * 1.4 + i) * 18
       const y2 = height * (0.28 + i * 0.17) + Math.cos(t * 1.2 + i * 1.5) * 22
+      // Soft outer beam bloom
+      ctx.strokeStyle = laserColor
+      ctx.lineWidth = peeking ? 6.5 : 5
+      ctx.globalAlpha = laserAlpha * 0.34
       ctx.beginPath()
       ctx.moveTo(0, y1)
       ctx.lineTo(width, y2)
       ctx.stroke()
+      // Razor-sharp inner laser core
+      ctx.strokeStyle = peeking ? '#bbf7d0' : '#fecaca'
+      ctx.lineWidth = 1.2
+      ctx.globalAlpha = Math.min(0.95, laserAlpha * 1.35)
+      ctx.beginPath()
+      ctx.moveTo(0, y1)
+      ctx.lineTo(width, y2)
+      ctx.stroke()
+      // Wall emitter diodes
+      ctx.fillStyle = laserColor
+      ctx.globalAlpha = 0.85
+      ctx.beginPath()
+      ctx.arc(4, y1, 2.5, 0, Math.PI * 2)
+      ctx.arc(width - 4, y2, 2.5, 0, Math.PI * 2)
+      ctx.fill()
     }
     ctx.restore()
 
@@ -159,18 +176,33 @@ export default function MemoryFlashGame({ onBack }: { onBack: () => void }) {
     ctx.save()
     ctx.translate(cx, dialY)
 
-    // Outer steel vault ring
-    const ringGrad = ctx.createRadialGradient(-16, -20, 12, 0, 0, dialR + 18)
-    ringGrad.addColorStop(0, '#475569')
-    ringGrad.addColorStop(0.65, '#1e293b')
-    ringGrad.addColorStop(1, '#090d16')
+    // Outer steel vault ring + specular brushed sheen + industrial bezel rivets
+    const ringGrad = ctx.createRadialGradient(-22, -26, 10, 0, 0, dialR + 20)
+    ringGrad.addColorStop(0, '#64748b')
+    ringGrad.addColorStop(0.5, '#1e293b')
+    ringGrad.addColorStop(0.85, '#0f172a')
+    ringGrad.addColorStop(1, '#070b14')
     ctx.fillStyle = ringGrad
     ctx.beginPath()
     ctx.arc(0, 0, dialR + 14, 0, Math.PI * 2)
     ctx.fill()
     ctx.strokeStyle = alarmFlashRef.current > 0.1 ? '#ef4444' : '#f59e0b'
-    ctx.lineWidth = 2.4
+    ctx.lineWidth = 2.6
     ctx.stroke()
+
+    // Inner recessed chrome ring & 12 bolted rivets
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.arc(0, 0, dialR + 4, 0, Math.PI * 2)
+    ctx.stroke()
+    for (let r = 0; r < 12; r += 1) {
+      const ra = (Math.PI * 2 * r) / 12
+      ctx.fillStyle = '#94a3b8'
+      ctx.beginPath()
+      ctx.arc(Math.cos(ra) * (dialR + 9), Math.sin(ra) * (dialR + 9), 2, 0, Math.PI * 2)
+      ctx.fill()
+    }
 
     // Retractable radial locking bolts (one per letter in the passcode!)
     const boltCount = Math.max(4, word.length)
@@ -521,6 +553,17 @@ export default function MemoryFlashGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     }
   })
+
+  useEffect(() => {
+    drawFrame()
+    const img = bgImgRef.current
+    img?.addEventListener('load', drawFrame)
+    window.addEventListener('resize', drawFrame)
+    return () => {
+      img?.removeEventListener('load', drawFrame)
+      window.removeEventListener('resize', drawFrame)
+    }
+  }, [bgImgRef, drawFrame])
 
   return (
     <GameShell

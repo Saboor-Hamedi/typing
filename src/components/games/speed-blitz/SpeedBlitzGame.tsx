@@ -20,7 +20,7 @@ import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
-type ZombieKind = 'walker' | 'sprinter' | 'brute' | 'grenadier'
+type ZombieKind = 'walker' | 'sprinter' | 'brute' | 'grenadier' | 'boss'
 
 interface Zombie {
   id: number
@@ -31,6 +31,8 @@ interface Zombie {
   y: number
   speed: number
   radius: number
+  hp: number
+  maxHp: number
   hitFlash: number
   wobble: number
 }
@@ -41,6 +43,7 @@ const RAIN_STREAKS = Array.from({ length: 42 }, (_, i) => ({
   speed: 310 + (i % 4) * 55,
   len: 10 + (i % 3) * 5
 }))
+const ULT_CHARGE_MAX = 5
 
 export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('speed-blitz')
@@ -54,6 +57,7 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
   const muzzleFlashRef = useRef(0)
   const damageFlashRef = useRef(0)
   const killsRef = useRef(0)
+  const ultChargeRef = useRef(0)
   const nextIdRef = useRef(1)
   const spawnCountRef = useRef(0)
   const spawnTimerRef = useRef(0)
@@ -69,7 +73,9 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
 
     spawnCountRef.current += 1
     let kind: ZombieKind = 'walker'
-    if (spawnCountRef.current % 7 === 0 && !active.some((z) => z.kind === 'grenadier')) {
+    if (spawnCountRef.current % 8 === 0 && !active.some((z) => z.kind === 'boss')) {
+      kind = 'boss'
+    } else if (spawnCountRef.current % 9 === 0 && !active.some((z) => z.kind === 'grenadier')) {
       kind = 'grenadier'
     } else if (level >= 3 && spawnCountRef.current % 5 === 0) {
       kind = 'brute'
@@ -78,8 +84,8 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
     }
 
     const text = actions.nextWord({
-      minLength: kind === 'brute' ? 6 : kind === 'sprinter' ? 3 : 4,
-      maxLength: kind === 'brute' ? 10 : kind === 'sprinter' ? 5 : Math.min(8, 5 + level),
+      minLength: kind === 'boss' || kind === 'brute' ? 5 : kind === 'sprinter' ? 3 : 4,
+      maxLength: kind === 'boss' || kind === 'brute' ? 9 : kind === 'sprinter' ? 5 : Math.min(8, 5 + level),
       excludeFirstLetters: active.map((z) => z.text[0] ?? ''),
       excludeWords: active.map((z) => z.text)
     })
@@ -103,13 +109,15 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
 
     const baseSpeed = 36 + (level - 1) * 6.5
     const speed =
-      kind === 'sprinter'
-        ? baseSpeed * 1.32
-        : kind === 'brute'
-          ? baseSpeed * 0.72
-          : kind === 'grenadier'
-            ? baseSpeed * 0.92
-            : baseSpeed
+      kind === 'boss'
+        ? baseSpeed * 0.62
+        : kind === 'sprinter'
+          ? baseSpeed * 1.32
+          : kind === 'brute'
+            ? baseSpeed * 0.72
+            : kind === 'grenadier'
+              ? baseSpeed * 0.92
+              : baseSpeed
 
     zombiesRef.current.push({
       id: nextIdRef.current++,
@@ -119,11 +127,57 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       x,
       y,
       speed,
-      radius: kind === 'brute' ? 19 : kind === 'sprinter' ? 13 : 15,
+      radius: kind === 'boss' ? 23 : kind === 'brute' ? 19 : kind === 'sprinter' ? 13 : 15,
+      hp: kind === 'boss' ? 2 : 1,
+      maxHp: kind === 'boss' ? 2 : 1,
       hitFlash: 0,
       wobble: Math.random() * Math.PI * 2
     })
   }, [])
+
+  const triggerAirstrikeFlare = useCallback(
+    (actions: GameEngineActions) => {
+      if (ultChargeRef.current < ULT_CHARGE_MAX) return
+      const active = zombiesRef.current
+      if (active.length === 0) return
+
+      ultChargeRef.current = 0
+      muzzleFlashRef.current = 1.4
+      const rect = canvasRef.current?.getBoundingClientRect()
+      const cx = (rect?.width ?? 860) / 2
+      const cy = (rect?.height ?? 480) / 2
+
+      let totalGained = 0
+      for (const z of active) {
+        fxRef.current.fireBullet({
+          x: cx,
+          y: cy,
+          targetX: z.x,
+          targetY: z.y,
+          speed: 2300,
+          color: '#f97316',
+          caliber: 1.4,
+          trailLen: 24
+        })
+        fxRef.current.burst(z.x, z.y, ['#f97316', '#facc15', '#ffffff'], { count: 22, gravity: 0 })
+        fxRef.current.ring(z.x, z.y, '#f97316', { startRadius: 12, expandSpeed: 215 })
+        if (z.kind === 'grenadier') actions.gainLife(1, 'Frag Grenade Blast · +1 Shield')
+        if (z.kind === 'boss') actions.reportBossKill()
+        totalGained += actions.completeWord(z.text, z.kind === 'boss' ? 45 : 22)
+        killsRef.current += 1
+      }
+
+      zombiesRef.current = []
+      lockedIdRef.current = null
+      fxRef.current.triggerShake(0.95)
+      fxRef.current.triggerHitStop(0.05)
+      fxRef.current.popup(cx, cy - 52, `AIRSTRIKE FLARE · +${totalGained}`, '#facc15', true)
+      actions.playSfx('powerup')
+      actions.announce('Incendiary Airstrike — Horde Vaporized!', 'powerup')
+      spawnZombie(actions)
+    },
+    [spawnZombie]
+  )
 
   const drawFrame = useCallback(() => {
     const canvas = canvasRef.current
@@ -178,15 +232,31 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
         y: z.y,
         angle: ang,
         radius: z.radius,
-        kind: z.kind,
+        kind: z.kind === 'boss' ? 'brute' : z.kind,
         hitFlash: 0,
         wobble: z.wobble,
         clock: t
       })
 
+      if (z.kind === 'boss') {
+        const damaged = z.hp < z.maxHp
+        ctx.save()
+        ctx.strokeStyle = damaged ? '#fb923c' : '#facc15'
+        ctx.lineWidth = 2.2
+        ctx.beginPath()
+        ctx.arc(z.x, z.y, z.radius + 4, 0, Math.PI * 2)
+        ctx.stroke()
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'
+        ctx.fillRect(z.x - 18, z.y + z.radius + 7, 36, 4.5)
+        ctx.fillStyle = damaged ? '#fb923c' : '#facc15'
+        ctx.fillRect(z.x - 17, z.y + z.radius + 8, 34 * (z.hp / z.maxHp), 2.5)
+        ctx.restore()
+      }
+
       if (isLocked) {
         ctx.save()
-        ctx.strokeStyle = z.kind === 'grenadier' ? '#facc15' : '#38bdf8'
+        ctx.strokeStyle = z.kind === 'grenadier' || z.kind === 'boss' ? '#facc15' : '#38bdf8'
         ctx.lineWidth = 1.5
         ctx.beginPath()
         ctx.arc(z.x, z.y, z.radius + 7, 0, Math.PI * 2)
@@ -231,6 +301,11 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
         ctx.textAlign = 'center'
         ctx.fillStyle = '#facc15'
         ctx.fillText('FRAG +1 SHIELD', z.x, ly - 15)
+      } else if (z.kind === 'boss') {
+        ctx.font = '700 8.5px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = z.hp < z.maxHp ? '#fb923c' : '#facc15'
+        ctx.fillText(z.hp < z.maxHp ? 'ARMOR CRACKED' : 'JUGGERNAUT BOSS ×2', z.x, ly - 15)
       }
 
       drawWordPlaque(ctx, {
@@ -239,19 +314,23 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
         word: z.text,
         typed: z.typed,
         borderColor:
-          z.kind === 'grenadier'
-            ? '#facc15'
-            : isLocked
-              ? '#38bdf8'
-              : isDanger
-                ? '#ef4444'
-                : 'rgba(148, 163, 184, 0.48)',
-        typedColor: z.kind === 'grenadier' ? '#facc15' : '#fbbf24',
+          z.kind === 'boss'
+            ? z.hp < z.maxHp
+              ? '#fb923c'
+              : '#facc15'
+            : z.kind === 'grenadier'
+              ? '#facc15'
+              : isLocked
+                ? '#38bdf8'
+                : isDanger
+                  ? '#ef4444'
+                  : 'rgba(148, 163, 184, 0.48)',
+        typedColor: z.kind === 'grenadier' || z.kind === 'boss' ? '#facc15' : '#fbbf24',
         restColor: isLocked ? '#ffffff' : isDanger ? '#fca5a5' : '#cbd5e1',
         bgColor: 'rgba(7, 11, 20, 0.96)',
         fontSize: 14,
         minWidth: 40,
-        highlighted: isLocked || z.kind === 'grenadier',
+        highlighted: isLocked || z.kind === 'grenadier' || z.kind === 'boss',
         destroyTyped: true
       })
     }
@@ -260,12 +339,27 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
     fx.renderOverlayFx(ctx)
     ctx.restore()
 
-    // Top-left Outbreak Kills HUD
+    // Top-left Outbreak Kills & Airstrike Flare HUD
+    const ultReady = ultChargeRef.current >= ULT_CHARGE_MAX
+    ctx.save()
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
     ctx.font = '700 12px "JetBrains Mono Variable", monospace'
     ctx.fillStyle = '#f8fafc'
     ctx.fillText(`ELIMINATED: ${killsRef.current}`, 18, 14)
+    ctx.font = '700 11px "JetBrains Mono Variable", monospace'
+    if (ultReady) {
+      ctx.fillStyle = '#facc15'
+      ctx.fillText('AIRSTRIKE READY · PRESS SPACE', 18, 32)
+    } else {
+      ctx.fillStyle = '#94a3b8'
+      ctx.fillText(`AIRSTRIKE CHARGE: ${ultChargeRef.current}/${ULT_CHARGE_MAX}`, 18, 32)
+      for (let i = 0; i < ULT_CHARGE_MAX; i += 1) {
+        ctx.fillStyle = i < ultChargeRef.current ? '#f97316' : 'rgba(148, 163, 184, 0.24)'
+        ctx.fillRect(18 + i * 20, 48, 16, 3)
+      }
+    }
+    ctx.restore()
   }, [bgImgRef])
 
   const engine = useGameEngine({
@@ -278,6 +372,7 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       muzzleFlashRef.current = 0
       damageFlashRef.current = 0
       killsRef.current = 0
+      ultChargeRef.current = 0
       spawnCountRef.current = 0
       spawnTimerRef.current = 0
       clockRef.current = 0
@@ -354,6 +449,11 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     },
     onKey: (char, actions) => {
+      if (char === ' ') {
+        triggerAirstrikeFlare(actions)
+        drawFrame()
+        return
+      }
       const rect = canvasRef.current?.getBoundingClientRect()
       const cx = (rect?.width ?? 860) / 2
       const cy = (rect?.height ?? 480) / 2
@@ -409,30 +509,68 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       )
 
       if (target.typed >= target.text.length) {
+        if (target.hp > 1) {
+          target.hp -= 1
+          target.typed = 0
+          target.x += nx * 36
+          target.y += ny * 36
+          target.text = actions.nextWord({
+            minLength: 5,
+            maxLength: 8,
+            excludeFirstLetters: active.map((z) => z.text[0] ?? ''),
+            excludeWords: active.map((z) => z.text)
+          })
+          fxRef.current.burst(target.x, target.y, ['#fb923c', '#facc15', '#ffffff'], {
+            count: 20,
+            gravity: 0
+          })
+          fxRef.current.ring(target.x, target.y, '#fb923c', { startRadius: 12, expandSpeed: 185 })
+          fxRef.current.triggerShake(0.4, -nx, -ny)
+          fxRef.current.popup(target.x, target.y - 20, 'ARMOR CRACKED!', '#fb923c', true)
+          actions.playSfx('powerup')
+          drawFrame()
+          return
+        }
+
         killsRef.current += 1
-        const bonus = target.kind === 'brute' ? 35 : target.kind === 'grenadier' ? 30 : 15
-        const heavy = target.kind === 'brute' || target.kind === 'grenadier'
-        actions.completeWord(target.text, bonus)
+        ultChargeRef.current = Math.min(ULT_CHARGE_MAX, ultChargeRef.current + 1)
+        const bonus =
+          target.kind === 'boss'
+            ? 55
+            : target.kind === 'brute'
+              ? 35
+              : target.kind === 'grenadier'
+                ? 30
+                : 15
+        const heavy = target.kind === 'boss' || target.kind === 'brute' || target.kind === 'grenadier'
+        const gained = actions.completeWord(target.text, bonus)
 
         fxRef.current.triggerShake(heavy ? 0.85 : 0.35, -nx, -ny)
         if (heavy) fxRef.current.triggerHitStop(0.042)
         fxRef.current.burst(
           target.x,
           target.y,
-          target.kind === 'grenadier' ? ['#facc15', '#fb923c'] : ['#84cc16', '#38bdf8'],
-          { count: heavy ? 24 : 14, gravity: 0 }
+          target.kind === 'grenadier' || target.kind === 'boss'
+            ? ['#facc15', '#fb923c']
+            : ['#84cc16', '#38bdf8'],
+          { count: heavy ? 26 : 14, gravity: 0 }
         )
         fxRef.current.ring(
           target.x,
           target.y,
-          target.kind === 'grenadier' ? '#facc15' : '#38bdf8',
-          { startRadius: 10, expandSpeed: 185 }
+          target.kind === 'grenadier' || target.kind === 'boss' ? '#facc15' : '#38bdf8',
+          { startRadius: 10, expandSpeed: heavy ? 210 : 185 }
         )
+        if (target.kind === 'boss') actions.reportBossKill()
         fxRef.current.popup(
           target.x,
           target.y - 16,
-          target.kind === 'grenadier' ? 'FRAG BLAST!' : `+${bonus}`,
-          target.kind === 'grenadier' ? '#facc15' : '#a3e635',
+          target.kind === 'boss'
+            ? `JUGGERNAUT DOWN +${gained}`
+            : target.kind === 'grenadier'
+              ? 'FRAG BLAST!'
+              : `+${bonus}`,
+          target.kind === 'grenadier' || target.kind === 'boss' ? '#facc15' : '#a3e635',
           heavy
         )
 
@@ -466,7 +604,7 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Type any zombie's first letter to fire real rifle bullets & destroy each letter · Golden Grenadiers restore +1 shield"
+      footerHint="Crack 2-stage Juggernaut Bosses · 5 kills charge Spacebar Airstrike Flare · Golden Grenadiers restore +1 shield"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

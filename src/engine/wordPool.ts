@@ -44,9 +44,9 @@ export const TRAINING_PACKS: TrainingPackMeta[] = [
   },
   {
     id: 'weak-keys',
-    label: 'Weak Keys Coach',
-    shortLabel: 'Adaptive',
-    description: 'Dynamically targets your weakest keys and missed words'
+    label: 'My Weak Keys',
+    shortLabel: 'Weak Keys',
+    description: 'Builds waves heavy with your lowest-accuracy keys and missed words'
   }
 ]
 
@@ -159,6 +159,106 @@ const BUSINESS_WORDS = [
   'wealth', 'weight', 'welfare', 'whole', 'will', 'wire', 'witness', 'work', 'worth', 'writ', 'yield'
 ]
 
+const WEAK_CACHE_KEY = 'tz.weakKeysCache.v1'
+
+let cachedWeakKeys: string[] = []
+let cachedMissedWords: string[] = []
+
+export function syncWeakKeysCache(
+  keyStats: Array<{ key: string; hits: number; misses: number; accuracy?: number }>,
+  missedWords: Array<{ word: string; misses: number }> = []
+): string[] {
+  const rankedKeys = keyStats
+    .filter((entry) => /^[a-z]$/.test(entry.key.toLowerCase()) && entry.misses > 0)
+    .map((entry) => {
+      const total = Math.max(1, entry.hits + entry.misses)
+      const acc = entry.accuracy !== undefined ? entry.accuracy : (entry.hits / total) * 100
+      return { key: entry.key.toLowerCase(), acc, misses: entry.misses }
+    })
+    .sort((a, b) => a.acc - b.acc || b.misses - a.misses)
+    .slice(0, 6)
+    .map((entry) => entry.key)
+
+  const rankedWords = missedWords
+    .slice()
+    .sort((a, b) => b.misses - a.misses)
+    .map((entry) => entry.word.toLowerCase())
+    .filter((w) => /^[a-z]{3,14}$/.test(w))
+    .slice(0, 30)
+
+  cachedWeakKeys = rankedKeys
+  if (rankedWords.length > 0) cachedMissedWords = rankedWords
+
+  try {
+    globalThis.localStorage?.setItem(
+      WEAK_CACHE_KEY,
+      JSON.stringify({ keys: rankedKeys, words: rankedWords })
+    )
+  } catch {
+    // ignore storage errors
+  }
+
+  return rankedKeys
+}
+
+export function getDetectedWeakKeys(limit = 6): string[] {
+  if (cachedWeakKeys.length > 0) return cachedWeakKeys.slice(0, limit)
+  try {
+    const keysRaw = globalThis.localStorage?.getItem('tz.keyStats')
+    if (keysRaw) {
+      const keyMap = JSON.parse(keysRaw) as Record<string, { hits: number; misses: number }>
+      const weak = Object.entries(keyMap)
+        .filter(([k, v]) => /^[a-z]$/.test(k) && v.misses > 0)
+        .map(([k, v]) => ({
+          key: k,
+          acc: v.hits / Math.max(1, v.hits + v.misses),
+          misses: v.misses
+        }))
+        .sort((a, b) => a.acc - b.acc || b.misses - a.misses)
+        .slice(0, limit)
+        .map((entry) => entry.key)
+      if (weak.length > 0) return weak
+    }
+
+    const cacheRaw = globalThis.localStorage?.getItem(WEAK_CACHE_KEY)
+    if (cacheRaw) {
+      const parsed = JSON.parse(cacheRaw) as { keys?: string[] }
+      if (Array.isArray(parsed.keys) && parsed.keys.length > 0) {
+        return parsed.keys.slice(0, limit)
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return []
+}
+
+function getDetectedMissedWords(): string[] {
+  if (cachedMissedWords.length > 0) return cachedMissedWords
+  try {
+    const missedRaw = globalThis.localStorage?.getItem('tz.missedWords')
+    if (missedRaw) {
+      const missedMap = JSON.parse(missedRaw) as Record<string, { word: string; misses: number }>
+      const missed = Object.values(missedMap)
+        .sort((a, b) => b.misses - a.misses)
+        .map((entry) => entry.word.toLowerCase())
+        .filter((w) => /^[a-z]{3,14}$/.test(w))
+      if (missed.length > 0) return missed
+    }
+
+    const cacheRaw = globalThis.localStorage?.getItem(WEAK_CACHE_KEY)
+    if (cacheRaw) {
+      const parsed = JSON.parse(cacheRaw) as { words?: string[] }
+      if (Array.isArray(parsed.words) && parsed.words.length > 0) {
+        return parsed.words
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return []
+}
+
 export function getActiveTrainingPack(): TrainingPackId {
   try {
     const raw = globalThis.localStorage?.getItem(PACK_STORAGE_KEY)
@@ -186,44 +286,59 @@ export function setActiveTrainingPack(pack: TrainingPackId): void {
 }
 
 function buildAdaptiveWeakPool(base: string[]): string[] {
-  const pool: string[] = []
-  try {
-    const missedRaw = globalThis.localStorage?.getItem('tz.missedWords')
-    if (missedRaw) {
-      const missedMap = JSON.parse(missedRaw) as Record<string, { word: string; misses: number }>
-      const missed = Object.values(missedMap)
-        .sort((a, b) => b.misses - a.misses)
-        .map((entry) => entry.word.toLowerCase())
-        .filter((w) => /^[a-z]{3,14}$/.test(w))
-      pool.push(...missed)
-    }
+  const missed = getDetectedMissedWords()
+  const weakKeys = getDetectedWeakKeys(6)
 
-    const keysRaw = globalThis.localStorage?.getItem('tz.keyStats')
-    if (keysRaw) {
-      const keyMap = JSON.parse(keysRaw) as Record<string, { hits: number; misses: number }>
-      const weakKeys = Object.entries(keyMap)
-        .filter(([k, v]) => /^[a-z]$/.test(k) && v.hits + v.misses > 0)
-        .map(([k, v]) => ({ key: k, acc: v.hits / (v.hits + v.misses), misses: v.misses }))
-        .sort((a, b) => a.acc - b.acc || b.misses - a.misses)
-        .slice(0, 5)
-        .map((entry) => entry.key)
-
-      if (weakKeys.length > 0) {
-        const keySet = new Set(weakKeys)
-        const matching = base.filter((word) => {
-          for (const ch of word) {
-            if (keySet.has(ch)) return true
-          }
-          return false
-        })
-        pool.push(...matching)
-      }
-    }
-  } catch {
-    // fallback to base words
+  if (missed.length === 0 && weakKeys.length === 0) {
+    return base
   }
 
-  return pool.length >= 20 ? Array.from(new Set(pool)) : base
+  // Broad dictionary across standard + curated packs ensures multi-hit words even for rare keys (q, z, x, j)
+  const candidates = Array.from(
+    new Set([...base, ...CODE_WORDS, ...SCIENCE_WORDS, ...BUSINESS_WORDS])
+  )
+
+  const keyWeight = new Map<string, number>()
+  weakKeys.forEach((k, idx) => {
+    keyWeight.set(k, Math.max(1, 6 - idx))
+  })
+
+  const doubleHitWords: string[] = []
+  const singleHitWords: string[] = []
+
+  if (weakKeys.length > 0) {
+    const scored = candidates
+      .map((word) => {
+        let hits = 0
+        let weight = 0
+        for (const ch of word) {
+          const w = keyWeight.get(ch)
+          if (w) {
+            hits += 1
+            weight += w
+          }
+        }
+        return { word, hits, weight }
+      })
+      .filter((entry) => entry.hits > 0)
+      .sort((a, b) => b.hits - a.hits || b.weight - a.weight)
+
+    for (const entry of scored) {
+      if (entry.hits >= 2) doubleHitWords.push(entry.word)
+      else singleHitWords.push(entry.word)
+    }
+  }
+
+  // Prioritize missed words and dense 2+ weak-key words first
+  const prioritized = Array.from(
+    new Set([
+      ...missed.slice(0, 24),
+      ...doubleHitWords.slice(0, 90),
+      ...singleHitWords.slice(0, 70)
+    ])
+  )
+
+  return prioritized.length >= 18 ? prioritized : base
 }
 
 function resolvePackWords(difficulty: Difficulty, pack: TrainingPackId): string[] {

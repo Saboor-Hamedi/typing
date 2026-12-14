@@ -26,7 +26,10 @@ interface MeteorWord {
   speed: number
   radius: number
   spin: number
+  hp: number
+  maxHp: number
   isEmp?: boolean
+  isBoss?: boolean
 }
 
 const STARS = Array.from({ length: 48 }, (_, i) => ({
@@ -37,6 +40,7 @@ const STARS = Array.from({ length: 48 }, (_, i) => ({
 }))
 
 const LANES = [0.14, 0.28, 0.42, 0.56, 0.7, 0.85]
+const ULT_CHARGE_MAX = 5
 
 export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('falling-words')
@@ -49,6 +53,7 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
   const recoilRef = useRef(0)
   const barrelFlipRef = useRef(0)
   const shieldHitRef = useRef(0)
+  const ultChargeRef = useRef(0)
   const nextIdRef = useRef(1)
   const spawnCountRef = useRef(0)
   const spawnTimerRef = useRef(0)
@@ -73,7 +78,8 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
     const xRatio = pool[Math.floor(Math.random() * pool.length)]
     const speed = (38 + (level - 1) * 7.5) * (0.9 + Math.random() * 0.24)
     spawnCountRef.current += 1
-    const isEmp = spawnCountRef.current % 7 === 0 && !active.some((m) => m.isEmp)
+    const isBoss = spawnCountRef.current % 7 === 0 && !active.some((m) => m.isBoss)
+    const isEmp = !isBoss && spawnCountRef.current % 8 === 0 && !active.some((m) => m.isEmp)
 
     meteorsRef.current.push({
       id: nextIdRef.current++,
@@ -81,12 +87,61 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       typed: 0,
       xRatio,
       y: 22,
-      speed: isEmp ? speed * 0.92 : speed,
-      radius: 13 + Math.min(6, text.length * 0.55),
+      speed: isBoss ? speed * 0.68 : isEmp ? speed * 0.92 : speed,
+      radius: isBoss ? 24 : 13 + Math.min(6, text.length * 0.55),
       spin: Math.random() * Math.PI * 2,
-      isEmp
+      hp: isBoss ? 2 : 1,
+      maxHp: isBoss ? 2 : 1,
+      isEmp,
+      isBoss
     })
   }, [])
+
+  const triggerOrbitalBarrage = useCallback(
+    (actions: GameEngineActions) => {
+      if (ultChargeRef.current < ULT_CHARGE_MAX) return
+      const active = meteorsRef.current
+      if (active.length === 0) return
+
+      ultChargeRef.current = 0
+      recoilRef.current = 1.4
+      const rect = canvasRef.current?.getBoundingClientRect()
+      const width = rect?.width ?? 800
+      const height = rect?.height ?? 480
+      const turretX = width / 2
+      const turretY = height - 22
+
+      let totalGained = 0
+      for (const m of active) {
+        const mx = m.xRatio * width
+        const my = m.y
+        fxRef.current.fireBullet({
+          x: turretX,
+          y: turretY - 14,
+          targetX: mx,
+          targetY: my,
+          speed: 2400,
+          color: '#facc15',
+          caliber: 1.4,
+          trailLen: 26
+        })
+        fxRef.current.burst(mx, my, ['#facc15', '#fb923c', '#ffffff'], { count: 22 })
+        fxRef.current.ring(mx, my, '#facc15', { startRadius: 12, expandSpeed: 215 })
+        if (m.isBoss) actions.reportBossKill()
+        totalGained += actions.completeWord(m.text, m.isBoss ? 45 : 22)
+      }
+
+      meteorsRef.current = []
+      lockedRef.current = null
+      fxRef.current.triggerShake(0.9, 0, 1)
+      fxRef.current.triggerHitStop(0.05)
+      fxRef.current.popup(width * 0.5, height * 0.38, `ORBITAL BARRAGE · +${totalGained}`, '#facc15', true)
+      actions.playSfx('powerup')
+      actions.announce('Orbital Flak Barrage — Sky Cleared!', 'powerup')
+      spawnMeteor(actions)
+    },
+    [spawnMeteor]
+  )
 
   const drawFrame = useCallback(() => {
     const canvas = canvasRef.current
@@ -221,13 +276,25 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
         ctx.fillStyle = empColor
         ctx.fillText('EMP', x, y - m.radius - 10)
         ctx.restore()
+      } else if (m.isBoss) {
+        const damaged = m.hp < m.maxHp
+        ctx.save()
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'
+        ctx.fillRect(x - 20, y - m.radius - 16, 40, 4.5)
+        ctx.fillStyle = damaged ? '#fb923c' : '#facc15'
+        ctx.fillRect(x - 19, y - m.radius - 15, 38 * (m.hp / m.maxHp), 2.5)
+        ctx.font = '700 8.5px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = damaged ? '#fb923c' : '#facc15'
+        ctx.fillText(damaged ? 'CORE EXPOSED' : 'TITAN METEOR ×2', x, y - m.radius - 22)
+        ctx.restore()
       }
 
       ctx.save()
       ctx.translate(x, y)
-      ctx.rotate(m.spin + t * 1.1)
+      ctx.rotate(m.spin + t * (m.isBoss ? 0.65 : 1.1))
       ctx.beginPath()
-      const sides = 7
+      const sides = m.isBoss ? 9 : 7
       for (let i = 0; i < sides; i += 1) {
         const a = (Math.PI * 2 * i) / sides
         const rad = m.radius * (0.82 + ((i * 7) % 3) * 0.12)
@@ -235,16 +302,34 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad)
       }
       ctx.closePath()
-      ctx.fillStyle = m.isEmp ? '#422006' : '#334155'
+      ctx.fillStyle = m.isBoss ? (m.hp < m.maxHp ? '#7c2d12' : '#451a03') : m.isEmp ? '#422006' : '#334155'
       ctx.fill()
-      ctx.lineWidth = isLocked || m.isEmp ? 2 : 1.25
-      ctx.strokeStyle = m.isEmp ? empColor : isLocked ? palette.accent : isDanger ? '#ef4444' : '#64748b'
+      ctx.lineWidth = isLocked || m.isEmp || m.isBoss ? 2.1 : 1.25
+      ctx.strokeStyle = m.isBoss
+        ? m.hp < m.maxHp
+          ? '#fb923c'
+          : '#facc15'
+        : m.isEmp
+          ? empColor
+          : isLocked
+            ? palette.accent
+            : isDanger
+              ? '#ef4444'
+              : '#64748b'
       ctx.stroke()
+
+      if (m.isBoss) {
+        // Glowing molten magma core fissure
+        ctx.fillStyle = m.hp < m.maxHp ? '#facc15' : '#f97316'
+        ctx.beginPath()
+        ctx.arc(0, 0, m.radius * 0.34, 0, Math.PI * 2)
+        ctx.fill()
+      }
       ctx.restore()
 
       if (isLocked) {
         ctx.save()
-        ctx.strokeStyle = m.isEmp ? empColor : palette.accent
+        ctx.strokeStyle = m.isEmp || m.isBoss ? empColor : palette.accent
         ctx.lineWidth = 1.4
         ctx.beginPath()
         ctx.arc(x, y, m.radius + 7, 0, Math.PI * 2)
@@ -296,25 +381,48 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
         y: y + m.radius + 18,
         word: m.text,
         typed: m.typed,
-        borderColor: m.isEmp
-          ? empColor
-          : isLocked
-            ? palette.accent
-            : isDanger
-              ? '#ef4444'
-              : 'rgba(148, 163, 184, 0.45)',
-        typedColor: m.isEmp ? empColor : '#fbbf24',
+        borderColor: m.isBoss
+          ? m.hp < m.maxHp
+            ? '#fb923c'
+            : '#facc15'
+          : m.isEmp
+            ? empColor
+            : isLocked
+              ? palette.accent
+              : isDanger
+                ? '#ef4444'
+                : 'rgba(148, 163, 184, 0.45)',
+        typedColor: m.isEmp || m.isBoss ? empColor : '#fbbf24',
         restColor: isLocked ? '#ffffff' : isDanger ? '#fca5a5' : '#cbd5e1',
         bgColor: 'rgba(7, 11, 20, 0.96)',
         fontSize: 14,
         minWidth: 42,
-        highlighted: isLocked || Boolean(m.isEmp),
+        highlighted: isLocked || Boolean(m.isEmp) || Boolean(m.isBoss),
         destroyTyped: true
       })
     }
 
     // Pass 4: Shards & floating popups
     fx.renderOverlayFx(ctx)
+    ctx.restore()
+
+    // Compact top-left Orbital Barrage HUD
+    const ultReady = ultChargeRef.current >= ULT_CHARGE_MAX
+    ctx.save()
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.font = '700 11px "JetBrains Mono Variable", monospace'
+    if (ultReady) {
+      ctx.fillStyle = '#facc15'
+      ctx.fillText('ORBITAL BARRAGE READY · PRESS SPACE', 18, 12)
+    } else {
+      ctx.fillStyle = '#94a3b8'
+      ctx.fillText(`BARRAGE CHARGE: ${ultChargeRef.current}/${ULT_CHARGE_MAX}`, 18, 12)
+      for (let i = 0; i < ULT_CHARGE_MAX; i += 1) {
+        ctx.fillStyle = i < ultChargeRef.current ? '#38bdf8' : 'rgba(148, 163, 184, 0.24)'
+        ctx.fillRect(18 + i * 20, 28, 16, 3)
+      }
+    }
     ctx.restore()
   }, [])
 
@@ -328,6 +436,7 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       recoilRef.current = 0
       barrelFlipRef.current = 0
       shieldHitRef.current = 0
+      ultChargeRef.current = 0
       spawnCountRef.current = 0
       spawnTimerRef.current = 0
       clockRef.current = 0
@@ -396,6 +505,11 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     },
     onKey: (char, actions) => {
+      if (char === ' ') {
+        triggerOrbitalBarrage(actions)
+        drawFrame()
+        return
+      }
       const active = meteorsRef.current
       let target =
         lockedRef.current !== null ? active.find((w) => w.id === lockedRef.current) : undefined
@@ -476,23 +590,47 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       fxRef.current.destroyLetter(tx, ty + target.radius + 14, destroyedChar, bulletColor, 14)
 
       if (target.typed >= target.text.length) {
+        if (target.hp > 1) {
+          target.hp -= 1
+          target.typed = 0
+          target.y = Math.max(26, target.y - 38)
+          target.text = actions.nextWord({
+            minLength: 5,
+            maxLength: 8,
+            excludeFirstLetters: active.map((w) => w.text[0] ?? ''),
+            excludeWords: active.map((w) => w.text)
+          })
+          fxRef.current.burst(tx, ty, ['#fb923c', '#facc15', '#ffffff'], { count: 20 })
+          fxRef.current.ring(tx, ty, '#fb923c', { startRadius: 14, expandSpeed: 185 })
+          fxRef.current.triggerShake(0.38, -nx, -ny)
+          fxRef.current.popup(tx, ty - 18, 'CRUST CRACKED!', '#fb923c', true)
+          actions.playSfx('powerup')
+          drawFrame()
+          return
+        }
+
         const altitudeBonus = Math.max(0, Math.round(((shieldY - ty) / shieldY) * 18))
-        const empBonus = target.isEmp ? 35 : 0
-        const gained = actions.completeWord(target.text, altitudeBonus + empBonus)
-        const burstColor = target.isEmp ? '#facc15' : '#fb923c'
+        const specialBonus = target.isBoss ? 55 : target.isEmp ? 35 : 0
+        const gained = actions.completeWord(target.text, altitudeBonus + specialBonus)
+        ultChargeRef.current = Math.min(ULT_CHARGE_MAX, ultChargeRef.current + 1)
+        const heavy = Boolean(target.isBoss || target.isEmp)
+        const burstColor = heavy ? '#facc15' : '#fb923c'
 
         fxRef.current.burst(tx, ty, [burstColor, '#ffffff', '#ef4444'], {
-          count: target.isEmp ? 28 : 18
+          count: heavy ? 30 : 18
         })
         fxRef.current.ring(tx, ty, burstColor, {
           startRadius: 12,
-          expandSpeed: target.isEmp ? 235 : 175
+          expandSpeed: heavy ? 235 : 175
         })
-        fxRef.current.triggerShake(target.isEmp ? 0.72 : 0.34, -nx, -ny)
-        if (target.isEmp) fxRef.current.triggerHitStop(0.042)
+        fxRef.current.triggerShake(heavy ? 0.72 : 0.34, -nx, -ny)
+        if (heavy) fxRef.current.triggerHitStop(0.042)
 
         const remaining = active.filter((w) => w.id !== target!.id)
-        if (target.isEmp) {
+        if (target.isBoss) {
+          actions.reportBossKill()
+          fxRef.current.popup(tx, ty - 16, `TITAN SHATTERED +${gained}`, '#facc15', true)
+        } else if (target.isEmp) {
           for (const other of remaining) {
             other.y = Math.max(24, other.y - 95)
           }
@@ -516,7 +654,7 @@ export default function FallingWordsGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Every keystroke fires anti-air bullets & destroys a letter · EMP meteors repel threats · 8× combo unlocks Twin Rounds"
+      footerHint="Shatter 2-stage Titan Meteor Bosses · 5 kills charge Spacebar Orbital Barrage · EMP meteors repel threats"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>

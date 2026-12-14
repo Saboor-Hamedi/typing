@@ -7,11 +7,13 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react'
+import neonStageBgUrl from '../../../assets/images/neon_stage_concert_1797214367067.jpg'
 import {
   fitCanvasToContainer,
   useGameEngine,
   type GameEngineActions
 } from '../../../engine'
+import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
 
@@ -69,6 +71,7 @@ function drawRoundedRect(
 export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('pulse-cadence')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const bgImgRef = useBackdropImage(neonStageBgUrl)
 
   const wordRef = useRef('')
   const typedRef = useRef(0)
@@ -120,14 +123,13 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
     const topHalfW = Math.min(115, width * 0.16)
     const botHalfW = Math.min(320, width * 0.42)
 
-    // Concert stadium night backdrop
-    const sky = ctx.createLinearGradient(0, 0, 0, height)
-    sky.addColorStop(0, '#090518')
-    sky.addColorStop(0.32, '#1d0b3a')
-    sky.addColorStop(0.75, '#0b081b')
-    sky.addColorStop(1, '#04040a')
-    ctx.fillStyle = sky
-    ctx.fillRect(0, 0, width, height)
+    // Painted cyberpunk concert arena backdrop
+    drawCoverBackdrop(ctx, bgImgRef.current, width, height, {
+      fallbackTop: '#090518',
+      fallbackBottom: '#04040a',
+      scrimTop: 0.28,
+      scrimBottom: 0.45
+    })
 
     // Sweeping overhead concert spotlights
     const beamConfigs = [
@@ -468,7 +470,7 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
       ctx.fillStyle = `rgba(250, 204, 21, ${strobeFlashRef.current * 0.16})`
       ctx.fillRect(0, 0, width, height)
     }
-  }, [])
+  }, [bgImgRef])
 
   const loadWord = useCallback((actions: GameEngineActions) => {
     const level = actions.getMetrics().level
@@ -621,10 +623,15 @@ export default function PulseCadenceGame({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     drawStage()
+    const img = bgImgRef.current
+    img?.addEventListener('load', drawStage)
     const onResize = () => drawStage()
     window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [drawStage])
+    return () => {
+      img?.removeEventListener('load', drawStage)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [bgImgRef, drawStage])
 
   return (
     <GameShell

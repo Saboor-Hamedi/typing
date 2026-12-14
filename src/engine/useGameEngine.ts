@@ -23,6 +23,11 @@ import {
   computeWordScore
 } from './scoring'
 import {
+  recordArcadeRunForChallenges,
+  recordArcadeWordForChallenges,
+  recordBossKillForChallenges
+} from './dailyChallenges'
+import {
   getGameHighScore,
   persistGameScoreToDb,
   recordGameScore,
@@ -99,6 +104,7 @@ export interface GameEngineActions {
   registerHit: () => void
   registerMiss: () => void
   completeWord: (word: string, bonusPoints?: number) => number
+  reportBossKill: () => void
   loseLife: (amount?: number) => boolean
   gainLife: (amount?: number, label?: string) => void
   playSfx: (kind: ArcadeSfx, intensity?: number) => void
@@ -284,6 +290,7 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
     setHighScore(saved.record)
     setIsNewBest(saved.isNewBest)
     void persistGameScoreToDb(gameId, snapshot)
+    recordArcadeRunForChallenges(gameId, snapshot)
 
     // Evaluate profile-avatar level unlock across all games
     const { level, remainingCount: left, recordAttempt: saveLevel } = levelRef.current
@@ -331,6 +338,7 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
         m.score += gained
         const nextLevel = computeWaveLevel(m.wordsCleared)
         syncMetrics()
+        recordArcadeWordForChallenges(gameId, m.combo)
 
         if (nextLevel > prevLevel) {
           triggerArcadeSound('waveup', m.combo)
@@ -349,6 +357,9 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
           emitEvent('clear', `+${gained}`)
         }
         return gained
+      },
+      reportBossKill: () => {
+        recordBossKillForChallenges(gameId)
       },
       loseLife: (amount = 1) => {
         const m = metricsRef.current
@@ -389,7 +400,7 @@ export function useGameEngine(options: UseGameEngineOptions): GameEngineControll
       nextWord: (pickOptions?: WordPickOptions) => dispenserRef.current.next(pickOptions),
       getMetrics: () => metricsRef.current
     }),
-    [emitEvent, finishGame, syncMetrics, triggerArcadeSound, triggerSound]
+    [emitEvent, finishGame, gameId, syncMetrics, triggerArcadeSound, triggerSound]
   )
 
   const resetState = useCallback(() => {

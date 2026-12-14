@@ -19,7 +19,15 @@ import {
 } from 'lucide-react'
 import defaultCoverImg from '../../assets/images/profile_cover_desk_1797180390228.jpg'
 import { useLevelProgress } from '../../context/LevelProgressContext'
-import { loadGameScores, syncGameScoresFromDb, type GameHighScore, type GameId } from '../../engine'
+import {
+  loadDailyChallenges,
+  loadGameScores,
+  setActiveTrainingPack,
+  syncGameScoresFromDb,
+  syncWeakKeysCache,
+  type GameHighScore,
+  type GameId
+} from '../../engine'
 import { paginateArray, useInfiniteScroll, type InfiniteScrollPage } from '../../hooks/useInfiniteScroll'
 import {
   clearKeyStats,
@@ -126,6 +134,7 @@ export default function ProfileView({
   const [selectedAvatar, setSelectedAvatar] = useState<number | null>(() => readSavedAvatar())
   const [stats, setStats] = useState<HistoryStats>(EMPTY_STATS)
   const [gameScores, setGameScores] = useState(() => loadGameScores())
+  const [dailyChallenges, setDailyChallenges] = useState(() => loadDailyChallenges())
   const [keyStats, setKeyStats] = useState<KeyStatRecord[]>([])
   const [missedWords, setMissedWords] = useState<MissedWordRecord[]>([])
 
@@ -165,8 +174,10 @@ export default function ProfileView({
       ])
       setStats(nextStats)
       setGameScores(nextScores)
+      setDailyChallenges(loadDailyChallenges())
       setKeyStats(nextKeys)
       setMissedWords(nextWords)
+      syncWeakKeysCache(nextKeys, nextWords)
       setProfile(loadUserProfile())
       setSelectedAvatar(readSavedAvatar())
     } catch {
@@ -853,6 +864,62 @@ export default function ProfileView({
                 </div>
               </div>
 
+              {/* Quiet Daily Bounties Section */}
+              <div className="border-t border-line/40 pt-5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="text-xs font-medium text-text">Daily bounties</h2>
+                    <p className="mt-0.5 text-[11px] text-sub">
+                      {dailyChallenges.allCompleted
+                        ? 'All 3 bounties cleared today.'
+                        : `${dailyChallenges.completedCount} of ${dailyChallenges.totalCount} completed · ${dailyChallenges.dateKey}`}
+                    </p>
+                  </div>
+                  {dailyChallenges.streakDays > 0 && (
+                    <span className="tnum text-[11px] font-medium text-accent">
+                      {dailyChallenges.streakDays}d streak
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-3.5 grid gap-5 sm:grid-cols-3">
+                  {dailyChallenges.challenges.map((bounty) => {
+                    const pct = Math.min(
+                      100,
+                      Math.round((bounty.progress / Math.max(1, bounty.target)) * 100)
+                    )
+                    return (
+                      <div key={bounty.id}>
+                        <div className="flex items-baseline justify-between gap-2 text-xs">
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 font-medium',
+                              bounty.completed ? 'text-accent' : 'text-text'
+                            )}
+                          >
+                            {bounty.completed && <Check size={11} className="shrink-0" />}
+                            {bounty.title}
+                          </span>
+                          <span className="tnum text-[11px] text-sub">
+                            {bounty.progress}/{bounty.target}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-elevated/80">
+                          <div
+                            className={cn(
+                              'h-full rounded-full transition-all duration-300',
+                              bounty.completed ? 'bg-accent' : 'bg-accent/75'
+                            )}
+                            style={{ width: `${Math.max(bounty.progress > 0 ? 6 : 0, pct)}%` }}
+                          />
+                        </div>
+                        <p className="mt-1 text-[10px] text-faint">{bounty.detail}</p>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
               {/* Subtle Horizontal Game Styles Breakdown */}
               <div className="border-t border-line/40 pt-5">
                 <div className="flex items-center justify-between gap-2">
@@ -1004,7 +1071,7 @@ export default function ProfileView({
                         : 'Complete a typing test to map your per-key accuracy across the keyboard.'}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {keyboardHeat.size > 0 && (
                       <button
                         type="button"
@@ -1015,6 +1082,18 @@ export default function ProfileView({
                         <RotateCcw size={12} /> Reset
                       </button>
                     )}
+                    <button
+                      type="button"
+                      disabled={drillableWeakKeys.length === 0}
+                      onClick={() => {
+                        setActiveTrainingPack('weak-keys')
+                        onOpenGames()
+                      }}
+                      className="btn btn-ghost !px-2.5 !py-1 !text-[11px] disabled:cursor-not-allowed disabled:opacity-40"
+                      title="Activate My Weak Keys curriculum pack in Arcade games"
+                    >
+                      <Gamepad2 size={12} /> Train in Arcade
+                    </button>
                     <button
                       type="button"
                       disabled={drillableWeakKeys.length === 0}

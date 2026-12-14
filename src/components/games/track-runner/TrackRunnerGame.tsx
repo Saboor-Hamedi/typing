@@ -29,11 +29,15 @@ interface Barrier {
   xRatio: number
   speed: number
   hullRecoil: number
+  hp: number
+  maxHp: number
   isRepair?: boolean
+  isBoss?: boolean
 }
 
 const LANE_COUNT = 3
 const GATE_RATIO = 0.13
+const ULT_CHARGE_MAX = 5
 
 export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('track-runner')
@@ -48,6 +52,7 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
   const recoilRef = useRef(0)
   const barrelFlipRef = useRef(0)
   const gateHitRef = useRef(0)
+  const ultChargeRef = useRef(0)
   const nextIdRef = useRef(1)
   const spawnCountRef = useRef(0)
   const spawnTimerRef = useRef(0)
@@ -72,7 +77,8 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
 
     const speed = (0.115 + (level - 1) * 0.017) * (0.9 + Math.random() * 0.22)
     spawnCountRef.current += 1
-    const isRepair = spawnCountRef.current % 8 === 0 && !active.some((b) => b.isRepair)
+    const isBoss = spawnCountRef.current % 7 === 0 && !active.some((b) => b.isBoss)
+    const isRepair = !isBoss && spawnCountRef.current % 9 === 0 && !active.some((b) => b.isRepair)
 
     barriersRef.current.push({
       id: nextIdRef.current++,
@@ -80,11 +86,60 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
       typed: 0,
       lane,
       xRatio: 0.94,
-      speed: isRepair ? speed * 0.92 : speed,
+      speed: isBoss ? speed * 0.68 : isRepair ? speed * 0.92 : speed,
       hullRecoil: 0,
-      isRepair
+      hp: isBoss ? 2 : 1,
+      maxHp: isBoss ? 2 : 1,
+      isRepair,
+      isBoss
     })
   }, [])
+
+  const triggerRailgunSweep = useCallback(
+    (actions: GameEngineActions) => {
+      if (ultChargeRef.current < ULT_CHARGE_MAX) return
+      const active = barriersRef.current
+      if (active.length === 0) return
+
+      ultChargeRef.current = 0
+      recoilRef.current = 1.4
+      const rect = canvasRef.current?.getBoundingClientRect()
+      const width = rect?.width ?? 820
+      const height = rect?.height ?? 440
+      const muzzleX = width * GATE_RATIO + 22
+
+      let totalGained = 0
+      for (const b of active) {
+        const bx = b.xRatio * width
+        const by = laneCenterY(b.lane, height)
+        fxRef.current.fireBullet({
+          x: muzzleX,
+          y: by,
+          targetX: bx,
+          targetY: by,
+          speed: 2600,
+          color: '#facc15',
+          caliber: 1.45,
+          trailLen: 28
+        })
+        fxRef.current.burst(bx, by, ['#facc15', '#fb923c', '#ffffff'], { count: 20 })
+        fxRef.current.ring(bx, by, '#facc15', { startRadius: 12, expandSpeed: 210 })
+        if (b.isRepair) actions.gainLife(1, 'Shield Core Repaired · +1 Shield')
+        if (b.isBoss) actions.reportBossKill()
+        totalGained += actions.completeWord(b.text, b.isBoss ? 45 : 22)
+      }
+
+      barriersRef.current = []
+      lockedRef.current = null
+      fxRef.current.triggerShake(0.9, -1, 0)
+      fxRef.current.triggerHitStop(0.05)
+      fxRef.current.popup(width * 0.52, height * 0.36, `RAILGUN SWEEP · +${totalGained}`, '#facc15', true)
+      actions.playSfx('powerup')
+      actions.announce('Railgun Sweep — All 3 Lanes Cleared!', 'powerup')
+      spawnBarrier(actions)
+    },
+    [spawnBarrier]
+  )
 
   const laneCenterY = (lane: number, height: number) => {
     const topPad = height * 0.24
@@ -233,28 +288,65 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
             ? '#ef4444'
             : '#64748b'
 
-      const droneX = bx - 54 + b.hullRecoil * 4.5
+      const droneX = bx - (b.isBoss ? 62 : 54) + b.hullRecoil * 4.5
       ctx.save()
       ctx.translate(droneX, by)
-      // Armored wedge front shield
-      ctx.fillStyle = '#1e293b'
-      ctx.strokeStyle = borderCol
-      ctx.lineWidth = isLocked || b.isRepair ? 1.8 : 1.2
-      ctx.beginPath()
-      ctx.moveTo(-14, 0)
-      ctx.lineTo(-4, -12)
-      ctx.lineTo(10, -10)
-      ctx.lineTo(10, 10)
-      ctx.lineTo(-4, 12)
-      ctx.closePath()
-      ctx.fill()
-      ctx.stroke()
+      if (b.isBoss) {
+        const damaged = b.hp < b.maxHp
+        ctx.fillStyle = damaged ? '#334155' : '#1e293b'
+        ctx.strokeStyle = isLocked ? '#38bdf8' : damaged ? '#fb923c' : '#f97316'
+        ctx.lineWidth = 2.1
+        ctx.beginPath()
+        ctx.moveTo(-22, 0)
+        ctx.lineTo(-10, -18)
+        ctx.lineTo(14, -15)
+        ctx.lineTo(18, -6)
+        ctx.lineTo(18, 6)
+        ctx.lineTo(14, 15)
+        ctx.lineTo(-10, 18)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
 
-      // Glowing core eye on drone hull
-      ctx.fillStyle = b.isRepair ? repairGold : isDanger ? '#ef4444' : palette.accent
-      ctx.beginPath()
-      ctx.arc(-2, 0, 3.2, 0, Math.PI * 2)
-      ctx.fill()
+        // Twin heavy visor optics
+        ctx.fillStyle = damaged ? '#fb923c' : '#ef4444'
+        ctx.fillRect(-10, -7, 7, 3.5)
+        ctx.fillRect(-10, 3.5, 7, 3.5)
+
+        // Boss armor bar
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'
+        ctx.fillRect(-18, -26, 36, 4.5)
+        ctx.fillStyle = damaged ? '#fb923c' : '#facc15'
+        ctx.fillRect(-17, -25, 34 * (b.hp / b.maxHp), 2.5)
+
+        if (damaged) {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.45)'
+          const puff = (t * 24) % 14
+          ctx.beginPath()
+          ctx.arc(4 + puff * 0.6, -16 - puff, 4.8, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      } else {
+        // Armored wedge front shield
+        ctx.fillStyle = '#1e293b'
+        ctx.strokeStyle = borderCol
+        ctx.lineWidth = isLocked || b.isRepair ? 1.8 : 1.2
+        ctx.beginPath()
+        ctx.moveTo(-14, 0)
+        ctx.lineTo(-4, -12)
+        ctx.lineTo(10, -10)
+        ctx.lineTo(10, 10)
+        ctx.lineTo(-4, 12)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+
+        // Glowing core eye on drone hull
+        ctx.fillStyle = b.isRepair ? repairGold : isDanger ? '#ef4444' : palette.accent
+        ctx.beginPath()
+        ctx.arc(-2, 0, 3.2, 0, Math.PI * 2)
+        ctx.fill()
+      }
       ctx.restore()
     }
 
@@ -284,6 +376,14 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
         ctx.fillStyle = repairGold
         ctx.fillText('+1 SHIELD', bx, by - 25)
         ctx.restore()
+      } else if (b.isBoss) {
+        ctx.save()
+        ctx.font = '700 9px "JetBrains Mono Variable", monospace'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillStyle = b.hp < b.maxHp ? '#fb923c' : '#facc15'
+        ctx.fillText(b.hp < b.maxHp ? 'BOSS · ARMOR CRACKED' : 'JUGGERNAUT ×2', bx, by - 25)
+        ctx.restore()
       }
 
       drawWordPlaque(ctx, {
@@ -291,19 +391,38 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
         y: by,
         word: b.text,
         typed: b.typed,
-        borderColor: borderCol,
-        typedColor: b.isRepair ? repairGold : '#fbbf24',
+        borderColor: b.isBoss ? (b.hp < b.maxHp ? '#fb923c' : '#facc15') : borderCol,
+        typedColor: b.isRepair || b.isBoss ? repairGold : '#fbbf24',
         restColor: isLocked ? '#ffffff' : isDanger ? '#fca5a5' : '#cbd5e1',
         bgColor: 'rgba(7, 11, 20, 0.96)',
         fontSize: 15,
         minWidth: 48,
-        highlighted: isLocked || Boolean(b.isRepair),
+        highlighted: isLocked || Boolean(b.isRepair) || Boolean(b.isBoss),
         destroyTyped: true
       })
     }
 
     // Pass 4: Foreground shards & floating score popups
     fx.renderOverlayFx(ctx)
+    ctx.restore()
+
+    // Compact top-left Railgun Sweep Ultimate HUD
+    const ultReady = ultChargeRef.current >= ULT_CHARGE_MAX
+    ctx.save()
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.font = '700 11px "JetBrains Mono Variable", monospace'
+    if (ultReady) {
+      ctx.fillStyle = '#facc15'
+      ctx.fillText('RAILGUN SWEEP READY · PRESS SPACE', 18, 12)
+    } else {
+      ctx.fillStyle = '#94a3b8'
+      ctx.fillText(`RAILGUN CHARGE: ${ultChargeRef.current}/${ULT_CHARGE_MAX}`, 18, 12)
+      for (let i = 0; i < ULT_CHARGE_MAX; i += 1) {
+        ctx.fillStyle = i < ultChargeRef.current ? '#38bdf8' : 'rgba(148, 163, 184, 0.24)'
+        ctx.fillRect(18 + i * 20, 28, 16, 3)
+      }
+    }
     ctx.restore()
   }, [bgImgRef])
 
@@ -318,6 +437,7 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
       recoilRef.current = 0
       barrelFlipRef.current = 0
       gateHitRef.current = 0
+      ultChargeRef.current = 0
       spawnCountRef.current = 0
       spawnTimerRef.current = 0
       clockRef.current = 0
@@ -378,6 +498,11 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     },
     onKey: (char, actions) => {
+      if (char === ' ') {
+        triggerRailgunSweep(actions)
+        drawFrame()
+        return
+      }
       const active = barriersRef.current
       let target =
         lockedRef.current !== null ? active.find((b) => b.id === lockedRef.current) : undefined
@@ -453,21 +578,44 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
       fxRef.current.destroyLetter(bx - 12, by - 4, destroyedChar, bulletColor, 15)
 
       if (target.typed >= target.text.length) {
+        if (target.hp > 1) {
+          target.hp -= 1
+          target.typed = 0
+          target.text = actions.nextWord({
+            minLength: 5,
+            maxLength: 8,
+            excludeFirstLetters: active.map((b) => b.text[0] ?? ''),
+            excludeWords: active.map((b) => b.text)
+          })
+          fxRef.current.burst(bx, by, ['#fb923c', '#facc15', '#ffffff'], { count: 18 })
+          fxRef.current.ring(bx, by, '#fb923c', { startRadius: 12, expandSpeed: 175 })
+          fxRef.current.triggerShake(0.36, -1, 0)
+          fxRef.current.popup(bx, by - 20, 'ARMOR CRACKED!', '#fb923c', true)
+          actions.playSfx('powerup')
+          drawFrame()
+          return
+        }
+
         const distBonus = Math.round(((target.xRatio - GATE_RATIO) / (0.94 - GATE_RATIO)) * 20)
-        const repairBonus = target.isRepair ? 25 : 0
-        const gained = actions.completeWord(target.text, distBonus + repairBonus)
+        const specialBonus = target.isBoss ? 55 : target.isRepair ? 25 : 0
+        const gained = actions.completeWord(target.text, distBonus + specialBonus)
+        ultChargeRef.current = Math.min(ULT_CHARGE_MAX, ultChargeRef.current + 1)
+        const heavy = Boolean(target.isBoss || target.isRepair)
 
-        fxRef.current.burst(bx, by, target.isRepair ? ['#facc15', '#ffffff'] : ['#fbbf24', '#38bdf8'], {
-          count: target.isRepair ? 24 : 16
+        fxRef.current.burst(bx, by, heavy ? ['#facc15', '#fb923c', '#ffffff'] : ['#fbbf24', '#38bdf8'], {
+          count: heavy ? 28 : 16
         })
-        fxRef.current.ring(bx, by, target.isRepair ? '#facc15' : '#38bdf8', {
+        fxRef.current.ring(bx, by, heavy ? '#facc15' : '#38bdf8', {
           startRadius: 10,
-          expandSpeed: 185
+          expandSpeed: heavy ? 220 : 185
         })
-        fxRef.current.triggerShake(target.isRepair ? 0.65 : 0.34, -1, 0)
-        if (target.isRepair) fxRef.current.triggerHitStop(0.038)
+        fxRef.current.triggerShake(heavy ? 0.72 : 0.34, -1, 0)
+        if (heavy) fxRef.current.triggerHitStop(0.042)
 
-        if (target.isRepair) {
+        if (target.isBoss) {
+          actions.reportBossKill()
+          fxRef.current.popup(bx, by - 18, `BOSS SHATTERED +${gained}`, '#facc15', true)
+        } else if (target.isRepair) {
           actions.gainLife(1, 'Shield Core Repaired · +1 Shield')
           fxRef.current.popup(bx, by - 16, `+1 SHIELD · +${gained}`, '#facc15', true)
         } else {
@@ -487,7 +635,7 @@ export default function TrackRunnerGame({ onBack }: { onBack: () => void }) {
       meta={meta}
       engine={engine}
       onBack={onBack}
-      footerHint="Every shot fires real kinetic rounds & destroys one letter · 6× combo unlocks Twin AP Rounds · golden barriers restore +1 shield"
+      footerHint="Crack 2-stage Juggernaut Bosses · 5 kills charge Spacebar Railgun Sweep across all 3 lanes · golden barriers restore +1 shield"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </GameShell>
