@@ -184,6 +184,10 @@ interface VirtualKeyboardProps {
   heat?: Map<string, number>
   /** Draw the animated hands over the keycaps. */
   showHands?: boolean
+  /** Render sculpted 3D mechanical keycaps for the computer workstation. */
+  variant?: 'default' | 'workstation'
+  /** Optional click handler so clicking a virtual key types onto the computer screen. */
+  onKeyPress?: (code: string, char?: string) => void
   className?: string
 }
 
@@ -247,12 +251,14 @@ const Key = memo(function Key({
   def,
   state,
   showFingers,
-  heat
+  heat,
+  onKeyPress
 }: {
   def: KeyDef
   state: KeyState
   showFingers: boolean
   heat?: number
+  onKeyPress?: (code: string, char?: string) => void
 }) {
   const isSpace = def.code === 'Space'
   const fingerColor = def.finger ? FINGER_COLORS[def.finger] : undefined
@@ -268,7 +274,18 @@ const Key = memo(function Key({
           heat !== undefined ? `${Math.round(Math.min(100, Math.max(0, heat)))}%` : undefined
       }}
       data-code={def.code}
-      aria-hidden="true"
+      role={onKeyPress ? 'button' : undefined}
+      tabIndex={onKeyPress ? -1 : undefined}
+      aria-label={onKeyPress ? def.label : undefined}
+      aria-hidden={onKeyPress ? undefined : true}
+      onPointerDown={
+        onKeyPress
+          ? (event) => {
+              event.preventDefault()
+              onKeyPress(def.code, def.char)
+            }
+          : undefined
+      }
     >
       {!isSpace && <span className="vk-label">{def.label}</span>}
       {HOME_KEYS.has(def.code) && <span className="vk-bump" />}
@@ -286,7 +303,9 @@ export default function VirtualKeyboard({
   showFingers = false,
   heat,
   className,
-  showHands = false
+  showHands = false,
+  variant = 'default',
+  onKeyPress
 }: VirtualKeyboardProps) {
   const rows = useMemo(() => ROWS, [])
   const expectedTarget = useMemo(
@@ -362,7 +381,10 @@ export default function VirtualKeyboard({
   }, [showHands])
 
   return (
-    <div className={cn('vk-stage', className)} aria-hidden="true">
+    <div
+      className={cn('vk-stage', variant === 'workstation' && 'vk-stage-workstation', className)}
+      aria-hidden={onKeyPress ? undefined : true}
+    >
       <div ref={boardRef} className="vk-board" data-hands={showHands}>
         {rows.map((row, ri) => (
           <div key={ri} className="vk-row">
@@ -379,6 +401,7 @@ export default function VirtualKeyboard({
                 )}
                 showFingers={showFingers}
                 heat={heat?.get(def.code)}
+                onKeyPress={onKeyPress}
               />
             ))}
           </div>

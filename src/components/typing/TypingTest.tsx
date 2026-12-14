@@ -32,10 +32,10 @@ import { cn } from '../../lib/utils'
 import type { SoundProfile } from '../../types'
 import LevelArt from '../levels/LevelArt'
 import CaretPreview from './CaretPreview'
+import ComputerWorkstation from './ComputerWorkstation'
 import ConfigBar from './ConfigBar'
 import VirtualKeyboard from './VirtualKeyboard'
 import WordStream from './WordStream'
-import TypingStats from './TypingStats'
 import ResultsPanel from './ResultsPanel'
 
 interface TypingTestProps {
@@ -283,6 +283,14 @@ export default function TypingTest({
   const savedLessonResult = useRef<object | null>(null)
   const [volumeOpen, setVolumeOpen] = useState(false)
   const [caretOpen, setCaretOpen] = useState(false)
+  const [showHands, setShowHands] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('tz.workstationHands')
+      return saved === null ? true : saved === 'true'
+    } catch {
+      return true
+    }
+  })
   const [levelOutcome, setLevelOutcome] = useState<{ passed: boolean } | null>(null)
   const [lessonOutcome, setLessonOutcome] = useState<{ passed: boolean } | null>(null)
   const finished = engine.status === 'finished' && !!engine.result
@@ -414,6 +422,33 @@ export default function TypingTest({
     focusTyping()
   }, [engine.repeatSame, focusTyping])
 
+  const toggleHands = useCallback(() => {
+    setShowHands((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('tz.workstationHands', String(next))
+      } catch {
+        // ignore storage errors
+      }
+      return next
+    })
+    focusTyping()
+  }, [focusTyping])
+
+  const sessionTitle = level
+    ? `Level ${level.level} · ${level.name}`
+    : lesson
+      ? `Lesson ${lesson.order} · ${lesson.title}`
+      : missedWordsDrill && missedWordsDrill.length > 0
+        ? `Missed Words Drill · ${missedWordsList?.length ?? 24} words`
+        : weakKeys && weakKeys.length > 0
+          ? `Weak-Key Drill · ${weakKeys.map((k) => k.toUpperCase()).join(' ')}`
+          : settings.mode === 'time'
+            ? `TypingZone · Time ${settings.timeLimit}s · ${settings.difficulty}`
+            : settings.mode === 'quote'
+              ? `TypingZone · ${settings.quoteLength} quote · ${settings.difficulty}`
+              : `TypingZone · ${settings.wordLimit} words · ${settings.difficulty}`
+
   const showModeRibbon = Boolean(
     level ||
     lesson ||
@@ -424,7 +459,7 @@ export default function TypingTest({
   return (
     <div
       className={`typing-test-layout relative mx-auto flex h-full min-h-0 w-full flex-col justify-center ${
-        zen ? 'max-w-[960px]' : 'max-w-[840px]'
+        zen ? 'max-w-[960px]' : 'max-w-[880px]'
       }`}
     >
       <input
@@ -546,7 +581,7 @@ export default function TypingTest({
               )}
             </div>
           ) : (
-            <div className="typing-config mb-3 flex min-h-[38px] items-center justify-center sm:mb-5">
+            <div className="typing-config mb-2 flex min-h-[34px] items-center justify-center sm:mb-3">
               <ConfigBar onRestart={restart} dim={engine.status === 'running'} />
             </div>
           )}
@@ -578,48 +613,84 @@ export default function TypingTest({
         </div>
       ) : (
         <>
-          <div
-            className="typing-canvas cursor-text"
-            data-running={engine.status === 'running'}
-            data-caps={engine.capsLock}
-            data-flow={engine.flowLevel}
-            onClick={focusTyping}
-          >
-            <div className="typing-spotlight" />
+          {zen ? (
             <div
-              className="caps-edge-blob"
-              data-active={engine.capsLock}
-              aria-live="polite"
-              aria-hidden={!engine.capsLock}
+              className="typing-canvas cursor-text"
+              data-running={engine.status === 'running'}
+              data-caps={engine.capsLock}
+              data-flow={engine.flowLevel}
+              onClick={focusTyping}
             >
-              <span className="caps-edge-aura" />
-              <span className="caps-edge-tab">
-                <span className="caps-edge-dot" />
-                <span className="caps-edge-label">caps</span>
-              </span>
+              <div className="typing-spotlight" />
+              <div
+                className="caps-edge-blob"
+                data-active={engine.capsLock}
+                aria-live="polite"
+                aria-hidden={!engine.capsLock}
+              >
+                <span className="caps-edge-aura" />
+                <span className="caps-edge-tab">
+                  <span className="caps-edge-dot" />
+                  <span className="caps-edge-label">caps</span>
+                </span>
+              </div>
+              {engine.loading ? <LoadingStream /> : <WordStream engine={engine} />}
             </div>
-            {engine.loading ? <LoadingStream /> : <WordStream engine={engine} />}
-          </div>
-
-          {!zen && <TypingStats engine={engine} />}
-
-          {!zen && !finished && (settings.showKeyboard || Boolean(lesson)) && (
-            <div className="typing-keyboard mt-4 pb-9 hidden sm:block">
-              <VirtualKeyboard
-                expectedChar={engine.expectedChar ?? undefined}
-                lastCode={engine.lastCode}
-                lastCorrect={engine.lastCorrect}
-                pressId={engine.pressId}
-                capsLock={engine.capsLock}
-                typingActive={engine.status === 'running'}
-                showHands
-                showFingers={settings.showFingerColors || Boolean(lesson)}
-              />
-            </div>
+          ) : (
+            <ComputerWorkstation
+              engine={engine}
+              sessionTitle={sessionTitle}
+              onRestart={restart}
+              onFocusScreen={focusTyping}
+              showKeyboard={settings.showKeyboard || Boolean(lesson)}
+              screenContent={
+                <div
+                  className="typing-canvas cursor-text"
+                  data-running={engine.status === 'running'}
+                  data-caps={engine.capsLock}
+                  data-flow={engine.flowLevel}
+                  onClick={focusTyping}
+                >
+                  <div className="typing-spotlight" />
+                  <div
+                    className="caps-edge-blob"
+                    data-active={engine.capsLock}
+                    aria-live="polite"
+                    aria-hidden={!engine.capsLock}
+                  >
+                    <span className="caps-edge-aura" />
+                    <span className="caps-edge-tab">
+                      <span className="caps-edge-dot" />
+                      <span className="caps-edge-label">caps</span>
+                    </span>
+                  </div>
+                  {engine.loading ? <LoadingStream /> : <WordStream engine={engine} />}
+                </div>
+              }
+              keyboardSlot={
+                <div className={cn('typing-keyboard', showHands && 'pb-5 sm:pb-6')}>
+                  <VirtualKeyboard
+                    variant="workstation"
+                    expectedChar={engine.expectedChar ?? undefined}
+                    lastCode={engine.lastCode}
+                    lastCorrect={engine.lastCorrect}
+                    pressId={engine.pressId}
+                    capsLock={engine.capsLock}
+                    typingActive={engine.status === 'running'}
+                    showHands={showHands}
+                    showFingers={settings.showFingerColors || Boolean(lesson)}
+                    onKeyPress={(code, char) => {
+                      engine.pressVirtualKey(code, char)
+                      focusTyping()
+                    }}
+                  />
+                </div>
+              }
+            />
           )}
 
           {!zen && (
-            <div className="typing-footer relative z-20 mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-faint sm:mt-5">
+            <div className="typing-footer relative z-20 mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-faint sm:mt-3.5">
               <span className="hidden sm:inline">
                 <kbd className="rounded bg-elevated/60 px-1.5 py-0.5 text-sub">tab</kbd> restart
                 <span className="mx-2 opacity-40">·</span>
@@ -848,6 +919,21 @@ export default function TypingTest({
                     </div>
                   )}
                 </div>
+                <button
+                  className={cn(
+                    'icon-btn',
+                    showHands && 'border-accent/40 bg-accent-soft text-accent'
+                  )}
+                  title={showHands ? 'Hide typing hands overlay' : 'Show typing hands overlay'}
+                  aria-label="Toggle typing hands"
+                  aria-pressed={showHands}
+                  onClick={(event) => {
+                    toggleHands()
+                    event.currentTarget.blur()
+                  }}
+                >
+                  <Hand size={15} />
+                </button>
                 <button
                   className="icon-btn"
                   title={

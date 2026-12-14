@@ -89,6 +89,8 @@ export interface TypingEngine {
   pressId: number
   /** The character the user is expected to type next, if any. */
   expectedChar: string | null
+  /** Trigger a keystroke from clicking the on-screen mechanical keyboard. */
+  pressVirtualKey: (code: string, char?: string) => void
   restart: () => void
   repeatSame: () => void
 }
@@ -626,6 +628,43 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     forceRender((n) => n + 1)
   }, [])
 
+  const pressVirtualKey = useCallback(
+    (code: string, char?: string) => {
+      if (!enabled) return
+      if (code === 'CapsLock') {
+        syncCapsLock(!capsLockRef.current)
+        return
+      }
+      if (code === 'Tab') {
+        restart()
+        return
+      }
+      if (code === 'Backspace') {
+        setLastCode('Backspace')
+        setLastCorrect(false)
+        setPressId((id) => id + 1)
+        handleBackspace()
+        return
+      }
+      if (code === 'Space' || char === ' ') {
+        setLastCode('Space')
+        setLastCorrect(true)
+        setPressId((id) => id + 1)
+        handleSpace()
+        return
+      }
+      if (char && char.length === 1) {
+        const nextChar =
+          capsLockRef.current && ASCII_LETTER_RE.test(char) ? char.toUpperCase() : char
+        setLastCode(code)
+        setLastCorrect(true)
+        setPressId((id) => id + 1)
+        handleChar(nextChar)
+      }
+    },
+    [enabled, handleBackspace, handleChar, handleSpace, restart, syncCapsLock]
+  )
+
   useEffect(() => {
     if (!enabled) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -787,6 +826,7 @@ export function useTypingEngine(enabled: boolean, overrides?: EngineOverrides): 
     lastCorrect,
     pressId,
     expectedChar,
+    pressVirtualKey,
     restart,
     repeatSame
   }
