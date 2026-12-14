@@ -1,13 +1,21 @@
 /**
- * Zombie Outbreak (id: 'speed-blitz') — Top-Down 2D Survival Horde Shooter on Canvas 2D.
- * Defend a rain-slicked moonlit city intersection with a 360° tactical survivor,
- * volumetric flashlight beam, animated Walkers, Sprinters, Armored Brutes, and
- * Golden Grenade Crates that blast back the horde and restore +1 shield.
+ * Zombie Outbreak (id: 'speed-blitz') — Top-Down 2D Survival Horde Shooter.
+ * Uses the shared realistic `drawTopDownSurvivorRig` & `drawTopDownZombieRig`,
+ * `CanvasFxSystem` (directional rifle recoil, 40ms hit-stop on Grenadier/Brute
+ * kills, blast shockwaves, shell sparks, and popups), and `drawWordPlaque`.
  */
 
 import { useCallback, useRef } from 'react'
 import streetBgUrl from '../../../assets/images/zombie_outbreak_bg_1797182594768.jpg'
-import { fitCanvasToContainer, useGameEngine, type GameEngineActions } from '../../../engine'
+import {
+  CanvasFxSystem,
+  drawTopDownSurvivorRig,
+  drawTopDownZombieRig,
+  drawWordPlaque,
+  fitCanvasToContainer,
+  useGameEngine,
+  type GameEngineActions
+} from '../../../engine'
 import { drawCoverBackdrop, useBackdropImage } from '../../../engine/backdrop'
 import GameShell from '../GameShell'
 import { getGameMeta } from '../registry'
@@ -36,25 +44,6 @@ interface BulletTracer {
   color: string
 }
 
-interface ShellSpark {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  life: number
-  maxLife: number
-  color: string
-  size: number
-}
-
-interface BlastRing {
-  x: number
-  y: number
-  radius: number
-  life: number
-  color: string
-}
-
 const RAIN_STREAKS = Array.from({ length: 42 }, (_, i) => ({
   x: (i * 47 + 9) % 100,
   y: (i * 61 + 17) % 100,
@@ -66,11 +55,10 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('speed-blitz')
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const bgImgRef = useBackdropImage(streetBgUrl)
+  const fxRef = useRef(new CanvasFxSystem())
 
   const zombiesRef = useRef<Zombie[]>([])
   const tracersRef = useRef<BulletTracer[]>([])
-  const sparksRef = useRef<ShellSpark[]>([])
-  const ringsRef = useRef<BlastRing[]>([])
   const lockedIdRef = useRef<number | null>(null)
   const aimAngleRef = useRef(0)
   const muzzleFlashRef = useRef(0)
@@ -80,24 +68,6 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
   const spawnCountRef = useRef(0)
   const spawnTimerRef = useRef(0)
   const clockRef = useRef(0)
-
-  const emitSparks = useCallback((x: number, y: number, color: string, count: number) => {
-    for (let i = 0; i < count; i += 1) {
-      const a = Math.random() * Math.PI * 2
-      const spd = 65 + Math.random() * 145
-      const life = 0.28 + Math.random() * 0.25
-      sparksRef.current.push({
-        x,
-        y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        life,
-        maxLife: life,
-        color,
-        size: 1.8 + Math.random() * 2.4
-      })
-    }
-  }, [])
 
   const spawnZombie = useCallback((actions: GameEngineActions) => {
     const rect = canvasRef.current?.getBoundingClientRect()
@@ -124,7 +94,6 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       excludeWords: active.map((z) => z.text)
     })
 
-    // Spawn from the 4 moonlit street approaches
     const side = spawnCountRef.current % 4
     let x = width * 0.5
     let y = height * 0.5
@@ -175,8 +144,11 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
     const cx = width / 2
     const cy = height / 2
     const t = clockRef.current
+    const fx = fxRef.current
 
     ctx.clearRect(0, 0, width, height)
+    ctx.save()
+    fx.applyCamera(ctx)
 
     // Top-down moonlit street intersection backdrop
     drawCoverBackdrop(ctx, bgImgRef.current, width, height, {
@@ -186,12 +158,15 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       scrimBottom: 0.36
     })
 
-    // Volumetric survivor tactical flashlight cone
+    // Volumetric tactical flashlight cone
     ctx.save()
     ctx.translate(cx, cy)
     ctx.rotate(aimAngleRef.current)
     const coneGrad = ctx.createRadialGradient(14, 0, 6, 120, 0, 220)
-    coneGrad.addColorStop(0, muzzleFlashRef.current > 0.1 ? 'rgba(254, 240, 138, 0.42)' : 'rgba(224, 242, 254, 0.22)')
+    coneGrad.addColorStop(
+      0,
+      muzzleFlashRef.current > 0.1 ? 'rgba(254, 240, 138, 0.42)' : 'rgba(224, 242, 254, 0.22)'
+    )
     coneGrad.addColorStop(1, 'rgba(224, 242, 254, 0)')
     ctx.fillStyle = coneGrad
     ctx.beginPath()
@@ -202,18 +177,6 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
     ctx.closePath()
     ctx.fill()
     ctx.restore()
-
-    // Expanding grenade / kill shockwaves
-    for (const r of ringsRef.current) {
-      ctx.save()
-      ctx.strokeStyle = r.color
-      ctx.lineWidth = 3
-      ctx.globalAlpha = Math.max(0, r.life)
-      ctx.beginPath()
-      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.restore()
-    }
 
     // Bullet tracers
     for (const tr of tracersRef.current) {
@@ -234,74 +197,24 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       ctx.restore()
     }
 
-    // Draw top-down animated Zombies
+    // Realistic Top-Down Undead Horde + Word Plaques
     for (const z of zombiesRef.current) {
       const ang = Math.atan2(cy - z.y, cx - z.x)
-      const sway = Math.sin(t * (z.kind === 'sprinter' ? 12 : 6) + z.wobble) * 0.18
       const isLocked = z.id === lockedIdRef.current
       const dist = Math.hypot(cx - z.x, cy - z.y)
       const isDanger = dist < 115
 
-      ctx.save()
-      ctx.translate(z.x, z.y)
-      ctx.rotate(ang + sway)
+      drawTopDownZombieRig(ctx, {
+        x: z.x,
+        y: z.y,
+        angle: ang,
+        radius: z.radius,
+        kind: z.kind,
+        hitFlash: z.hitFlash,
+        wobble: z.wobble,
+        clock: t
+      })
 
-      // Shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)'
-      ctx.beginPath()
-      ctx.ellipse(-2, 4, z.radius + 2, z.radius * 0.85, 0, 0, Math.PI * 2)
-      ctx.fill()
-
-      // Outstretched zombie arms
-      const skin =
-        z.hitFlash > 0.2
-          ? '#ffffff'
-          : z.kind === 'sprinter'
-            ? '#a3e635'
-            : z.kind === 'brute'
-              ? '#475569'
-              : z.kind === 'grenadier'
-                ? '#fbbf24'
-                : '#65a30d'
-      ctx.strokeStyle = skin
-      ctx.lineWidth = z.kind === 'brute' ? 5.5 : 3.8
-      ctx.lineCap = 'round'
-      ctx.beginPath()
-      ctx.moveTo(2, -z.radius * 0.72)
-      ctx.lineTo(z.radius + 9, -z.radius * 0.45)
-      ctx.moveTo(2, z.radius * 0.72)
-      ctx.lineTo(z.radius + 9, z.radius * 0.45)
-      ctx.stroke()
-
-      // Shoulders / jacket
-      ctx.fillStyle =
-        z.kind === 'brute'
-          ? '#1e293b'
-          : z.kind === 'grenadier'
-            ? '#92400e'
-            : z.kind === 'sprinter'
-              ? '#7f1d1d'
-              : '#334155'
-      ctx.beginPath()
-      ctx.ellipse(-2, 0, z.radius * 0.72, z.radius * 1.05, 0, 0, Math.PI * 2)
-      ctx.fill()
-
-      // Head
-      ctx.fillStyle = skin
-      ctx.beginPath()
-      ctx.arc(3, 0, z.radius * 0.56, 0, Math.PI * 2)
-      ctx.fill()
-
-      // Glowing eyes
-      ctx.fillStyle = z.kind === 'grenadier' ? '#fef08a' : '#ef4444'
-      ctx.beginPath()
-      ctx.arc(7, -3.5, 1.8, 0, Math.PI * 2)
-      ctx.arc(7, 3.5, 1.8, 0, Math.PI * 2)
-      ctx.fill()
-
-      ctx.restore()
-
-      // Locked crosshair reticle
       if (isLocked) {
         ctx.save()
         ctx.strokeStyle = z.kind === 'grenadier' ? '#facc15' : '#38bdf8'
@@ -312,98 +225,46 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
         ctx.restore()
       }
 
-      // Crisp word tag above zombie
-      ctx.font = '700 13px "JetBrains Mono Variable", monospace'
-      ctx.textAlign = 'left'
-      ctx.textBaseline = 'middle'
-      const tw = ctx.measureText(z.text).width
-      const pw = tw + 18
-      const ly = z.y - z.radius - 16
-      ctx.fillStyle = 'rgba(9, 13, 22, 0.92)'
-      ctx.strokeStyle =
-        z.kind === 'grenadier'
-          ? '#facc15'
-          : isLocked
-            ? '#38bdf8'
-            : isDanger
-              ? '#ef4444'
-              : 'rgba(148, 163, 184, 0.45)'
-      ctx.lineWidth = isLocked || z.kind === 'grenadier' ? 1.8 : 1.1
-      ctx.beginPath()
-      ctx.roundRect(z.x - pw / 2, ly - 11, pw, 22, 6)
-      ctx.fill()
-      ctx.stroke()
-
+      const ly = z.y - z.radius - 17
       if (z.kind === 'grenadier') {
         ctx.font = '700 8px "JetBrains Mono Variable", monospace'
         ctx.textAlign = 'center'
         ctx.fillStyle = '#facc15'
-        ctx.fillText('FRAG +1 SHIELD', z.x, ly - 18)
-        ctx.font = '700 13px "JetBrains Mono Variable", monospace'
-        ctx.textAlign = 'left'
+        ctx.fillText('FRAG +1 SHIELD', z.x, ly - 15)
       }
 
-      const typedStr = z.text.slice(0, z.typed)
-      const restStr = z.text.slice(z.typed)
-      const sx = z.x - tw / 2
-      ctx.fillStyle = z.kind === 'grenadier' ? '#facc15' : '#38bdf8'
-      ctx.fillText(typedStr, sx, ly + 0.5)
-      ctx.fillStyle = isLocked ? '#ffffff' : isDanger ? '#fca5a5' : '#cbd5e1'
-      ctx.fillText(restStr, sx + ctx.measureText(typedStr).width, ly + 0.5)
+      drawWordPlaque(ctx, {
+        x: z.x,
+        y: ly,
+        word: z.text,
+        typed: z.typed,
+        borderColor:
+          z.kind === 'grenadier'
+            ? '#facc15'
+            : isLocked
+              ? '#38bdf8'
+              : isDanger
+                ? '#ef4444'
+                : 'rgba(148, 163, 184, 0.45)',
+        typedColor: z.kind === 'grenadier' ? '#facc15' : '#38bdf8',
+        restColor: isLocked ? '#ffffff' : isDanger ? '#fca5a5' : '#cbd5e1',
+        fontSize: 13,
+        minWidth: 46,
+        highlighted: isLocked || z.kind === 'grenadier'
+      })
     }
 
-    // Center Tactical Survivor (Top-Down)
-    ctx.save()
-    ctx.translate(cx, cy)
-    // Survivor defensive perimeter circle
-    ctx.strokeStyle = damageFlashRef.current > 0.1 ? 'rgba(239, 68, 68, 0.7)' : 'rgba(56, 189, 248, 0.25)'
-    ctx.lineWidth = 1.6
-    ctx.beginPath()
-    ctx.arc(0, 0, 32, 0, Math.PI * 2)
-    ctx.stroke()
+    // Realistic Top-Down Tactical Survivor
+    drawTopDownSurvivorRig(ctx, {
+      x: cx,
+      y: cy,
+      aimAngle: aimAngleRef.current,
+      muzzleFlash: muzzleFlashRef.current,
+      damageFlash: damageFlashRef.current
+    })
 
-    ctx.rotate(aimAngleRef.current)
-    // Tactical rifle barrel
-    ctx.fillStyle = '#0f172a'
-    ctx.fillRect(4, 3, 24, 4.5)
-    ctx.fillStyle = '#94a3b8'
-    ctx.fillRect(18, 4, 10, 2.5)
-
-    // Muzzle flash star
-    if (muzzleFlashRef.current > 0.1) {
-      ctx.fillStyle = '#fef08a'
-      ctx.beginPath()
-      ctx.arc(31, 5, 7 * muzzleFlashRef.current, 0, Math.PI * 2)
-      ctx.fill()
-    }
-
-    // Survivor shoulders & armored vest
-    ctx.fillStyle = '#1e3a8a'
-    ctx.beginPath()
-    ctx.ellipse(-2, 0, 11, 16, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.strokeStyle = '#38bdf8'
-    ctx.lineWidth = 1.5
-    ctx.stroke()
-
-    // Helmet
-    ctx.fillStyle = '#e2e8f0'
-    ctx.beginPath()
-    ctx.arc(1, 0, 9.5, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#38bdf8'
-    ctx.fillRect(6, -5, 4, 10)
-    ctx.restore()
-
-    // Sparks & shell casings
-    for (const s of sparksRef.current) {
-      ctx.fillStyle = s.color
-      ctx.globalAlpha = Math.max(0, s.life / s.maxLife)
-      ctx.beginPath()
-      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.globalAlpha = 1
+    // Shared FX layer (shockwave rings, shell sparks, impact bursts, kill popups)
+    fx.render(ctx, t)
 
     // Slanted atmospheric drizzle
     ctx.strokeStyle = 'rgba(186, 230, 253, 0.18)'
@@ -416,6 +277,8 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       ctx.lineTo(rx - 3, ry + r.len)
       ctx.stroke()
     }
+
+    ctx.restore()
 
     // Top-left Outbreak Kills HUD
     ctx.textAlign = 'left'
@@ -431,8 +294,6 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
     onReset: () => {
       zombiesRef.current = []
       tracersRef.current = []
-      sparksRef.current = []
-      ringsRef.current = []
       lockedIdRef.current = null
       aimAngleRef.current = 0
       muzzleFlashRef.current = 0
@@ -441,6 +302,7 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       spawnCountRef.current = 0
       spawnTimerRef.current = 0
       clockRef.current = 0
+      fxRef.current.reset()
       drawFrame()
     },
     onStart: (actions) => {
@@ -449,16 +311,22 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       drawFrame()
     },
     onTick: (dt, actions) => {
-      clockRef.current += dt
-      muzzleFlashRef.current = Math.max(0, muzzleFlashRef.current - dt * 10)
-      damageFlashRef.current = Math.max(0, damageFlashRef.current - dt * 3)
+      const simDt = fxRef.current.step(dt)
+      clockRef.current += simDt
+      if (simDt === 0) {
+        drawFrame()
+        return
+      }
+
+      muzzleFlashRef.current = Math.max(0, muzzleFlashRef.current - simDt * 10)
+      damageFlashRef.current = Math.max(0, damageFlashRef.current - simDt * 3)
 
       const rect = canvasRef.current?.getBoundingClientRect()
       const cx = (rect?.width ?? 860) / 2
       const cy = (rect?.height ?? 480) / 2
       const level = actions.getMetrics().level
 
-      spawnTimerRef.current -= dt
+      spawnTimerRef.current -= simDt
       if (spawnTimerRef.current <= 0 || zombiesRef.current.length === 0) {
         spawnZombie(actions)
         spawnTimerRef.current = Math.max(0.75, 2.0 - (level - 1) * 0.14)
@@ -470,14 +338,14 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
         const dx = cx - z.x
         const dy = cy - z.y
         const dist = Math.hypot(dx, dy) || 1
-        z.x += (dx / dist) * z.speed * dt
-        z.y += (dy / dist) * z.speed * dt
-        z.hitFlash = Math.max(0, z.hitFlash - dt * 6)
+        z.x += (dx / dist) * z.speed * simDt
+        z.y += (dy / dist) * z.speed * simDt
+        z.hitFlash = Math.max(0, z.hitFlash - simDt * 6)
 
         if (dist <= 30 + z.radius * 0.5) {
           hits += 1
-          emitSparks(cx, cy, '#ef4444', 18)
-          ringsRef.current.push({ x: cx, y: cy, radius: 16, life: 0.9, color: '#ef4444' })
+          fxRef.current.burst(cx, cy, ['#ef4444', '#fca5a5'], { count: 18 })
+          fxRef.current.ring(cx, cy, '#ef4444', { startRadius: 16, expandSpeed: 185 })
           if (lockedIdRef.current === z.id) lockedIdRef.current = null
         } else {
           kept.push(z)
@@ -495,23 +363,17 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
         let diff = desired - aimAngleRef.current
         while (diff > Math.PI) diff -= Math.PI * 2
         while (diff < -Math.PI) diff += Math.PI * 2
-        aimAngleRef.current += diff * Math.min(1, dt * 15)
+        aimAngleRef.current += diff * Math.min(1, simDt * 15)
       }
 
       tracersRef.current = tracersRef.current
-        .map((tr) => ({ ...tr, life: tr.life - dt }))
+        .map((tr) => ({ ...tr, life: tr.life - simDt }))
         .filter((tr) => tr.life > 0)
-
-      sparksRef.current = sparksRef.current
-        .map((s) => ({ ...s, x: s.x + s.vx * dt, y: s.y + s.vy * dt, life: s.life - dt }))
-        .filter((s) => s.life > 0)
-
-      ringsRef.current = ringsRef.current
-        .map((r) => ({ ...r, radius: r.radius + 170 * dt, life: r.life - dt * 1.5 }))
-        .filter((r) => r.life > 0)
 
       if (hits > 0) {
         damageFlashRef.current = 1
+        fxRef.current.triggerShake(0.95)
+        fxRef.current.triggerHitStop(0.045)
         actions.loseLife(hits)
       }
       drawFrame()
@@ -545,13 +407,16 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
       target.hitFlash = 1
       muzzleFlashRef.current = 1
 
-      // Tactical knockback + tracer round
+      // Tactical knockback + subtle opposite directional rifle recoil
       const dx = target.x - cx
       const dy = target.y - cy
       const dist = Math.hypot(dx, dy) || 1
-      target.x += (dx / dist) * 10
-      target.y += (dy / dist) * 10
+      const nx = dx / dist
+      const ny = dy / dist
+      target.x += nx * 10
+      target.y += ny * 10
       aimAngleRef.current = Math.atan2(dy, dx)
+      fxRef.current.triggerShake(0.18, -nx, -ny)
 
       const incendiary = actions.getMetrics().combo >= 6
       const tracerColor = incendiary ? '#f97316' : '#fef08a'
@@ -563,20 +428,38 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
         life: 0.16,
         color: tracerColor
       })
-      emitSparks(target.x, target.y, incendiary ? '#fb923c' : '#a3e635', 6)
+      fxRef.current.burst(target.x, target.y, incendiary ? ['#fb923c', '#fde047'] : ['#a3e635'], {
+        count: 6,
+        gravity: 0
+      })
 
       if (target.typed >= target.text.length) {
         killsRef.current += 1
         const bonus = target.kind === 'brute' ? 35 : target.kind === 'grenadier' ? 30 : 15
+        const heavy = target.kind === 'brute' || target.kind === 'grenadier'
         actions.completeWord(target.text, bonus)
-        emitSparks(target.x, target.y, target.kind === 'grenadier' ? '#facc15' : '#84cc16', 20)
-        ringsRef.current.push({
-          x: target.x,
-          y: target.y,
-          radius: 10,
-          life: 0.85,
-          color: target.kind === 'grenadier' ? '#facc15' : '#38bdf8'
-        })
+
+        fxRef.current.triggerShake(heavy ? 0.85 : 0.35, -nx, -ny)
+        if (heavy) fxRef.current.triggerHitStop(0.042)
+        fxRef.current.burst(
+          target.x,
+          target.y,
+          target.kind === 'grenadier' ? ['#facc15', '#fb923c'] : ['#84cc16', '#38bdf8'],
+          { count: heavy ? 24 : 14, gravity: 0 }
+        )
+        fxRef.current.ring(
+          target.x,
+          target.y,
+          target.kind === 'grenadier' ? '#facc15' : '#38bdf8',
+          { startRadius: 10, expandSpeed: 185 }
+        )
+        fxRef.current.popup(
+          target.x,
+          target.y - 16,
+          target.kind === 'grenadier' ? 'FRAG BLAST!' : `+${bonus}`,
+          target.kind === 'grenadier' ? '#facc15' : '#a3e635',
+          heavy
+        )
 
         const survivors = active.filter((z) => z.id !== target!.id)
         if (target.kind === 'grenadier') {
@@ -587,7 +470,11 @@ export default function SpeedBlitzGame({ onBack }: { onBack: () => void }) {
             z.x += (rx / rd) * 110
             z.y += (ry / rd) * 110
           }
-          ringsRef.current.push({ x: cx, y: cy, radius: 28, life: 1.25, color: '#facc15' })
+          fxRef.current.ring(cx, cy, '#facc15', {
+            startRadius: 28,
+            expandSpeed: 240,
+            duration: 0.7
+          })
           actions.gainLife(1, 'Frag Grenade Blast · +1 Shield')
         }
 

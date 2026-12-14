@@ -22,7 +22,7 @@ export interface HeroRenderOptions {
 /**
  * Draw a tapered anatomical limb segment between two points (x1, y1) -> (x2, y2).
  */
-function drawTaperedLimb(
+export function drawTaperedLimb(
   ctx: CanvasRenderingContext2D,
   x1: number,
   y1: number,
@@ -113,7 +113,7 @@ function drawRunningShoe(
 /**
  * Draw a realistic human side-profile head with jawline, nose, ear, eye, and wind-swept hair.
  */
-function drawHumanHead(
+export function drawHumanHead(
   ctx: CanvasRenderingContext2D,
   hx: number,
   hy: number,

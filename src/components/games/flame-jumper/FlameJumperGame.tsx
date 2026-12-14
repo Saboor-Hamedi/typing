@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import {
+  CanvasFxSystem,
   drawTypingZoneHero,
   fitCanvasToContainer,
   readCanvasPalette,
@@ -28,23 +29,13 @@ interface Hazard {
   hit: boolean
 }
 
-interface Ember {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  life: number
-  color: string
-  size: number
-}
-
 const HAZARD_KINDS: HazardKind[] = ['fire', 'fireball', 'spikes', 'drone']
 
 export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
   const meta = getGameMeta('flame-jumper')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const fxRef = useRef(new CanvasFxSystem())
   const hazardsRef = useRef<Hazard[]>([])
-  const embersRef = useRef<Ember[]>([])
   const playerYRef = useRef(0)
   const playerVyRef = useRef(0)
   const jumpsLeftRef = useRef(2)
@@ -57,36 +48,31 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
   const nextIdRef = useRef(1)
   const clockRef = useRef(0)
 
-  const spawnEmbers = useCallback((x: number, y: number, color: string, count = 10) => {
-    for (let i = 0; i < count; i += 1) {
-      embersRef.current.push({
-        x: x + (Math.random() - 0.5) * 24,
-        y,
-        vx: -50 + (Math.random() - 0.5) * 115,
-        vy: -55 - Math.random() * 130,
-        life: 0.45 + Math.random() * 0.28,
-        color,
-        size: 2 + Math.random() * 2.4
-      })
-    }
-  }, [])
-
   const doJump = useCallback(() => {
     if (jumpsLeftRef.current <= 0) return
+    const isDouble = jumpsLeftRef.current === 1
     duckTimerRef.current = 0
     fastSlamRef.current = false
-    playerVyRef.current = jumpsLeftRef.current === 2 ? 550 : 480
+    playerVyRef.current = isDouble ? 480 : 550
     jumpsLeftRef.current -= 1
     const rect = canvasRef.current?.getBoundingClientRect()
     if (rect) {
-      spawnEmbers(
-        rect.width * 0.2,
-        rect.height * 0.8 - playerYRef.current,
-        readCanvasPalette().accent,
-        10
-      )
+      const accent = readCanvasPalette().accent
+      fxRef.current.burst(rect.width * 0.2, rect.height * 0.8 - playerYRef.current, [accent, '#ffffff'], {
+        count: isDouble ? 14 : 9,
+        kind: 'dust',
+        gravity: 160
+      })
+      if (isDouble) {
+        fxRef.current.ring(rect.width * 0.2, rect.height * 0.8 - playerYRef.current, accent, {
+          startRadius: 8,
+          expandSpeed: 120,
+          duration: 0.28,
+          lineWidth: 2
+        })
+      }
     }
-  }, [spawnEmbers])
+  }, [])
 
   const doFastDropOrSlide = useCallback(() => {
     if (playerYRef.current > 2) {
@@ -124,8 +110,10 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
     const t = clockRef.current
 
     ctx.clearRect(0, 0, width, height)
+    ctx.save()
+    fxRef.current.applyCamera(ctx)
     ctx.fillStyle = palette.bg
-    ctx.fillRect(0, 0, width, height)
+    ctx.fillRect(-16, -16, width + 32, height + 32)
 
     // Warm horizon atmospheric glow
     const skyGlow = ctx.createLinearGradient(0, groundY - 170, 0, groundY)
@@ -303,17 +291,7 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
       }
     }
 
-    // Rising embers & landing sparks
-    for (const e of embersRef.current) {
-      ctx.fillStyle = e.color
-      ctx.globalAlpha = Math.max(0, e.life * 1.6)
-      ctx.beginPath()
-      ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.globalAlpha = 1
-
-    // Upgraded TypingZone cyber-runner protagonist
+    // Realistic human parkour runner protagonist
     const inAir = playerYRef.current > 2
     const sliding = !inAir && (duckTimerRef.current > 0 || downHeldRef.current)
     const blinkOff = invulnRef.current > 0 && Math.floor(t * 18) % 2 === 0
@@ -331,6 +309,10 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
       })
     }
 
+    // Shared FX layer (dust puffs, slam shockwaves, sparks, floating clear popups)
+    fxRef.current.render(ctx, t)
+    ctx.restore()
+
     ctx.font = '600 10px "JetBrains Mono Variable", monospace'
     ctx.textAlign = 'left'
     ctx.fillStyle = palette.sub
@@ -342,7 +324,6 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
     initialLives: 3,
     onReset: () => {
       hazardsRef.current = []
-      embersRef.current = []
       playerYRef.current = 0
       playerVyRef.current = 0
       jumpsLeftRef.current = 2
@@ -352,13 +333,20 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
       spawnDistRef.current = 0
       scrollRef.current = 0
       clockRef.current = 0
+      fxRef.current.reset()
       drawFrame()
     },
     onStart: () => {
       spawnDistRef.current = 260
     },
     onTick: (dt, actions) => {
-      clockRef.current += dt
+      const simDt = fxRef.current.step(dt)
+      clockRef.current += simDt
+      if (simDt === 0) {
+        drawFrame()
+        return
+      }
+
       const rect = canvasRef.current?.getBoundingClientRect()
       const width = rect?.width ?? 900
       const groundY = (rect?.height ?? 500) * 0.8
@@ -366,25 +354,30 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
       const level = actions.getMetrics().level
       const speed = 300 + (level - 1) * 26
 
-      scrollRef.current += speed * dt
-      duckTimerRef.current = Math.max(0, duckTimerRef.current - dt)
-      invulnRef.current = Math.max(0, invulnRef.current - dt)
+      scrollRef.current += speed * simDt
+      duckTimerRef.current = Math.max(0, duckTimerRef.current - simDt)
+      invulnRef.current = Math.max(0, invulnRef.current - simDt)
 
       if (playerYRef.current > 0 || playerVyRef.current > 0) {
         const gravity = fastSlamRef.current ? 3800 : 1550
-        playerYRef.current += playerVyRef.current * dt
-        playerVyRef.current -= gravity * dt
+        playerYRef.current += playerVyRef.current * simDt
+        playerVyRef.current -= gravity * simDt
         if (playerYRef.current <= 0) {
           const slammed = fastSlamRef.current
           playerYRef.current = 0
           playerVyRef.current = 0
           jumpsLeftRef.current = 2
           fastSlamRef.current = false
-          if (slammed) spawnEmbers(px, groundY - 2, readCanvasPalette().accent, 16)
+          if (slammed) {
+            const accent = readCanvasPalette().accent
+            fxRef.current.triggerShake(0.55, 0, 1)
+            fxRef.current.burst(px, groundY - 2, [accent, '#ffffff'], { count: 16, kind: 'spark' })
+            fxRef.current.ring(px, groundY - 2, accent, { startRadius: 10, expandSpeed: 160, duration: 0.3 })
+          }
         }
       }
 
-      spawnDistRef.current -= speed * dt
+      spawnDistRef.current -= speed * simDt
       if (spawnDistRef.current <= 0) {
         const kind = HAZARD_KINDS[Math.floor(Math.random() * HAZARD_KINDS.length)]
         hazardsRef.current.push({
@@ -410,9 +403,14 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
 
       const kept: Hazard[] = []
       for (const h of hazardsRef.current) {
-        h.x -= speed * dt
-        if (h.kind === 'fire' && Math.random() < 0.28) {
-          spawnEmbers(h.x, groundY - h.height * 0.6, '#f97316', 1)
+        h.x -= speed * simDt
+        if (h.kind === 'fire' && Math.random() < 0.25) {
+          fxRef.current.burst(h.x, groundY - h.height * 0.6, ['#f97316', '#fde047'], {
+            count: 1,
+            kind: 'ember',
+            speedMin: 18,
+            speedMax: 52
+          })
         }
 
         const hLeft = h.x - h.width * 0.42
@@ -424,20 +422,21 @@ export default function FlameJumperGame({ onBack }: { onBack: () => void }) {
         if (overlap && !h.hit && invulnRef.current <= 0) {
           h.hit = true
           invulnRef.current = 1.1
-          spawnEmbers(px, groundY - playerYRef.current - 22, readCanvasPalette().error, 16)
+          const err = readCanvasPalette().error
+          fxRef.current.triggerShake(0.95, -1, 0.3)
+          fxRef.current.triggerHitStop(0.045)
+          fxRef.current.burst(px, groundY - playerYRef.current - 22, [err, '#fca5a5'], { count: 18 })
+          fxRef.current.popup(px, groundY - playerYRef.current - 58, '-1 SHIELD', err, true)
           actions.loseLife(1)
         } else if (!h.scored && !h.hit && hRight < pLeft) {
           h.scored = true
           actions.registerHit()
           actions.completeWord(h.kind, 15)
+          fxRef.current.popup(px + 10, groundY - playerYRef.current - 62, '+15', readCanvasPalette().accent)
         }
         if (h.x > -80) kept.push(h)
       }
       hazardsRef.current = kept
-
-      embersRef.current = embersRef.current
-        .map((e) => ({ ...e, x: e.x + e.vx * dt, y: e.y + e.vy * dt, life: e.life - dt }))
-        .filter((e) => e.life > 0)
 
       drawFrame()
     },

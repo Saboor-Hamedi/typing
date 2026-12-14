@@ -369,32 +369,35 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
           <rect x="158" y="12" width="68" height="5" rx="2.5" fill="var(--c-elevated)" />
           <rect x="176" y="12" width="50" height="5" rx="2.5" fill="var(--c-error)" />
 
-          {/* Player Cyber-Samurai (left) */}
+          {/* Realistic Human Martial Artist (left) */}
           <g transform="translate(76, 94)">
-            <path d="M-4 -42 Q-16 -44 -26 -38 L-23 -34 Q-14 -39 -4 -38 Z" fill="var(--c-accent)" />
-            <rect x="-8" y="-34" width="16" height="20" rx="4" fill="#1e293b" stroke="var(--c-accent)" strokeWidth="1.2" />
-            <line x1="-4" y1="-14" x2="-10" y2="0" stroke="#0f172a" strokeWidth="5.5" strokeLinecap="round" />
-            <line x1="5" y1="-14" x2="12" y2="0" stroke="#1e293b" strokeWidth="5.5" strokeLinecap="round" />
-            <circle cx="0" cy="-42" r="7.5" fill="#1e293b" />
-            <rect x="-7.5" y="-45" width="15" height="2.6" fill="var(--c-accent)" />
-            <rect x="1" y="-42.5" width="6.5" height="2.5" rx="1" fill="var(--c-accent)" />
-            {/* Energy blade */}
-            <path d="M9 -24 L36 -38 L38 -34 L10 -20 Z" fill="var(--c-accent)" />
+            <path d="M-3 -45 Q-14 -48 -24 -42 L-22 -38 Q-12 -43 -3 -41 Z" fill="var(--c-accent)" />
+            <path d="M-4 -18 L-10 -8 L-13 0" stroke="#0f172a" strokeWidth="4.6" strokeLinecap="round" fill="none" />
+            <path d="M3 -18 L10 -8 L13 0" stroke="#1e293b" strokeWidth="4.8" strokeLinecap="round" fill="none" />
+            <path d="M-7 -37 L7 -36 L5 -17 L-6 -17 Z" fill="#1e293b" />
+            <rect x="-6.5" y="-21" width="12.5" height="3.5" rx="1" fill="var(--c-accent)" />
+            {/* Realistic head & dark wind-swept hair */}
+            <circle cx="1" cy="-43" r="5.5" fill="#dfa47e" />
+            <path d="M6 -45 Q4 -50 -2 -49 Q-7 -48 -8 -43 Q-4 -43 -1 -45 Q3 -47 6 -45 Z" fill="#0f172a" />
+            <rect x="-4.5" y="-45.2" width="10.5" height="1.8" fill="var(--c-accent)" />
+            {/* Curved steel katana */}
+            <path d="M8 -25 Q22 -34 38 -40 L39 -36 Q23 -30 9 -22 Z" fill="#f8fafc" stroke="var(--c-accent)" strokeWidth="0.9" />
           </g>
 
           {/* Crescent clash arc */}
-          <path d="M114 48 A 22 22 0 0 1 118 82" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" opacity="0.85" />
+          <path d="M114 46 A 24 24 0 0 1 118 82" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" opacity="0.88" />
 
-          {/* Rival Cyber-Samurai (right) */}
+          {/* Realistic Rival Martial Artist (right) */}
           <g transform="translate(164, 94) scale(-1, 1)">
-            <path d="M-4 -42 Q-16 -44 -26 -38 L-23 -34 Q-14 -39 -4 -38 Z" fill="var(--c-error)" />
-            <rect x="-8" y="-34" width="16" height="20" rx="4" fill="#271722" stroke="var(--c-error)" strokeWidth="1.2" />
-            <line x1="-4" y1="-14" x2="-10" y2="0" stroke="#1f121b" strokeWidth="5.5" strokeLinecap="round" />
-            <line x1="5" y1="-14" x2="12" y2="0" stroke="#271722" strokeWidth="5.5" strokeLinecap="round" />
-            <circle cx="0" cy="-42" r="7.5" fill="#271722" />
-            <rect x="-7.5" y="-45" width="15" height="2.6" fill="var(--c-error)" />
-            <rect x="1" y="-42.5" width="6.5" height="2.5" rx="1" fill="var(--c-error)" />
-            <path d="M9 -24 L34 -36 L36 -32 L10 -20 Z" fill="var(--c-error)" />
+            <path d="M-3 -45 Q-14 -48 -24 -42 L-22 -38 Q-12 -43 -3 -41 Z" fill="var(--c-error)" />
+            <path d="M-4 -18 L-10 -8 L-13 0" stroke="#1f121b" strokeWidth="4.6" strokeLinecap="round" fill="none" />
+            <path d="M3 -18 L10 -8 L13 0" stroke="#271722" strokeWidth="4.8" strokeLinecap="round" fill="none" />
+            <path d="M-7 -37 L7 -36 L5 -17 L-6 -17 Z" fill="#271722" />
+            <rect x="-6.5" y="-21" width="12.5" height="3.5" rx="1" fill="var(--c-error)" />
+            <circle cx="1" cy="-43" r="5.5" fill="#dfa47e" />
+            <path d="M6 -45 Q4 -50 -2 -49 Q-7 -48 -8 -43 Q-4 -43 -1 -45 Q3 -47 6 -45 Z" fill="#0f172a" />
+            <rect x="-4.5" y="-45.2" width="10.5" height="1.8" fill="var(--c-error)" />
+            <path d="M8 -25 Q21 -33 36 -38 L37 -34 Q22 -29 9 -22 Z" fill="#fecdd3" stroke="var(--c-error)" strokeWidth="0.9" />
           </g>
         </svg>
       )}
@@ -560,9 +563,14 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
             {/* Muzzle tracer shot */}
             <line x1="130" y1="60" x2="184" y2="48" stroke="#facc15" strokeWidth="2.4" />
             <circle cx="132" cy="60" r="4" fill="#fef08a" />
-            {/* Survivor in center */}
-            <circle cx="120" cy="62" r="10" fill="#1e293b" stroke="#38bdf8" strokeWidth="2" />
-            <circle cx="122" cy="62" r="4.5" fill="#e2e8f0" />
+            {/* Realistic Top-Down Tactical Survivor with Carbine Rifle */}
+            <g transform="translate(120, 62) rotate(-14)">
+              <rect x="-10" y="-6" width="6" height="12" rx="2" fill="#334155" />
+              <ellipse cx="-1" cy="0" rx="7" ry="11" fill="#1e3a5f" stroke="#38bdf8" strokeWidth="1.2" />
+              <rect x="3" y="1" width="16" height="3.2" fill="#0f172a" />
+              <circle cx="2" cy="0" r="5" fill="#dfa47e" />
+              <path d="M1 -5 A5 5 0 1 0 1 5 Z" fill="#0f172a" />
+            </g>
             {/* Approaching zombies */}
             <circle cx="186" cy="48" r="8" fill="#14532d" stroke="#4ade80" strokeWidth="1.6" />
             <circle cx="52" cy="44" r="8" fill="#14532d" stroke="#fbbf24" strokeWidth="1.8" />
@@ -780,13 +788,17 @@ export default function GameThumbnail({ gameId }: { gameId: GameId }) {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-slate-950/35" />
           <svg viewBox="0 0 240 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
-            {/* Knight hero (left) */}
+            {/* Realistic Paladin Knight (left) */}
             <g transform="translate(64, 92)">
-              <path d="M-4 -36 Q-14 -44 -20 -34" stroke="#ef4444" strokeWidth="3.5" fill="none" strokeLinecap="round" />
-              <rect x="-8" y="-30" width="16" height="20" rx="4" fill="#334155" stroke="#38bdf8" strokeWidth="1.5" />
-              <circle cx="0" cy="-37" r="7" fill="#cbd5e1" stroke="#38bdf8" strokeWidth="1.4" />
-              <rect x="-4" y="-38" width="10" height="2.4" fill="#0f172a" />
-              <line x1="8" y1="-22" x2="34" y2="-40" stroke="#facc15" strokeWidth="3" strokeLinecap="round" />
+              <path d="M-4 -36 Q-18 -24 -22 -4 L-8 -6 Z" fill="#991b1b" />
+              <path d="M-3 -14 L-8 0 M4 -14 L10 0" stroke="#64748b" strokeWidth="4.6" strokeLinecap="round" />
+              <path d="M-7 -33 L8 -32 L6 -13 L-6 -13 Z" fill="#64748b" stroke="#e2e8f0" strokeWidth="1" />
+              <path d="M-2 -42 Q-12 -46 -16 -38 Q-9 -39 -2 -38 Z" fill="#dc2626" />
+              <circle cx="1" cy="-38" r="6" fill="#cbd5e1" stroke="#334155" strokeWidth="1.2" />
+              <rect x="1" y="-39" width="6.5" height="2" fill="#0f172a" />
+              {/* Kite Shield & Claymore */}
+              <path d="M7 -27 L16 -27 L16 -17 Q11.5 -10 7 -17 Z" fill="#1e3a8a" stroke="#fbbf24" strokeWidth="1.3" />
+              <line x1="9" y1="-22" x2="34" y2="-42" stroke="#fde047" strokeWidth="2.8" strokeLinecap="round" />
             </g>
             {/* Sword slash arc */}
             <path d="M108 42 A 24 24 0 0 1 114 82" fill="none" stroke="#facc15" strokeWidth="2.8" strokeLinecap="round" />

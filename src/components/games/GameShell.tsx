@@ -80,7 +80,22 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
   const liveNewPb =
     status === 'playing' && highScore.bestScore > 0 && metrics.score > highScore.bestScore
   const isOverdrive = status === 'playing' && metrics.combo >= 10
-  const waveProgress = ((metrics.wordsCleared % 8) / 8) * 100
+  const hasPbGhost = highScore.bestScore > 0
+  const pbProgress = hasPbGhost
+    ? Math.min(100, (metrics.score / highScore.bestScore) * 100)
+    : ((metrics.wordsCleared % 8) / 8) * 100
+
+  const [pbAnnounced, setPbAnnounced] = useState(false)
+  useEffect(() => {
+    if (status === 'idle' || metrics.score === 0) {
+      setPbAnnounced(false)
+    } else if (liveNewPb && !pbAnnounced) {
+      setPbAnnounced(true)
+      setBanner({ text: 'NEW PERSONAL BEST!', kind: 'heal' })
+      const timer = window.setTimeout(() => setBanner(null), 1500)
+      return () => window.clearTimeout(timer)
+    }
+  }, [liveNewPb, metrics.score, pbAnnounced, status])
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-2">
@@ -128,7 +143,7 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
             {highScore.bestScore > 0 && (
               <div className="hidden text-right md:block">
                 <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
-                  Best
+                  {liveNewPb ? 'New Best' : 'PB Ghost'}
                 </div>
                 <div className="tnum text-sm font-semibold text-sub">
                   {Math.max(highScore.bestScore, metrics.score).toLocaleString()}
@@ -232,11 +247,17 @@ export default function GameShell({ meta, engine, onBack, footerHint, children }
           </div>
         </div>
 
-        {/* Subtle Wave Progress Hairline */}
-        <div className="absolute inset-x-0 bottom-0 h-[2px] bg-line/40">
+        {/* Live PB Ghost / Wave Progress Hairline */}
+        <div
+          className="absolute inset-x-0 bottom-0 h-[2px] bg-line/40"
+          title={hasPbGhost ? 'Progress toward Personal Best' : 'Wave progress'}
+        >
           <div
-            className="h-full bg-accent transition-all duration-200"
-            style={{ width: `${waveProgress}%` }}
+            className={cn(
+              'h-full transition-all duration-200',
+              liveNewPb ? 'bg-amber-400' : 'bg-accent'
+            )}
+            style={{ width: `${pbProgress}%` }}
           />
         </div>
       </header>
