@@ -22,8 +22,8 @@ export interface KeyboardPreset {
 export const COMPUTER_PRESETS: ComputerPreset[] = [
   {
     id: 'crt-84',
-    name: 'TZ-84 Studio',
-    subtitle: 'Tower & curved phosphor CRT',
+    name: 'TZ-84 Tower',
+    subtitle: 'Vertical tower & curved phosphor CRT',
     modelTag: 'TYPEZ · CRT-84',
     screenLabel: 'CRT-84',
     promptPrefix: 'C:\\TYPEZ>',
@@ -32,8 +32,8 @@ export const COMPUTER_PRESETS: ComputerPreset[] = [
   },
   {
     id: 'beige-95',
-    name: 'Classic 95',
-    subtitle: 'Vintage 90s putty desktop & CRT',
+    name: 'Classic 95 PC',
+    subtitle: '90s horizontal desktop & putty CRT',
     modelTag: 'TYPEZ · PC-95',
     screenLabel: 'VGA-95',
     promptPrefix: 'A:\\TYPEZ>',
@@ -42,43 +42,43 @@ export const COMPUTER_PRESETS: ComputerPreset[] = [
   },
   {
     id: 'studio-pro',
-    name: 'Studio Pro',
-    subtitle: 'Machined aluminum OLED display',
-    modelTag: 'STUDIO DISPLAY',
+    name: 'Studio Pro 5K',
+    subtitle: 'Aluminum cube & edge-to-edge OLED',
+    modelTag: 'STUDIO 5K',
     screenLabel: 'OLED 5K',
     promptPrefix: '~/typez $',
     defaultKeyboard: 'alu-low',
-    swatches: ['#dde2ea', '#11141a', '#f2c14e']
+    swatches: ['#dde2ea', '#11141a', '#38bdf8']
   },
   {
     id: 'cyber-deck',
-    name: 'CyberDeck Mk.IV',
-    subtitle: 'Armored tactical field terminal',
-    modelTag: 'DECK · MK-IV',
-    screenLabel: 'MK-IV',
-    promptPrefix: 'deck@tz:~$',
+    name: 'Supercomputer X',
+    subtitle: 'Mainframe blade rack & armored HUD',
+    modelTag: 'CRAY-X · NODE 04',
+    screenLabel: 'MAINFRAME',
+    promptPrefix: 'node04@crayx:~#',
     defaultKeyboard: 'terminal-brass',
     swatches: ['#1d2129', '#12151c', '#f59e0b']
   },
   {
     id: 'minimal-book',
-    name: 'AeroBook Pro',
-    subtitle: 'Unibody laptop clamshell deck',
+    name: 'AeroBook Laptop',
+    subtitle: 'Open unibody laptop + wired keyboard',
     modelTag: 'AEROBOOK PRO',
-    screenLabel: 'AERO OS',
+    screenLabel: 'RETINA',
     promptPrefix: 'aero %',
     defaultKeyboard: 'alu-low',
     swatches: ['#2e333d', '#0b0e14', '#38bdf8']
   },
   {
     id: 'eink-folio',
-    name: 'PaperSlate',
-    subtitle: 'Warm paper e-ink writer deck',
+    name: 'PaperSlate E-Ink',
+    subtitle: 'Walnut studio frame & warm paper ink',
     modelTag: 'PAPERSLATE',
-    screenLabel: 'E-INK',
+    screenLabel: 'E-INK 300',
     promptPrefix: 'draft >',
     defaultKeyboard: 'tokyo-pbt',
-    swatches: ['#4a463f', '#f4efe4', '#c2633c']
+    swatches: ['#5a4635', '#f4efe4', '#c25532']
   }
 ]
 
@@ -100,8 +100,8 @@ export const KEYBOARD_PRESETS: KeyboardPreset[] = [
   {
     id: 'alu-low',
     name: 'Chiclet Studio',
-    subtitle: 'Ultra-slim brushed aluminum keys',
-    tag: 'SCISSOR',
+    subtitle: 'Sleek brushed aluminum deck',
+    tag: 'ALUMINUM',
     swatches: ['#d6dce6', '#1e222a', '#94a3b8']
   },
   {
